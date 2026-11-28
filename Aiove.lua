@@ -1371,22 +1371,41 @@ end
 -- 后台加载 WindUI：网络卡住也不会挡住内置面板
 -- 极速启动：跳过 WindUI（省掉 300KB+ 的下载与编译）
 -- 后台加载 WindUI（编译 233KB 会阻塞主线程约 6 秒，所以推迟到界面出来之后再跑）
+-- 直接同步加载 WindUI：启动即用完整界面
 function M.loadWindUIAsync()
-	if M.settings and M.settings.fastBoot then return end
 	if M.__windLoading then return end
 	M.__windLoading = true
-	task.spawn(function()
-		task.wait(0.4)   -- 先让兼容面板画出来
-		if M.bootLog then M.bootLog("开始编译 WindUI") end
-		local ok, ui, err = pcall(M.CompatLoadWindUI)
-		if ok and ui then
-			M.WindUI = ui
-			if M.bootLog then M.bootLog("WindUI 编译完成") end
-		else
-			M.WINDU_LOAD_ERR = tostring(ok and err or ui)
-			warn("[Aiove HUB] WindUI 加载失败，使用内置兼容界面: " .. tostring(M.WINDU_LOAD_ERR))
+	if M.bootLog then M.bootLog("开始加载 WindUI") end
+	local ok, ui, err = pcall(M.CompatLoadWindUI)
+	if ok and ui then
+		M.WindUI = ui
+		if M.bootLog then M.bootLog("WindUI 就绪") end
+		return true
+	end
+	M.WINDU_LOAD_ERR = tostring(ok and err or ui)
+	if M.bootLog then M.bootLog("WindUI 失败: " .. tostring(M.WINDU_LOAD_ERR)) end
+	return false
+end
+
+-- 错误包：救援模式启用时生成并上报
+function M.rescueReport(errMsg)
+	local pkg = string.format(
+		"time=%s\nversion=%s\nplace=%s\nuser=%s\nerror=%s\n",
+		os.date("%Y-%m-%d %H:%M:%S"),
+		tostring(M.VERSION or "unknown"),
+		tostring(game.PlaceId),
+		tostring(M.LocalPlayer and M.LocalPlayer.Name or "?"),
+		tostring(errMsg)
+	)
+	M.lastErrorPackage = pkg
+	pcall(function() writefile("AioveError.log", pkg) end)
+	pcall(function()
+		local url = M.settings and M.settings.errorReportURL
+		if url and #tostring(url) > 8 and M.httpPost then
+			M.httpPost(url, pkg)
 		end
 	end)
+	return pkg
 end
 
         M.SETTINGS_FILE = "AioveHUB_Settings.txt"
@@ -1402,8 +1421,7 @@ end
 	windowSize = "中",
 	textColor = "默认",
 	totalUses = 0,
-	fastBoot = true,
-	safeMode = true,
+	errorReportURL = "",
 }
         function M.loadSettings()
 	local ok, data = pcall(function()
@@ -7718,23 +7736,6 @@ end
 		if M.PlayerConfig.walkEnabled then M.startWalkLoop() else M.stopWalkLoop() end
 	end)
 
-	makeButton("加载完整界面", function()
-		pcall(function()
-			if M.loadWindUIAsync then M.loadWindUIAsync() end
-		end)
-		task.spawn(function()
-			for i = 1, 30 do
-				task.wait(0.5)
-				if M.WindUI then
-					pcall(function()
-						if M.createMainWindow then M.createMainWindow() end
-						if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
-					end)
-					return
-				end
-			end
-		end)
-	end)
 	makeButton("隐藏面板", function()
 		return ""
 	end, function()
@@ -7867,11 +7868,31 @@ pcall(function()
 	end
 end)
 
-local stealthDelay = tonumber(M.settings.stealthDelay) or 0
-if M.settings.stealthStart and stealthDelay > 0 then
-	task.delay(stealthDelay, AioveShowUI)
+-- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
+local windOK = false
+pcall(function() windOK = M.loadWindUIAsync() end)
+
+if windOK then
+	pcall(function()
+		if M.createMainWindow then M.createMainWindow() end
+	end)
+	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
 else
-	AioveShowUI()
+	-- 救援模式：启用兼容版，并发错误包
+	pcall(function() M.rescueReport(M.WINDU_LOAD_ERR or "unknown") end)
+	if M.bootLog then M.bootLog("救援模式：发送错误包并启用兼容版") end
+end
+
+if windOK then
+	-- 完整界面已就绪，不再弹兼容面板
+	if M.bootLog then M.bootLog("跳过兼容面板") end
+else
+	local stealthDelay = tonumber(M.settings.stealthDelay) or 0
+	if M.settings.stealthStart and stealthDelay > 0 then
+		task.delay(stealthDelay, AioveShowUI)
+	else
+		AioveShowUI()
+	end
 end
 
 -- 界面先出来，再慢慢编译 WindUI（不然启动要等 6 秒）
