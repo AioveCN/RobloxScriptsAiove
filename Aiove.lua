@@ -7718,6 +7718,23 @@ end
 		if M.PlayerConfig.walkEnabled then M.startWalkLoop() else M.stopWalkLoop() end
 	end)
 
+	makeButton("加载完整界面", function()
+		pcall(function()
+			if M.loadWindUIAsync then M.loadWindUIAsync() end
+		end)
+		task.spawn(function()
+			for i = 1, 30 do
+				task.wait(0.5)
+				if M.WindUI then
+					pcall(function()
+						if M.createMainWindow then M.createMainWindow() end
+						if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
+					end)
+					return
+				end
+			end
+		end)
+	end)
 	makeButton("隐藏面板", function()
 		return ""
 	end, function()
