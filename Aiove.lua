@@ -336,6 +336,132 @@ function M.GameGuard.AllowTeleport()
 	return true
 end
 
+-- ===== 锁血（不死）：把自己的血量顶到天文数字并持续压制 =====
+-- 注意：血量是"服务器说了算"的字段。能不能真的不死，取决于这游戏：
+--   · 伤害在客户端结算 / 信任客户端血量  -> 完全锁死，别人也看你打不死
+--   · 伤害纯服务器结算                    -> 本地视角不死，服务器仍可能判死
+-- 所以它做的是"把本地血量一直顶满 + 禁掉死亡状态"，能做到的前提下尽可能硬
+M.God = { enabled = false, conn = nil, charConn = nil, acc = 0 }
+
+function M.God.Apply()
+	local _, hum = M.GetCharacter(M.LocalPlayer)
+	if not hum then return end
+	pcall(function()
+		hum.MaxHealth = 9e9
+		hum.Health = 9e9
+		hum.RequiresNeck = false
+		hum.BreakJointsOnDeath = true
+	end)
+	pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) end)
+	pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false) end)
+	pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false) end)
+end
+
+function M.God.Stop()
+	if M.God.conn then pcall(function() M.God.conn:Disconnect() end); M.God.conn = nil end
+	if M.God.charConn then pcall(function() M.God.charConn:Disconnect() end); M.God.charConn = nil end
+end
+
+function M.God.Start()
+	M.God.Stop()
+	if not M.God.enabled then return end
+	M.God.Apply()
+
+	-- 重生后自动重新上锁
+	pcall(function()
+		M.God.charConn = M.LocalPlayer.CharacterAdded:Connect(function()
+			task.wait(0.4)
+			if M.God.enabled then M.God.Apply() end
+		end)
+	end)
+
+	-- 持续压制血量（每 0.05 秒一次，避免每帧写属性）
+	M.God.conn = M.RunService.Heartbeat:Connect(function(dt)
+		if not M.God.enabled then return end
+		M.God.acc = M.God.acc + dt
+		if M.God.acc < 0.05 then return end
+		M.God.acc = 0
+		local _, hum = M.GetCharacter(M.LocalPlayer)
+		if not hum then return end
+		if hum.Health < hum.MaxHealth then
+			pcall(function() hum.Health = hum.MaxHealth end)
+		end
+		if hum.MaxHealth < 1e6 then
+			pcall(function() hum.MaxHealth = 9e9; hum.Health = 9e9 end)
+		end
+	end)
+end
+
+-- ===== 终极防拉回：专治"飞行被拉回"和"飞一半突然死" =====
+-- 1) RenderStepped + Heartbeat 双帧纠正，服务器插值拉不回去
+-- 2) 位置回退判定：位移方向与速度相反且幅度大 -> 立即补回锚点
+-- 3) 掉血看门狗：单帧掉血 > 25 视为被击杀/踩雷，立刻拉回并取消布娃娃
+-- 4) 每帧抢网络所有权
+M.Ultra = { enabled = false, conns = {}, corrections = 0, saves = 0, anchor = nil }
+
+function M.Ultra.Stop()
+	for _, c in ipairs(M.Ultra.conns) do
+		pcall(function() c:Disconnect() end)
+	end
+	M.Ultra.conns = {}
+	M.Ultra.anchor = nil
+	M.Ultra.lastHealth = nil
+end
+
+function M.Ultra.Start()
+	M.Ultra.Stop()
+	if not M.Ultra.enabled then return end
+	local vel = Vector3.zero
+
+	local function core()
+		if not M.Ultra.enabled then return end
+		local _, hum, root = M.GetCharacter(M.LocalPlayer)
+		if not root or not hum then
+			M.Ultra.anchor = nil
+			return
+		end
+		pcall(function() root:SetNetworkOwner(M.LocalPlayer) end)
+
+		local p = root.Position
+		local a = M.Ultra.anchor
+		if not a then
+			M.Ultra.anchor = p
+			return
+		end
+
+		local step = p - a
+		-- 被拉回：往回退且幅度大
+		if step.Magnitude > 14 and vel.Magnitude > 5 and step:Dot(vel.Unit) < -6 then
+			pcall(function() root.CFrame = CFrame.new(a + Vector3.new(0, 1, 0)) end)
+			M.Ultra.corrections = M.Ultra.corrections + 1
+			return
+		end
+
+		M.Ultra.anchor = p
+		local v = root.AssemblyLinearVelocity
+		if v.Magnitude > 1 then vel = v end
+	end
+
+	table.insert(M.Ultra.conns, M.RunService.RenderStepped:Connect(core))
+	table.insert(M.Ultra.conns, M.RunService.Heartbeat:Connect(core))
+
+	-- 掉血看门狗
+	table.insert(M.Ultra.conns, M.RunService.Heartbeat:Connect(function()
+		if not M.Ultra.enabled then return end
+		local _, hum, root = M.GetCharacter(M.LocalPlayer)
+		if not hum or not root then return end
+		local h = hum.Health
+		if M.Ultra.lastHealth and h < M.Ultra.lastHealth - 25 then
+			pcall(function()
+				if M.Ultra.anchor then root.CFrame = CFrame.new(M.Ultra.anchor) end
+				hum:ChangeState(Enum.HumanoidStateType.Physics)
+			end)
+			M.Ultra.saves = M.Ultra.saves + 1
+		end
+		M.Ultra.lastHealth = h
+	end))
+end
+
 -- ===== 全局功能保护：不管用哪个功能，都自动套一层反检测 =====
 -- 作用：① 每帧抢回网络所有权 ② 移动/飞行速度自动限速 ③ 清掉游戏挂在自己角色上的标记
 M.Guard = { enabled = true, conn = nil, maxWalkSpeed = 300, maxFlySpeed = 600 }
@@ -4778,6 +4904,8 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 10:42", Title = "锁血", Desc = "新增［锁血］不死：血量顶满并持续压制，禁掉死亡/倒地/布娃娃状态", Image = "shield", ImageSize = 24 },
+    { Time = "11-29 10:30", Title = "终极防拉回", Desc = "绕过反作弊新增：双帧纠正 + 位置回退判定 + 掉血保护，专治飞行被拉回与半路暴毙", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:15", Title = "提示修复", Desc = "启动提示条之前是在函数定义前调用（nil 静默失败），现已改为界面创建时调用", Image = "info", ImageSize = 24 },
     { Time = "11-29 10:05", Title = "启动提速", Desc = "WindUI 编译推迟到界面出来之后（省掉 6 秒卡顿）；提示条增加头顶版本", Image = "zap", ImageSize = 24 },
     { Time = "11-29 09:45", Title = "可见修复", Desc = "兼容面板永远先放 PlayerGui（gethui 在部分执行器不渲染）；新增启动提示条", Image = "eye", ImageSize = 24 },
@@ -6590,6 +6718,35 @@ local announcements = {
 		Callback = function(v) M.AC.SetMasterRubberband(v) end
 	})
 	AcSection:Toggle({
+		Title = "［终极］防拉回（飞行被拉回 / 半路暴毙）",
+		Desc = "双帧纠正 + 位置回退判定 + 掉血保护 + 每帧抢所有权，专治普通防回拉不管用的地图",
+		Default = (M.settings.ultra == true),
+		Callback = function(v)
+			M.settings.ultra = v and true or false
+			M.Ultra.enabled = v and true or false
+			if v then M.Ultra.Start() else M.Ultra.Stop() end
+			M.saveProfile()
+		end
+	})
+	AcSection:Paragraph({
+		Title = "［终极］统计",
+		Desc = "已纠正拉回 " .. tostring(M.Ultra.corrections or 0) .. " 次 · 掉血抢救 " .. tostring(M.Ultra.saves or 0) .. " 次"
+	})
+	AcSection:Toggle({
+		Title = "［锁血］不死（血量顶满 + 禁死亡状态）",
+		Desc = "客户端结算伤害的游戏里完全锁死；纯服务器判定的游戏只能保本地视角。开启后本地血量显示为天文数字属正常",
+		Default = (M.settings.godMode == true),
+		Callback = function(v)
+			M.settings.godMode = v and true or false
+			M.God.enabled = v and true or false
+			if v then M.God.Start() else M.God.Stop() end
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({Title="锁血", Content = v and "已开启（切角色后自动续上）" or "已关闭", Duration = 3})
+			end)
+		end
+	})
+	AcSection:Toggle({
 		Title = "［额外］总开关（默认关）",
 		Default = M.AC.extra,
 		Callback = function(v) M.AC.SetExtra(v) end
@@ -7177,6 +7334,18 @@ end)
 
 -- 反检测：脚本一启动就开，不用手动点
 pcall(function() M.AC.Enable(true) end)
+
+-- 锁血：按上次保存的状态恢复
+pcall(function()
+	M.God.enabled = (M.settings.godMode == true)
+	if M.God.enabled then M.God.Start() end
+end)
+
+-- 终极防拉回：按上次保存的状态恢复
+pcall(function()
+	M.Ultra.enabled = (M.settings.ultra == true)
+	if M.Ultra.enabled then M.Ultra.Start() end
+end)
 
 -- 全局功能保护：默认开启
 pcall(function()
