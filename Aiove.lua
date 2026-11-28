@@ -4663,8 +4663,16 @@ end
 			for _, d in ipairs(gui:GetDescendants()) do
 				if d:IsA("TextLabel") then
 					local t = d.Text or ""
-					if t == "Aiove HUB" or t == "欢迎您的使用" or t:find("Aiove", 1, true) then
-						if not titleLabel then titleLabel = d end
+					local nm = d.Name or ""
+					local full = d:GetFullName()
+					-- 排除用户头像里的名字标签（之前误把 LGF_Aiove 当成标题上色了）
+					local isUser = full:find("UserIcon", 1, true) or nm == "UserName" or nm == "DisplayName"
+					if not isUser then
+						if t == "Aiove HUB" or t == "欢迎您的使用" then
+							titleLabel = d          -- 精确命中优先
+						elseif not titleLabel and (t:find("Aiove HUB", 1, true) or (nm == "Title" and #t > 0)) then
+							titleLabel = d
+						end
 					end
 				elseif d:IsA("ImageLabel") and not titleIcon then
 					-- 顶栏左侧的闪电图标
@@ -4941,6 +4949,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 11:20", Title = "标题定位", Desc = "彩虹标题之前误把头像旁的用户名当成标题上色，现已精确匹配 Aiove HUB", Image = "sparkles", ImageSize = 24 },
     { Time = "11-29 11:05", Title = "修躺地", Desc = "飞行不再用 PlatformStand / Physics 状态，角色保持站立姿态，不再软成一坨", Image = "move", ImageSize = 24 },
     { Time = "11-29 10:52", Title = "修复秒死", Desc = "终极防拉回不再在飞行时改坐标/改状态，修掉一飞就疯狂死亡", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:42", Title = "锁血", Desc = "新增［锁血］不死：血量顶满并持续压制，禁掉死亡/倒地/布娃娃状态", Image = "shield", ImageSize = 24 },
