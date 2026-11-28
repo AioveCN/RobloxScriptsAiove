@@ -392,20 +392,26 @@ function M.God.Start()
 	end)
 end
 
--- ===== 终极防拉回：专治"飞行被拉回"和"飞一半突然死" =====
--- 1) RenderStepped + Heartbeat 双帧纠正，服务器插值拉不回去
--- 2) 位置回退判定：位移方向与速度相反且幅度大 -> 立即补回锚点
--- 3) 掉血看门狗：单帧掉血 > 25 视为被击杀/踩雷，立刻拉回并取消布娃娃
--- 4) 每帧抢网络所有权
-M.Ultra = { enabled = false, conns = {}, corrections = 0, saves = 0, anchor = nil }
+-- ===== 终极防拉回 v2：专治被拉回，但不再干扰飞行 =====
+-- 之前的问题：飞行时每帧硬写 CFrame + 反复 ChangeState(Physics)
+-- → 和飞行循环互相拉扯，角色被瞬移/穿地，表现就是"一飞就疯狂死亡"
+-- 现在：飞行期间完全不插手；只在落地移动被拉回时纠正，且有冷却
+M.Ultra = { enabled = false, conns = {}, corrections = 0, saves = 0,
+	anchor = nil, lastFix = 0, fixCount = 0, fixWindow = 0 }
 
 function M.Ultra.Stop()
-	for _, c in ipairs(M.Ultra.conns) do
-		pcall(function() c:Disconnect() end)
-	end
+	for _, c in ipairs(M.Ultra.conns) do pcall(function() c:Disconnect() end) end
 	M.Ultra.conns = {}
 	M.Ultra.anchor = nil
 	M.Ultra.lastHealth = nil
+end
+
+function M.Ultra.IsFlying()
+	local pc = M.PlayerConfig
+	if pc and pc.flyEnabled then return true end
+	if M.AntiFly and M.AntiFly.active then return true end
+	if M.VehicleFly and M.VehicleFly.active then return true end
+	return false
 end
 
 function M.Ultra.Start()
@@ -413,14 +419,18 @@ function M.Ultra.Start()
 	if not M.Ultra.enabled then return end
 	local vel = Vector3.zero
 
-	local function core()
+	local function core(dt)
 		if not M.Ultra.enabled then return end
 		local _, hum, root = M.GetCharacter(M.LocalPlayer)
 		if not root or not hum then
 			M.Ultra.anchor = nil
 			return
 		end
-		pcall(function() root:SetNetworkOwner(M.LocalPlayer) end)
+		if M.Ultra.IsFlying() then
+			M.Ultra.anchor = root.Position
+			M.Ultra.fixCount = 0
+			return
+		end
 
 		local p = root.Position
 		local a = M.Ultra.anchor
@@ -429,34 +439,44 @@ function M.Ultra.Start()
 			return
 		end
 
-		local step = p - a
-		-- 被拉回：往回退且幅度大
-		if step.Magnitude > 14 and vel.Magnitude > 5 and step:Dot(vel.Unit) < -6 then
-			pcall(function() root.CFrame = CFrame.new(a + Vector3.new(0, 1, 0)) end)
+		local d = (p - a).Magnitude
+		local now = os.clock()
+		local cooling = (now - (M.Ultra.lastFix or 0)) < 0.6
+		local pulledBack = d > 22 and vel.Magnitude > 4 and (p - a):Dot(vel.Unit) < -8
+		if pulledBack and not cooling and (M.Ultra.fixCount or 0) < 2 then
+			pcall(function() root.CFrame = CFrame.new(a + Vector3.new(0, 0.5, 0)) end)
 			M.Ultra.corrections = M.Ultra.corrections + 1
-			return
+			M.Ultra.fixCount = (M.Ultra.fixCount or 0) + 1
+			M.Ultra.lastFix = now
+		end
+		M.Ultra.fixWindow = (M.Ultra.fixWindow or 0) + (dt or 0)
+		if M.Ultra.fixWindow >= 1 then
+			M.Ultra.fixWindow = 0
+			M.Ultra.fixCount = 0
 		end
 
-		M.Ultra.anchor = p
+		if d < 40 then M.Ultra.anchor = p end
 		local v = root.AssemblyLinearVelocity
 		if v.Magnitude > 1 then vel = v end
 	end
 
-	table.insert(M.Ultra.conns, M.RunService.RenderStepped:Connect(core))
 	table.insert(M.Ultra.conns, M.RunService.Heartbeat:Connect(core))
 
-	-- 掉血看门狗
+	-- 掉血抢救：仅在没在飞时生效，1.5 秒最多一次
 	table.insert(M.Ultra.conns, M.RunService.Heartbeat:Connect(function()
 		if not M.Ultra.enabled then return end
 		local _, hum, root = M.GetCharacter(M.LocalPlayer)
 		if not hum or not root then return end
 		local h = hum.Health
-		if M.Ultra.lastHealth and h < M.Ultra.lastHealth - 25 then
-			pcall(function()
-				if M.Ultra.anchor then root.CFrame = CFrame.new(M.Ultra.anchor) end
-				hum:ChangeState(Enum.HumanoidStateType.Physics)
-			end)
-			M.Ultra.saves = M.Ultra.saves + 1
+		local now = os.clock()
+		if M.Ultra.lastHealth and h > 0 and h < M.Ultra.lastHealth - 20 then
+			if not M.Ultra.IsFlying() and (now - (M.Ultra.lastSave or 0)) > 1.5 then
+				pcall(function()
+					if M.Ultra.anchor then root.CFrame = CFrame.new(M.Ultra.anchor) end
+				end)
+				M.Ultra.saves = M.Ultra.saves + 1
+				M.Ultra.lastSave = now
+			end
 		end
 		M.Ultra.lastHealth = h
 	end))
@@ -4651,6 +4671,9 @@ end
 				titleLabel.RichText = true
 				titleLabel.Text = "<i>Aiove HUB</i>"
 			end
+			if M.bootLog then
+				M.bootLog("标题控件: " .. (titleLabel and titleLabel:GetFullName() or "未找到"))
+			end
 		end)
 		return titleLabel ~= nil
 	end
@@ -4667,10 +4690,17 @@ end
 			pcall(function()
 				if titleLabel and titleLabel.Parent then
 					if (titleLabel.Text or "") ~= "<i>Aiove HUB</i>" then
-						titleLabel.RichText = true
-						titleLabel.Text = "<i>Aiove HUB</i>"
+						pcall(function()
+							titleLabel.RichText = true
+							titleLabel.Text = "<i>Aiove HUB</i>"
+						end)
 					end
 					titleLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
+					pcall(function() titleLabel.Name = "AioveTitle" end)
+					if M.bootLog and not M.__titleLogged then
+						M.__titleLogged = true
+						M.bootLog("标题已上色: " .. tostring(titleLabel.TextColor3))
+					end
 				end
 				if titleIcon and titleIcon.Parent then
 					titleIcon.ImageColor3 = Color3.fromHSV(hue, 1, 1)
@@ -4904,6 +4934,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 10:52", Title = "修复秒死", Desc = "终极防拉回不再在飞行时改坐标/改状态，修掉一飞就疯狂死亡", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:42", Title = "锁血", Desc = "新增［锁血］不死：血量顶满并持续压制，禁掉死亡/倒地/布娃娃状态", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:30", Title = "终极防拉回", Desc = "绕过反作弊新增：双帧纠正 + 位置回退判定 + 掉血保护，专治飞行被拉回与半路暴毙", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:15", Title = "提示修复", Desc = "启动提示条之前是在函数定义前调用（nil 静默失败），现已改为界面创建时调用", Image = "info", ImageSize = 24 },
@@ -6719,7 +6750,7 @@ local announcements = {
 	})
 	AcSection:Toggle({
 		Title = "［终极］防拉回（飞行被拉回 / 半路暴毙）",
-		Desc = "双帧纠正 + 位置回退判定 + 掉血保护 + 每帧抢所有权，专治普通防回拉不管用的地图",
+		Desc = "飞行期间不插手，只在落地移动被拉回时纠正（0.6 秒冷却）；非飞行掉血可抢救一次",
 		Default = (M.settings.ultra == true),
 		Callback = function(v)
 			M.settings.ultra = v and true or false
