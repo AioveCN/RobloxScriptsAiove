@@ -2969,7 +2969,8 @@ end
 	flyEnabled = false,
 	flySpeed = 30,
 	flyVersion = "飞行 V1",
-	flyByCamera = false,   -- 自定义控制模块的游戏里，按镜头方向飞
+	flyByCamera = false,
+	flySmooth = false,     -- 低速平滑飞行：每帧限位移，降低被拉回概率   -- 自定义控制模块的游戏里，按镜头方向飞
 	flyMode = "物理",
 	flyAntiEnabled = false,
 	noclip = false,
@@ -3579,12 +3580,22 @@ end
 		end
 
 		local spd = M.Guard.SpeedCap(M.PlayerConfig.flySpeed)
+		if M.PlayerConfig.flySmooth then
+			-- 低速 + 每帧限位移：服务器看到的是连续小步移动，不是瞬移
+			spd = math.min(spd, 120)
+		end
 		local target = dir * spd
 
 		-- 只写速度，不写位置：这是和 V1/V2 最大的区别
 		pcall(function()
-			r.AssemblyLinearVelocity = target
-			r.AssemblyAngularVelocity = Vector3.zero
+			if M.PlayerConfig.flySmooth then
+				local cur = r.AssemblyLinearVelocity
+				r.AssemblyLinearVelocity = cur:Lerp(target, 0.45)
+				r.AssemblyAngularVelocity = Vector3.zero * 0.5
+			else
+				r.AssemblyLinearVelocity = target
+				r.AssemblyAngularVelocity = Vector3.zero
+			end
 		end)
 	end)
 	M.updatePlayerQuick()
@@ -4949,6 +4960,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 11:32", Title = "平滑飞行", Desc = "新增低速平滑飞行：速度上限 120 + 速度插值，降低被拉回概率", Image = "move", ImageSize = 24 },
     { Time = "11-29 11:20", Title = "标题定位", Desc = "彩虹标题之前误把头像旁的用户名当成标题上色，现已精确匹配 Aiove HUB", Image = "sparkles", ImageSize = 24 },
     { Time = "11-29 11:05", Title = "修躺地", Desc = "飞行不再用 PlatformStand / Physics 状态，角色保持站立姿态，不再软成一坨", Image = "move", ImageSize = 24 },
     { Time = "11-29 10:52", Title = "修复秒死", Desc = "终极防拉回不再在飞行时改坐标/改状态，修掉一飞就疯狂死亡", Image = "shield", ImageSize = 24 },
@@ -5754,6 +5766,12 @@ local announcements = {
 				pcall(function() antiFlyToggle:SetState(M.PlayerConfig.flyAntiEnabled) end)
 			end
 		end
+	})
+	Movement:Toggle({
+		Title = "低速平滑飞行（防拉回）",
+		Desc = "把速度压到 120 以内并做平滑插值，服务器看到的是连续小步移动，不容易被拉回",
+		Default = M.PlayerConfig.flySmooth,
+		Callback = function(v) M.PlayerConfig.flySmooth = v end
 	})
 	Movement:Toggle({
 		Title = "按镜头方向飞（自定义控制兼容）",
