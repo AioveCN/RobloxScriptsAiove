@@ -68,8 +68,7 @@ end
         M.bootLog("脚本开始执行")
         M.UI_PARENT = M.resolveGuiParent()
         M.bootLog("UI 父级就绪: " .. tostring(M.UI_PARENT))
-pcall(function() M.showBootToast("Aiove HUB 启动中…") end)
-M.bootLog("启动提示条已创建")
+-- 提示条等函数定义完之后再调用（见 AioveShowUI）
 
 -- ============================================================
 -- 基础反检测（客户端侧，常开，不可关闭；额外项可在面板里自选）
@@ -4779,6 +4778,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 10:15", Title = "提示修复", Desc = "启动提示条之前是在函数定义前调用（nil 静默失败），现已改为界面创建时调用", Image = "info", ImageSize = 24 },
     { Time = "11-29 10:05", Title = "启动提速", Desc = "WindUI 编译推迟到界面出来之后（省掉 6 秒卡顿）；提示条增加头顶版本", Image = "zap", ImageSize = 24 },
     { Time = "11-29 09:45", Title = "可见修复", Desc = "兼容面板永远先放 PlayerGui（gethui 在部分执行器不渲染）；新增启动提示条", Image = "eye", ImageSize = 24 },
     { Time = "11-29 09:26", Title = "控制兼容", Desc = "新增「按镜头方向飞」：摇杆读不到（PlayerModule 缺失）的游戏也能飞", Image = "move", ImageSize = 24 },
@@ -6812,6 +6812,7 @@ end
         M.fallbackGui = nil
         -- 启动提示：让用户确认"脚本真的跑了"
         function M.showBootToast(text)
+	local ok = false
 	pcall(function()
 		if M.bootToast and M.bootToast.Parent then M.bootToast:Destroy() end
 		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
@@ -6833,6 +6834,7 @@ end
 		t.Text = text or "Aiove HUB 启动中…"
 		t.Parent = g
 		M.bootToast = g
+		ok = true
 		-- 头顶再挂一份：万一 PlayerGui 被游戏盖住，也能看到
 		pcall(function()
 			local ch = M.LocalPlayer.Character
@@ -6858,6 +6860,7 @@ end
 			pcall(function() if g.Parent then g:Destroy() end end)
 		end)
 	end)
+	return ok
 end
 
         function M.createFallbackUI()
@@ -7191,6 +7194,11 @@ end
 
 local function AioveShowUI()
 	M.bootLog("开始创建界面")
+	local toastOK = false
+	if type(M.showBootToast) == "function" then
+		toastOK = M.showBootToast("Aiove HUB 启动中…") and true or false
+	end
+	M.bootLog("提示条: " .. (toastOK and "已创建" or "创建失败"))
 	M.createFallbackUI()
 	M.bootLog("创建界面返回")
 end
