@@ -2824,9 +2824,9 @@ end)
 		end)
 		M.hitboxOriginal[root] = nil
 	end
-	local hl = root and root:FindFirstChild("PY_HitboxHighlight")
+	local hl = root and root:FindFirstChild("AioveHitboxGlow")
 	if hl then pcall(function() hl:Destroy() end) end
-	local light = root and root:FindFirstChild("PY_HitboxLight")
+	local light = root and root:FindFirstChild("AioveHitboxLight")
 	if light then pcall(function() light:Destroy() end) end
 end
         function M.refreshHitboxes()
@@ -2899,27 +2899,27 @@ end
 	root.CanCollide = M.HitboxConfig.collision
 	root.Color = M.HitboxConfig.rainbow and M.GetRainbowColor(5) or M.GetColor(M.HitboxConfig.color)
 	if M.HitboxConfig.outline then
-		local hl = root:FindFirstChild("PY_HitboxHighlight") or Instance.new("Highlight")
-		hl.Name = "PY_HitboxHighlight"
+		local hl = root:FindFirstChild("AioveHitboxGlow") or Instance.new("Highlight")
+		hl.Name = "AioveHitboxGlow"
 		hl.FillTransparency = 1
 		hl.OutlineColor = root.Color
 		hl.OutlineTransparency = M.HitboxConfig.transparency
 		hl.Parent = root
 	else
-		local hl = root:FindFirstChild("PY_HitboxHighlight")
+		local hl = root:FindFirstChild("AioveHitboxGlow")
 		if hl then
 			hl:Destroy()
 		end
 	end
 	if M.HitboxConfig.glow then
-		local light = root:FindFirstChild("PY_HitboxLight") or Instance.new("PointLight")
-		light.Name = "PY_HitboxLight"
+		local light = root:FindFirstChild("AioveHitboxLight") or Instance.new("PointLight")
+		light.Name = "AioveHitboxLight"
 		light.Brightness = 5
 		light.Range = 15
 		light.Color = root.Color
 		light.Parent = root
 	else
-		local light = root:FindFirstChild("PY_HitboxLight")
+		local light = root:FindFirstChild("AioveHitboxLight")
 		if light then
 			light:Destroy()
 		end
