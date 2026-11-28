@@ -5104,7 +5104,7 @@ end
 			mainFrame.ClipsDescendants = true
 		end)
 	end
-	-- 顶层 UI 入口：信息、通用、圣奥里（独立脚本）、其他服务器脚本。
+	-- 顶层 UI 入口：信息、通用、其他服务器脚本。
 	-- 所有其他服务器脚本继续保持独立文件
 	local InfoTab = M.mainWindow:Tab({
 		Title = "信息",
@@ -7405,7 +7405,6 @@ loadstring(game:HttpGet(BS))()]])
 	addExternalScript(ExecuteSection, "Bs黑洞中心", [[loadstring(utf8.char((function() return table.unpack({108,111,97,100,115,116,114,105,110,103,40,103,97,109,101,58,72,116,116,112,71,101,116,40,34,104,116,116,112,115,58,47,47,114,97,119,46,103,105,116,104,117,115,101,114,99,111,110,116,101,110,116,46,99,111,109,47,67,104,105,110,97,81,89,47,45,47,109,97,105,110,47,37,69,54,37,56,51,37,56,53,37,69,52,37,66,65,37,57,49,34,41,41,40,41})end)()))() ]])
 	addExternalScript(ExecuteSection, "夜脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/ylt410/roblox-Script/refs/heads/main/yejiaoben"))()]])
 	addExternalScript(ExecuteSection, "roblox沙脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/114514lzkill/ShaHUB/refs/heads/main/ShaHUB"))()]])
-	addExternalScript(ExecuteSection, "圣奥里", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/AioveCN_Hub_%E7%A8%B3%E5%AE%9A%E4%BF%AE%E6%AD%A3%E7%89%88.lua"))()]])
 	addExternalScript(ExecuteSection, "［开采一座山］", [[loadstring(game:HttpGet("https://gist.githubusercontent.com/2RanmaChan2/d85484e7ff26eadee63e20f9069d8581/raw/16e477562ae8918a8471b7dcf23700f048d045c9/Mine%2520a%2520Mountain%2520by%2520DonnieAzoff"))()]])
 	addExternalScript(ExecuteSection, "自瞄", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/自瞄"))()]])
 	addExternalScript(ExecuteSection, "［XC脚本］", [[loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\103\101\109\120\72\119\65\49"))()]])
