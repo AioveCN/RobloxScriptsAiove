@@ -1289,11 +1289,11 @@ end
         M.WindUI = nil
         M.WINDUI_CACHE = "AioveHUB_WindUI.lua"
         M.WINDUI_SOURCES = {
+	"https://gh-proxy.com/https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/AioveUI.lua",
+	"https://ghproxy.net/https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/AioveUI.lua",
+	"https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/AioveUI.lua",
 	"https://raw.githubusercontent.com/LumiereSeren/UI/refs/heads/main/cyyWind.lua",
-	"https://cdn.jsdelivr.net/gh/LumiereSeren/UI@main/cyyWind.lua",
-	"https://raw.gitmirror.com/LumiereSeren/UI/refs/heads/main/cyyWind.lua",
-	"https://ghfast.top/https://raw.githubusercontent.com/LumiereSeren/UI/refs/heads/main/cyyWind.lua",
-	"https://gh-proxy.com/https://raw.githubusercontent.com/LumiereSeren/UI/refs/heads/main/cyyWind.lua",
+	"https://cdn.jsdelivr.net/gh/LumiereSeren/UI@main/cyyWind.lua"
 }
         -- [Aiove] 修补 WindUI 拖拽：
 -- 原库用 InputChanged 全局事件推窗口位置，手指在别的悬浮窗上松开时收不到 End，
@@ -5203,6 +5203,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 13:55", Title = "UI库镜像", Desc = "原 WindUI 仓库已 404，改为从本项目仓库镜像加载，界面不再加载失败", Image = "settings", ImageSize = 24 },
     { Time = "11-29 13:25", Title = "零痕迹加固", Desc = "零痕迹模式下不再安装任何 hook、不做实例清扫，避免一进图就被判", Image = "shield", ImageSize = 24 },
     { Time = "11-29 13:15", Title = "刀战防护", Desc = "新增刀战/决斗防护：命中位置钳制 + 碰撞箱配合，专治按距离判定的格斗游戏", Image = "crosshair", ImageSize = 24 },
     { Time = "11-29 13:05", Title = "防踢防封", Desc = "基础项新增第⑨条：hook 本地 Kick 调用 + 拦截名字带 kick/ban 的远程", Image = "shield", ImageSize = 24 },
