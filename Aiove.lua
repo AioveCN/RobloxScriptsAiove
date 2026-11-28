@@ -21,6 +21,22 @@ end
 
 -- 父级优先级：PlayerGui 一定可见；CoreGui 次之；gethui 放最后
 -- （部分执行器的 gethui() 返回的是不渲染的隐藏容器，UI 建在那儿就"完全没反应"）
+        -- 启动计时日志：每过一个阶段写一行，出问题能直接定位卡在哪
+        M.BOOT_LOG = "AioveBoot.log"
+        M.BOOT_T0 = os.clock()
+        function M.bootLog(tag)
+	pcall(function()
+		local line = string.format("%s +%.2fs %s\n", os.date("%H:%M:%S"), os.clock() - M.BOOT_T0, tag)
+		if type(appendfile) == "function" then
+			appendfile(M.BOOT_LOG, line)
+		else
+			local old = ""
+			pcall(function() old = readfile(M.BOOT_LOG) or "" end)
+			writefile(M.BOOT_LOG, old .. line)
+		end
+	end)
+end
+
         function M.resolveGuiParent()
 	local parent
 	pcall(function()
@@ -48,8 +64,12 @@ end
 	end)
 	return parent
 end
+        pcall(function() writefile(M.BOOT_LOG, "") end)
+        M.bootLog("脚本开始执行")
         M.UI_PARENT = M.resolveGuiParent()
+        M.bootLog("UI 父级就绪: " .. tostring(M.UI_PARENT))
 pcall(function() M.showBootToast("Aiove HUB 启动中…") end)
+M.bootLog("启动提示条已创建")
 
 -- ============================================================
 -- 基础反检测（客户端侧，常开，不可关闭；额外项可在面板里自选）
@@ -6790,21 +6810,21 @@ end
 		local g = Instance.new("ScreenGui")
 		g.Name = "AioveBootTip" .. tostring(math.random(1000, 9999))
 		g.ResetOnSpawn = false
-		g.DisplayOrder = 1000
+		g.DisplayOrder = 999999
 		g.IgnoreGuiInset = true
 		g.Parent = parent
 		local t = Instance.new("TextLabel")
-		t.Size = UDim2.new(1, 0, 0, 34)
-		t.Position = UDim2.new(0, 0, 0, 40)
+		t.Size = UDim2.new(1, 0, 0, 46)
+		t.Position = UDim2.new(0, 0, 0, 120)
 		t.BackgroundTransparency = 1
 		t.Font = Enum.Font.GothamBold
-		t.TextSize = 16
+		t.TextSize = 20
 		t.TextColor3 = Color3.fromRGB(120, 255, 160)
 		t.TextStrokeTransparency = 0.3
 		t.Text = text or "Aiove HUB 启动中…"
 		t.Parent = g
 		M.bootToast = g
-		task.delay(5, function()
+		task.delay(8, function()
 			pcall(function() if g.Parent then g:Destroy() end end)
 		end)
 	end)
@@ -7140,7 +7160,9 @@ if M.settings.stealthScan and not M.AC.IsSafeMode() then
 end
 
 local function AioveShowUI()
+	M.bootLog("开始创建界面")
 	M.createFallbackUI()
+	M.bootLog("创建界面返回")
 end
 
 -- 隐身模式不建哨兵，避免注入瞬间就多出一个 ScreenGui
