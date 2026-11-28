@@ -6,50 +6,52 @@ local function __log(s)
 		elseif type(writefile)=="function" then writefile("AioveDecode.log", s) end
 	end)
 end
-__log("decode start \n")
+__log("start\n")
 local AL="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local MA={} for i=1,64 do MA[AL:sub(i,i)]=i-1 end
-local raw={}
-local acc,nb=0,0
+local raw={} local acc,nb,rn=0,0,0
 for i=1,#D do
 	local v=MA[D:sub(i,i)]
 	if v then
-		acc=acc*64+v
-		nb=nb+6
+		acc=acc*64+v nb=nb+6
 		if nb>=8 then
 			nb=nb-8
 			local sh=2^nb
-			raw[#raw+1]=string.char(math.floor(acc/sh)%256)
+			rn=rn+1 raw[rn]=string.char(math.floor(acc/sh)%256)
 			acc=acc%sh
 		end
 	end
 end
-local comp=table.concat(raw)
-__log("b64 ok "..tostring(#comp).."\n")
-local tmp={}
-for i=1,#comp do tmp[i]=string.char((string.byte(comp,i)-55)%256) end
-comp=table.concat(tmp)
-local res={}
-local p=1
-while p<=#comp do
+local comp=table.concat(raw, "", 1, rn)
+__log("b64 n="..rn.."\n")
+local t={}
+for i=1,#comp do t[i]=string.char((string.byte(comp,i)-55)%256) end
+comp=table.concat(t)
+local res={} local n=0 local p=1 local clen=#comp
+while p<=clen do
 	local b=string.byte(comp,p)
 	if b==240 then
-		res[#res+1]=string.char(string.byte(comp,p+1))
+		local v=string.byte(comp,p+1)
+		if v then n=n+1 res[n]=string.char(v) end
 		p=p+2
 	elseif b>240 then
 		local len=(b-241)+3
-		local off=string.byte(comp,p+1)+string.byte(comp,p+2)*256
+		local o1=string.byte(comp,p+1)
+		local o2=string.byte(comp,p+2)
+		if not o1 or not o2 then break end
+		local off=o1+o2*256
 		p=p+3
-		local from=#res-off
-		for k=1,len do res[#res+1]=res[from+k] end
+		local from=n-off+1
+		if from<1 then break end
+		for k=0,len-1 do local s2=res[from+k] if s2 then n=n+1 res[n]=s2 end end
 	else
-		res[#res+1]=string.char(b)
+		n=n+1 res[n]=string.char(b)
 		p=p+1
 	end
 end
-local code=table.concat(res)
-__log("lz ok "..tostring(#code).."\n")
-__log("loadstring len="..tostring(#code).."\n")
+local code=table.concat(res,"",1,n)
+__log("lz n="..n.." bytes="..#code.."\n")
+__log("loadstring len="..#code.."\n")
 local fn,err=loadstring(code,"=AioveHUB")
 if type(fn)~="function" then
 	__log("LOAD FAIL: "..tostring(err).."\n")
