@@ -49,6 +49,7 @@ end
 	return parent
 end
         M.UI_PARENT = M.resolveGuiParent()
+pcall(function() M.showBootToast("Aiove HUB 启动中…") end)
 
 -- ============================================================
 -- 基础反检测（客户端侧，常开，不可关闭；额外项可在面板里自选）
@@ -4750,6 +4751,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 09:45", Title = "可见修复", Desc = "兼容面板永远先放 PlayerGui（gethui 在部分执行器不渲染）；新增启动提示条", Image = "eye", ImageSize = 24 },
     { Time = "11-29 09:26", Title = "控制兼容", Desc = "新增「按镜头方向飞」：摇杆读不到（PlayerModule 缺失）的游戏也能飞", Image = "move", ImageSize = 24 },
     { Time = "11-29 09:20", Title = "保存兼容", Desc = "配置优先写执行器工作目录（/sdcard 需授权）；启动自动探测并显示实际保存路径", Image = "save", ImageSize = 24 },
     { Time = "11-28 23:58", Title = "启动诊断", Desc = "新增载入开始/完成打印与头顶兜底提示，方便判断地图里为何无反应", Image = "info", ImageSize = 24 },
@@ -6779,24 +6781,51 @@ end
 end
 
         M.fallbackGui = nil
+        -- 启动提示：让用户确认"脚本真的跑了"
+        function M.showBootToast(text)
+	pcall(function()
+		if M.bootToast and M.bootToast.Parent then M.bootToast:Destroy() end
+		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+		if not parent then return end
+		local g = Instance.new("ScreenGui")
+		g.Name = "AioveBootTip" .. tostring(math.random(1000, 9999))
+		g.ResetOnSpawn = false
+		g.DisplayOrder = 1000
+		g.IgnoreGuiInset = true
+		g.Parent = parent
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(1, 0, 0, 34)
+		t.Position = UDim2.new(0, 0, 0, 40)
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.GothamBold
+		t.TextSize = 16
+		t.TextColor3 = Color3.fromRGB(120, 255, 160)
+		t.TextStrokeTransparency = 0.3
+		t.Text = text or "Aiove HUB 启动中…"
+		t.Parent = g
+		M.bootToast = g
+		task.delay(5, function()
+			pcall(function() if g.Parent then g:Destroy() end end)
+		end)
+	end)
+end
+
         function M.createFallbackUI()
 	M.clearBootSentinel()
 	if M.fallbackGui and M.fallbackGui.Parent then
 		if M.fallbackGui.Panel then M.fallbackGui.Panel.Visible = true else M.fallbackGui.Enabled = true end
 		return
 	end
-	-- PlayerGui 优先级最高：Delta 的 CoreGui / gethui 可能不渲染
-	local parent
-	if M.settings and M.settings.stealthGethui then
+	-- 永远先放 PlayerGui：Delta 的 gethui 可能是不渲染的隐藏容器，
+	-- 放进去的表现就是"脚本跑了但屏幕上什么都没有"
+	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not parent then
+		pcall(function() parent = M.LocalPlayer:WaitForChild("PlayerGui", 5) end)
+	end
+	if not parent then
 		pcall(function()
 			if type(gethui) == "function" then parent = gethui() end
 		end)
-	end
-	if not parent then
-		parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-		if not parent then
-			pcall(function() parent = M.LocalPlayer:WaitForChild("PlayerGui", 5) end)
-		end
 	end
 	if not parent then parent = M.resolveGuiParent() end
 	if not parent then return end
