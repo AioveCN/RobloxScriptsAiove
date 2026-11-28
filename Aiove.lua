@@ -1402,6 +1402,8 @@ end
 	windowSize = "中",
 	textColor = "默认",
 	totalUses = 0,
+	fastBoot = true,
+	safeMode = true,
 }
         function M.loadSettings()
 	local ok, data = pcall(function()
