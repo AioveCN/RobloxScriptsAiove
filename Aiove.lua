@@ -1030,16 +1030,24 @@ end
         M.WINDU_LOAD_ERR = nil
 -- 后台加载 WindUI：网络卡住也不会挡住内置面板
 -- 极速启动：跳过 WindUI（省掉 300KB+ 的下载与编译）
-task.spawn(function()
+-- 后台加载 WindUI（编译 233KB 会阻塞主线程约 6 秒，所以推迟到界面出来之后再跑）
+function M.loadWindUIAsync()
 	if M.settings and M.settings.fastBoot then return end
-	local ok, ui, err = pcall(M.CompatLoadWindUI)
-	if ok and ui then
-		M.WindUI = ui
-	else
-		M.WINDU_LOAD_ERR = tostring(ok and err or ui)
-		warn("[Aiove HUB] WindUI 加载失败，使用内置兼容界面: " .. tostring(M.WINDU_LOAD_ERR))
-	end
-end)
+	if M.__windLoading then return end
+	M.__windLoading = true
+	task.spawn(function()
+		task.wait(0.4)   -- 先让兼容面板画出来
+		if M.bootLog then M.bootLog("开始编译 WindUI") end
+		local ok, ui, err = pcall(M.CompatLoadWindUI)
+		if ok and ui then
+			M.WindUI = ui
+			if M.bootLog then M.bootLog("WindUI 编译完成") end
+		else
+			M.WINDU_LOAD_ERR = tostring(ok and err or ui)
+			warn("[Aiove HUB] WindUI 加载失败，使用内置兼容界面: " .. tostring(M.WINDU_LOAD_ERR))
+		end
+	end)
+end
 
         M.SETTINGS_FILE = "AioveHUB_Settings.txt"
         M.settings = {
@@ -4771,6 +4779,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 10:05", Title = "启动提速", Desc = "WindUI 编译推迟到界面出来之后（省掉 6 秒卡顿）；提示条增加头顶版本", Image = "zap", ImageSize = 24 },
     { Time = "11-29 09:45", Title = "可见修复", Desc = "兼容面板永远先放 PlayerGui（gethui 在部分执行器不渲染）；新增启动提示条", Image = "eye", ImageSize = 24 },
     { Time = "11-29 09:26", Title = "控制兼容", Desc = "新增「按镜头方向飞」：摇杆读不到（PlayerModule 缺失）的游戏也能飞", Image = "move", ImageSize = 24 },
     { Time = "11-29 09:20", Title = "保存兼容", Desc = "配置优先写执行器工作目录（/sdcard 需授权）；启动自动探测并显示实际保存路径", Image = "save", ImageSize = 24 },
@@ -6824,6 +6833,27 @@ end
 		t.Text = text or "Aiove HUB 启动中…"
 		t.Parent = g
 		M.bootToast = g
+		-- 头顶再挂一份：万一 PlayerGui 被游戏盖住，也能看到
+		pcall(function()
+			local ch = M.LocalPlayer.Character
+			local head = ch and (ch:FindFirstChild("Head") or ch:FindFirstChild("HumanoidRootPart"))
+			if head then
+				local bill = Instance.new("BillboardGui")
+				bill.Size = UDim2.fromOffset(240, 50)
+				bill.AlwaysOnTop = true
+				bill.Parent = head
+				local bl = Instance.new("TextLabel")
+				bl.Size = UDim2.fromScale(1, 1)
+				bl.BackgroundTransparency = 1
+				bl.Font = Enum.Font.GothamBold
+				bl.TextSize = 16
+				bl.TextColor3 = Color3.fromRGB(120, 255, 160)
+				bl.TextStrokeTransparency = 0.2
+				bl.Text = text or "Aiove HUB 启动中…"
+				bl.Parent = bill
+				task.delay(8, function() pcall(function() if bill.Parent then bill:Destroy() end end) end)
+			end
+		end)
 		task.delay(8, function()
 			pcall(function() if g.Parent then g:Destroy() end end)
 		end)
@@ -7174,11 +7204,14 @@ end)
 
 local stealthDelay = tonumber(M.settings.stealthDelay) or 0
 if M.settings.stealthStart and stealthDelay > 0 then
-	-- 延迟出界面：避开"刚注入就扫屏"的检测
 	task.delay(stealthDelay, AioveShowUI)
 else
 	AioveShowUI()
 end
+
+-- 界面先出来，再慢慢编译 WindUI（不然启动要等 6 秒）
+pcall(M.loadWindUIAsync)
+M.bootLog("已安排 WindUI 后台加载")
 
 task.spawn(function()
 	if M.settings and M.settings.fastBoot then return end
