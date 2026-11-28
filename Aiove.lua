@@ -66,6 +66,29 @@ end
 end
         pcall(function() writefile(M.BOOT_LOG, "") end)
         M.bootLog("脚本开始执行")
+        -- 单实例保护：重复执行时先清理上一份，避免多份界面/循环叠在一起
+        pcall(function()
+        	local old = getgenv and getgenv().AioveCleanup
+        	if type(old) == "function" then old() end
+        end)
+        M.registerCleanup = function()
+        	pcall(function()
+        		local function sweep(parent)
+        			if not parent then return end
+        			for _, g in ipairs(parent:GetChildren()) do
+        				if g:IsA("ScreenGui") and string.find(g.Name, "Aiove", 1, true) then
+        					pcall(function() g:Destroy() end)
+        				end
+        			end
+        		end
+        		sweep(M.LocalPlayer:FindFirstChildOfClass("PlayerGui"))
+        		pcall(function() sweep(game:GetService("CoreGui")) end)
+        	end)
+        end
+        pcall(function()
+        	if getgenv then getgenv().AioveCleanup = M.registerCleanup end
+        end)
+
         M.UI_PARENT = M.resolveGuiParent()
         M.bootLog("UI 父级就绪: " .. tostring(M.UI_PARENT))
 -- 提示条等函数定义完之后再调用（见 AioveShowUI）
