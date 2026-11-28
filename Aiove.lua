@@ -5659,6 +5659,30 @@ local announcements = {
 			end)
 		end
 	})
+	SettingsSection:Input({
+		Title = "错误上报地址",
+		Desc = "救援触发时把错误包 POST 到这里；留空只写本地 AioveError.log",
+		Placeholder = "https://formsubmit.co/ajax/你的邮箱",
+		Value = tostring(M.settings.errorReportURL or ""),
+		Callback = function(text)
+			M.settings.errorReportURL = tostring(text or ""):gsub("%s+$", "")
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({ Title = "上报地址", Content = (#M.settings.errorReportURL > 8) and "已保存" or "已清空", Duration = 2 })
+			end)
+		end
+	})
+	SettingsSection:Button({
+		Title = "发送一次测试错误包",
+		Desc = "验证上报地址是否可用",
+		Icon = "send",
+		Callback = function()
+			local pkg = M.rescueReport and M.rescueReport("测试错误包 test")
+			pcall(function()
+				M.WindUI:Notify({ Title = "测试", Content = pkg and "已生成并尝试发送" or "生成失败", Duration = 3 })
+			end)
+		end
+	})
 	SettingsSection:Paragraph({
 		Title = "保存位置（实时）",
 		Desc = "当前：" .. tostring(M.profilePath or "尚未探测") .. "\n相对路径=执行器工作目录，/sdcard=需要存储权限"
