@@ -3162,8 +3162,11 @@ end
 	if not root or not hum then return end
 
 	M.PlayerConfig.flyEnabled = true
-	hum.PlatformStand = true
+	-- 不开 PlatformStand：那会让角色软成一坨躺在地上
+	hum.PlatformStand = false
+	hum.Sit = false
 	hum.AutoRotate = false
+	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
 
 	local bv = Instance.new("BodyVelocity")
 	bv.Name = M.AC.RandomName()
@@ -3247,8 +3250,9 @@ end
 		currentRoot.AssemblyLinearVelocity = Vector3.zero
 		currentRoot.AssemblyAngularVelocity = Vector3.zero
 		currentHum.PlatformStand = false
+		currentHum.Sit = false
 		currentHum.AutoRotate = false
-		currentHum:ChangeState(Enum.HumanoidStateType.Physics)
+		pcall(function() currentHum:ChangeState(Enum.HumanoidStateType.Running) end)
 	end)
 	M.updatePlayerQuick()
 end
@@ -3492,8 +3496,9 @@ end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	hum.PlatformStand = false
+	hum.Sit = false
 	hum.AutoRotate = false
-	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Physics) end)
+	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
 end
 
         function M.antiFlyPostPhysics()
@@ -3527,8 +3532,9 @@ end
 	M.PlayerConfig.flyAntiEnabled = true
 
 	hum.PlatformStand = false
+	hum.Sit = false
 	hum.AutoRotate = false
-	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Physics) end)
+	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
 
 	M.AntiFly.conn = M.RunService.Stepped:Connect(M.antiFlyMove)
 	M.AntiFly.connPost = M.RunService.Heartbeat:Connect(M.antiFlyPostPhysics)
@@ -3553,8 +3559,9 @@ end
 
 	M.PlayerConfig.flyEnabled = true
 	hum.PlatformStand = false
+	hum.Sit = false
 	hum.AutoRotate = false
-	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Physics) end)
+	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
 
 	M.PlayerRuntime.flyConn = M.RunService.RenderStepped:Connect(function(dt)
 		if not M.PlayerConfig.flyEnabled or M.PlayerConfig.flyVersion ~= "飞行 V3（兼容）" then return end
@@ -4934,6 +4941,7 @@ end
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 11:05", Title = "修躺地", Desc = "飞行不再用 PlatformStand / Physics 状态，角色保持站立姿态，不再软成一坨", Image = "move", ImageSize = 24 },
     { Time = "11-29 10:52", Title = "修复秒死", Desc = "终极防拉回不再在飞行时改坐标/改状态，修掉一飞就疯狂死亡", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:42", Title = "锁血", Desc = "新增［锁血］不死：血量顶满并持续压制，禁掉死亡/倒地/布娃娃状态", Image = "shield", ImageSize = 24 },
     { Time = "11-29 10:30", Title = "终极防拉回", Desc = "绕过反作弊新增：双帧纠正 + 位置回退判定 + 掉血保护，专治飞行被拉回与半路暴毙", Image = "shield", ImageSize = 24 },
