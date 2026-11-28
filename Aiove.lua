@@ -1402,8 +1402,6 @@ end
 	windowSize = "中",
 	textColor = "默认",
 	totalUses = 0,
-	fastBoot = true,     -- 极简版：默认不加载 WindUI
-	safeMode = true,     -- 极简版：零痕迹常开
 }
         function M.loadSettings()
 	local ok, data = pcall(function()
@@ -6707,6 +6705,7 @@ local announcements = {
 	PerfSection:Toggle({Title = "显示 FPS", Default = true, Callback = function(v)
 		if v then startFpsMeter() else stopFpsMeter() end
 	end})
+	pcall(startFpsMeter)
 	PerfSection:Paragraph({Title = "说明", Desc = "显示在屏幕右上角，颜色随帧率变化：绿 ≥50 / 黄 ≥30 / 红 <30。"})
 
 	local RangeSection = FPSTab:Section({Title = "范围", Icon = "scan", Opened = true})
@@ -7410,36 +7409,68 @@ end
         M.fallbackGui = nil
         -- 启动提示：让用户确认"脚本真的跑了"
         function M.showBootToast(text)
+	-- 优先放到 gethui / CoreGui：放 PlayerGui 会被部分游戏清空或盖住
 	local ok = false
 	pcall(function()
 		if M.bootToast and M.bootToast.Parent then M.bootToast:Destroy() end
-		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
-		if not parent then return end
-		local g = Instance.new("ScreenGui")
-		g.Name = "AioveBootTip" .. tostring(math.random(1000, 9999))
-		g.ResetOnSpawn = false
-		g.DisplayOrder = 999999
-		g.IgnoreGuiInset = true
-		g.Parent = parent
-		local t = Instance.new("TextLabel")
-		t.Size = UDim2.fromOffset(230, 30)
-		t.Position = UDim2.new(0, 12, 0, 8)
-		t.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-		t.BackgroundTransparency = 0.45
-		t.Font = Enum.Font.GothamBold
-		t.TextSize = 16
-		t.TextColor3 = Color3.fromRGB(120, 255, 160)
-		t.TextStrokeTransparency = 0.2
-		t.TextXAlignment = Enum.TextXAlignment.Center
-		t.Text = text or "Aiove HUB 启动中…"
-		local cr = Instance.new("UICorner")
-		cr.CornerRadius = UDim.new(0, 6)
-		cr.Parent = t
-		t.Parent = g
+
+		local function bestParent()
+			local p
+			pcall(function()
+				if type(gethui) == "function" then p = gethui() end
+			end)
+			if p then return p end
+			pcall(function() p = game:GetService("CoreGui") end)
+			if p then return p end
+			return M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		end
+
+		local function build()
+			local parent = bestParent()
+			if not parent then return nil end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveBootTip" .. tostring(math.random(1000, 9999))
+			g.ResetOnSpawn = false
+			g.DisplayOrder = 2147483000
+			g.IgnoreGuiInset = true
+			g.Parent = parent
+			local t = Instance.new("TextLabel")
+			t.AnchorPoint = Vector2.new(0, 0)
+			t.Size = UDim2.fromOffset(260, 34)
+			t.Position = UDim2.new(0, 14, 0, 10)
+			t.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+			t.BackgroundTransparency = 0.35
+			t.Font = Enum.Font.GothamBold
+			t.TextSize = 16
+			t.TextColor3 = Color3.fromRGB(120, 255, 160)
+			t.TextStrokeTransparency = 0.1
+			t.TextXAlignment = Enum.TextXAlignment.Center
+			t.Text = text or "Aiove HUB 启动中…"
+			t.ZIndex = 10
+			local cr = Instance.new("UICorner")
+			cr.CornerRadius = UDim.new(0, 6)
+			cr.Parent = t
+			t.Parent = g
+			return g
+		end
+
+		local g = build()
+		if not g then return end
 		M.bootToast = g
 		ok = true
-		task.delay(6, function()
-			pcall(function() if g.Parent then g:Destroy() end end)
+
+		-- 看门狗：10 秒内被游戏清掉就重建，确保能看见
+		task.spawn(function()
+			for i = 1, 20 do
+				task.wait(0.5)
+				if not M.bootToast then return end
+				if not g.Parent then
+					g = build()
+					if g then M.bootToast = g end
+				end
+			end
+			pcall(function() if g and g.Parent then g:Destroy() end end)
+			M.bootToast = nil
 		end)
 	end)
 	return ok
