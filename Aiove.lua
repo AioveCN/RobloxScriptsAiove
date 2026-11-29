@@ -1,5 +1,7 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
-local M = {} -- 顶层变量集中存放（规避 200 局部变量上限）
+local M = {}
+M.VERSION = "2026-11-29 12:44"
+M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
 
@@ -5257,6 +5259,7 @@ end
 
 	-- ===== 绕过反作弊（放在公告上面）=====
 	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = true})
+	InfoTopSection:Paragraph({Title = "版本", Desc = tostring(M.VERSION) .. "  ·  构建 " .. tostring(M.BUILD)})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 	-- 【维护约定】每次更新脚本后，必须在这里追加一条公告：
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
