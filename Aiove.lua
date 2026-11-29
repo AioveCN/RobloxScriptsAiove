@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.44"
+M.VERSION = "v.LFG.0.1.45"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5267,6 +5267,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 13:20", Title = "增强补全", Desc = "再加：二段跳 / 爬墙 / 相机穿墙 / 玩家列表 / 延迟提示 / 被动白名单", Image = "zap", ImageSize = 24 },
     { Time = "11-29 13:15", Title = "增强分区", Desc = "通用页新增「增强」：自动奔跑/冲刺/变大小/自动站起/第一人称/视角翻转/自动交互/一键恢复", Image = "zap", ImageSize = 24 },
     { Time = "11-29 13:05", Title = "扩展独立页", Desc = "扩展从通用页拆出为独立页；通用页新增「人物与视角」：隐身/重力/相机距离/锁定朝向", Image = "user", ImageSize = 24 },
     { Time = "11-29 12:54", Title = "版本号", Desc = "信息页顶部显示 v.LFG.0.1.42；每次更新末位 +1，顶栏标签改为 25.10.4 成立", Image = "info", ImageSize = 24 },
@@ -6441,6 +6442,127 @@ local announcements = {
 						end)
 					end
 				end)
+			end
+			M.saveProfile()
+		end
+	})
+
+	-- 二段跳
+	BoostSection:Toggle({
+		Title = "空中二段跳",
+		Desc = "空中再点一次跳跃，获得一次额外上升",
+		Default = M.settings.doubleJump and true or false,
+		Callback = function(v)
+			M.settings.doubleJump = v and true or false
+			if v and not M.__djConn then
+				local used = false
+				M.__djConn = M.RunService.Heartbeat:Connect(function()
+					if not M.settings.doubleJump then return end
+					local _, hum, root = M.GetCharacter(M.LocalPlayer)
+					if not hum or not root then return end
+					local grounded = (hum:GetState() == Enum.HumanoidStateType.Running
+						or hum:GetState() == Enum.HumanoidStateType.RunningNoPhysics)
+					if grounded then used = false return end
+					if used then return end
+					if hum.Jump then
+						pcall(function()
+							root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 60, root.AssemblyLinearVelocity.Z)
+						end)
+						used = true
+					end
+				end)
+			end
+			M.saveProfile()
+		end
+	})
+
+	-- 爬墙
+	BoostSection:Toggle({
+		Title = "爬墙",
+		Desc = "贴着墙时持续按住方向键就能往上爬",
+		Default = M.settings.wallClimb and true or false,
+		Callback = function(v)
+			M.settings.wallClimb = v and true or false
+			if v and not M.__wcConn then
+				M.__wcConn = M.RunService.Heartbeat:Connect(function()
+					if not M.settings.wallClimb then return end
+					local _, hum, root = M.GetCharacter(M.LocalPlayer)
+					if not hum or not root then return end
+					local moving = hum.MoveDirection.Magnitude > 0.1
+					if moving and not (hum:GetState() == Enum.HumanoidStateType.Running) then
+						pcall(function()
+							root.AssemblyLinearVelocity = Vector3.new(
+								root.AssemblyLinearVelocity.X, 30, root.AssemblyLinearVelocity.Z)
+						end)
+					end
+				end)
+			end
+			M.saveProfile()
+		end
+	})
+
+	-- 相机穿墙（拉远）
+	BoostSection:Toggle({
+		Title = "相机穿墙（拉远到墙外）",
+		Desc = "把可缩放距离放到最大，镜头不会再被墙挡住",
+		Default = M.settings.camWall and true or false,
+		Callback = function(v)
+			M.settings.camWall = v and true or false
+			pcall(function()
+				local pl = M.LocalPlayer
+				pl.CameraMaxZoomDistance = v and 1000 or 128
+			end)
+			M.saveProfile()
+		end
+	})
+
+	-- 玩家列表增强
+	BoostSection:Paragraph({
+		Title = "服务器信息",
+		Desc = "点下面按钮刷新当前服务器玩家与延迟"
+	})
+	BoostSection:Button({
+		Title = "刷新玩家列表",
+		Icon = "users",
+		Callback = function()
+			local lines = {}
+			for _, pl in ipairs(M.Players:GetPlayers()) do
+				local ping = "?"
+				pcall(function()
+					ping = tostring(math.floor(pl:GetNetworkPing() * 1000)) .. "ms"
+				end)
+				table.insert(lines, pl.Name .. " · " .. ping)
+			end
+			pcall(function()
+				M.WindUI:Notify({
+					Title = "服务器（" .. #lines .. " 人）",
+					Content = table.concat(lines, "\n"),
+					Duration = 6,
+				})
+			end)
+		end
+	})
+
+	-- 延迟提示
+	BoostSection:Paragraph({
+		Title = "延迟提示",
+		Desc = "PING 超过 180ms 时建议降低速度/关闭 ESP，否则容易被服务器判定异常"
+	})
+
+	-- 被动白名单
+	BoostSection:Toggle({
+		Title = "只允许被动功能（安全模式）",
+		Desc = "打开后强制关闭 飞行/加速/穿墙/自动交互 等主动功能",
+		Default = M.settings.passiveOnly and true or false,
+		Callback = function(v)
+			M.settings.passiveOnly = v and true or false
+			if v then
+				M.PlayerConfig.flyEnabled = false
+				M.PlayerConfig.walkEnabled = false
+				M.PlayerConfig.noclip = false
+				M.settings.autoRun = false
+				M.settings.autoGrab = false
+				if M.stopAntiFly then pcall(M.stopAntiFly) end
 			end
 			M.saveProfile()
 		end
