@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2026-11-29 12:44"
+M.VERSION = "v.LFG.0.1.42"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5093,7 +5093,7 @@ end
 	-- 成立纪念标签（皇冠）
 	pcall(function()
 		M.mainWindow:Tag({
-			Title = "本脚本 2025年10月4日 成立",
+			Title = "25.10.4 成立",
 			Icon = "crown",
 			Color = Color3.fromHex("#FFD966"),
 			Border = true
@@ -5259,7 +5259,7 @@ end
 
 	-- ===== 绕过反作弊（放在公告上面）=====
 	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = true})
-	InfoTopSection:Paragraph({Title = "版本", Desc = tostring(M.VERSION) .. "  ·  构建 " .. tostring(M.BUILD)})
+	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 	-- 【维护约定】每次更新脚本后，必须在这里追加一条公告：
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
@@ -5267,6 +5267,8 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 12:54", Title = "版本号", Desc = "信息页顶部显示 v.LFG.0.1.42；每次更新末位 +1，顶栏标签改为 25.10.4 成立", Image = "info", ImageSize = 24 },
+    { Time = "11-29 12:53", Title = "新增扩展", Desc = "通用页新增「扩展」：视野 FOV、坐标书签保存/传送/清空、屏幕准星", Image = "plus", ImageSize = 24 },
     { Time = "11-29 12:44", Title = "救援模式", Desc = "改为直接启动 WindUI；失败才进救援模式（兼容版 + 错误包上报）", Image = "shield", ImageSize = 24 },
     { Time = "11-29 12:43", Title = "单实例", Desc = "新增单实例保护：重复执行会先销毁上一份界面，避免多份叠加卡死", Image = "zap", ImageSize = 24 },
     { Time = "11-29 12:42", Title = "清理痕迹", Desc = "去掉 PY_ 前缀实例名与「圣奥里」外部脚本入口，不留旧项目痕迹", Image = "shield", ImageSize = 24 },
@@ -6224,6 +6226,98 @@ local announcements = {
 	Movement:Paragraph({
 		Title = "飞行版本说明",
 		Desc = "V1：摇杆控制方向＋悬浮面板控制上升/下降。\nV2：完全使用手机摇杆，镜头俯仰控制上升/下降；可选飞行 V2 悬浮窗。"
+	})
+	local ExtraSection = GeneralTab:Section({Title = "扩展", Icon = "plus", Opened = true})
+	M.settings.fovValue = tonumber(M.settings.fovValue) or 70
+	ExtraSection:Slider({
+		Title = "视野 FOV",
+		Desc = "默认 70，越大看得越广",
+		Value = {Min = 40, Max = 120, Default = math.clamp(M.settings.fovValue, 40, 120)},
+		Step = 1,
+		Callback = function(v)
+			M.settings.fovValue = v
+			pcall(function()
+				local cam = workspace.CurrentCamera
+				if cam then cam.FieldOfView = v end
+			end)
+			M.saveProfile()
+		end
+	})
+	ExtraSection:Button({
+		Title = "保存当前位置为书签",
+		Icon = "map-pin",
+		Callback = function()
+			local _, _, root = M.GetCharacter(M.LocalPlayer)
+			if not root then return end
+			M.settings.waypoints = M.settings.waypoints or {}
+			local p = root.Position
+			table.insert(M.settings.waypoints, {x = p.X, y = p.Y, z = p.Z})
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({Title = "书签", Content = "已保存第 " .. #M.settings.waypoints .. " 个位置", Duration = 3})
+			end)
+		end
+	})
+	ExtraSection:Button({
+		Title = "传送到上一个书签",
+		Icon = "move",
+		Callback = function()
+			local list = M.settings.waypoints or {}
+			local wp = list[#list]
+			if not wp then
+				pcall(function() M.WindUI:Notify({Title = "书签", Content = "还没有书签", Duration = 2}) end)
+				return
+			end
+			local _, _, root = M.GetCharacter(M.LocalPlayer)
+			if root then
+				pcall(function() root.CFrame = CFrame.new(Vector3.new(wp.x, wp.y + 3, wp.z)) end)
+			end
+		end
+	})
+	ExtraSection:Button({
+		Title = "清空所有书签",
+		Icon = "trash-2",
+		Callback = function()
+			M.settings.waypoints = {}
+			M.saveProfile()
+		end
+	})
+	ExtraSection:Toggle({
+		Title = "屏幕准星",
+		Desc = "屏幕正中出现一个十字，方便瞄准",
+		Default = M.settings.crosshair and true or false,
+		Callback = function(v)
+			M.settings.crosshair = v and true or false
+			pcall(function()
+				if v then
+					if M.crosshairGui then M.crosshairGui:Destroy() end
+					local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+					if not parent then return end
+					local g = Instance.new("ScreenGui")
+					g.Name = "AioveCrosshair"
+					g.ResetOnSpawn = false
+					g.IgnoreGuiInset = true
+					g.DisplayOrder = 999
+					g.Parent = parent
+					local h = Instance.new("Frame")
+					h.Size = UDim2.fromOffset(18, 2)
+					h.Position = UDim2.new(0.5, -9, 0.5, -1)
+					h.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+					h.BorderSizePixel = 0
+					h.Parent = g
+					local vbar = Instance.new("Frame")
+					vbar.Size = UDim2.fromOffset(2, 18)
+					vbar.Position = UDim2.new(0.5, -1, 0.5, -9)
+					vbar.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+					vbar.BorderSizePixel = 0
+					vbar.Parent = g
+					M.crosshairGui = g
+				else
+					if M.crosshairGui then M.crosshairGui:Destroy(); M.crosshairGui = nil end
+				end
+			end)
+			M.saveProfile()
+		end
 	})
 	local VehicleSection = GeneralTab:Section({Title = "飞车", Icon = "car", Opened = false})
 	VehicleSection:Dropdown({
