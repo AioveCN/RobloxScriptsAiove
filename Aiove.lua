@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.42"
+M.VERSION = "v.LFG.0.1.43"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5267,6 +5267,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 13:05", Title = "扩展独立页", Desc = "扩展从通用页拆出为独立页；通用页新增「人物与视角」：隐身/重力/相机距离/锁定朝向", Image = "user", ImageSize = 24 },
     { Time = "11-29 12:54", Title = "版本号", Desc = "信息页顶部显示 v.LFG.0.1.42；每次更新末位 +1，顶栏标签改为 25.10.4 成立", Image = "info", ImageSize = 24 },
     { Time = "11-29 12:53", Title = "新增扩展", Desc = "通用页新增「扩展」：视野 FOV、坐标书签保存/传送/清空、屏幕准星", Image = "plus", ImageSize = 24 },
     { Time = "11-29 12:44", Title = "救援模式", Desc = "改为直接启动 WindUI；失败才进救援模式（兼容版 + 错误包上报）", Image = "shield", ImageSize = 24 },
@@ -6227,7 +6228,84 @@ local announcements = {
 		Title = "飞行版本说明",
 		Desc = "V1：摇杆控制方向＋悬浮面板控制上升/下降。\nV2：完全使用手机摇杆，镜头俯仰控制上升/下降；可选飞行 V2 悬浮窗。"
 	})
-	local ExtraSection = GeneralTab:Section({Title = "扩展", Icon = "plus", Opened = true})
+	local BodySection = GeneralTab:Section({Title = "人物与视角", Icon = "user", Opened = true})
+	BodySection:Slider({
+		Title = "人物隐身（本地）",
+		Desc = "只在自己屏幕上把自己变透明",
+		Value = {Min = 0, Max = 1, Default = tonumber(M.settings.selfTransparency) or 0},
+		Step = 0.05,
+		Callback = function(v)
+			M.settings.selfTransparency = v
+			pcall(function()
+				local ch = M.LocalPlayer.Character
+				if not ch then return end
+				for _, p in ipairs(ch:GetChildren()) do
+					if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+						p.LocalTransparencyModifier = v
+					end
+				end
+			end)
+			M.saveProfile()
+		end
+	})
+	BodySection:Slider({
+		Title = "重力倍率",
+		Desc = "1 = 正常；0.3 = 月球跳跃；0 = 完全失重",
+		Value = {Min = 0, Max = 3, Default = tonumber(M.settings.gravityScale) or 1},
+		Step = 0.05,
+		Callback = function(v)
+			M.settings.gravityScale = v
+			pcall(function()
+				if not M.__gravityBase then M.__gravityBase = workspace.Gravity end
+				workspace.Gravity = M.__gravityBase * v
+			end)
+			M.saveProfile()
+		end
+	})
+	BodySection:Button({
+		Title = "还原重力",
+		Icon = "settings",
+		Callback = function()
+			pcall(function() workspace.Gravity = M.__gravityBase or 196.2 end)
+			M.settings.gravityScale = 1
+			M.saveProfile()
+		end
+	})
+	M.makeNumberRow(BodySection, "相机距离", 5, 200, tonumber(M.settings.camDistance) or 12, 1, function(v)
+		M.settings.camDistance = v
+		pcall(function()
+			local pl = M.LocalPlayer
+			pcall(function() pl.CameraMaxZoomDistance = math.max(v, 12) end)
+			pcall(function() pl.CameraMinZoomDistance = math.min(v, 12) end)
+		end)
+		M.saveProfile()
+	end, 200)
+	BodySection:Toggle({
+		Title = "锁定相机朝向（水平）",
+		Desc = "关掉后镜头不再跟着角色自动回正",
+		Default = M.settings.lockCam and true or false,
+		Callback = function(v)
+			M.settings.lockCam = v and true or false
+			pcall(function()
+				local cam = workspace.CurrentCamera
+				if v then
+					M.__camConn = M.RunService.RenderStepped:Connect(function()
+						local _, hum = M.GetCharacter(M.LocalPlayer)
+						if hum then hum.AutoRotate = false end
+					end)
+				else
+					if M.__camConn then M.__camConn:Disconnect(); M.__camConn = nil end
+					local _, hum = M.GetCharacter(M.LocalPlayer)
+					if hum then hum.AutoRotate = true end
+				end
+			end)
+			M.saveProfile()
+		end
+	})
+
+	-- ===== 扩展（独立页）=====
+	local ExtraTab = M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+	local ExtraSection = ExtraTab:Section({Title = "扩展", Icon = "plus", Opened = true})
 	M.settings.fovValue = tonumber(M.settings.fovValue) or 70
 	ExtraSection:Slider({
 		Title = "视野 FOV",
