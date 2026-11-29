@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.46"
+M.VERSION = "v.LFG.0.1.47"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -3697,10 +3697,11 @@ function M.createUniPanel()
 	gui.Parent = parent
 	M.UniPanel.gui = gui
 
+	-- 尺寸与防回拉面板一致：96 x 230
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(132, 250)
-	frame.Position = UDim2.new(0, 20, 0.35, -125)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+	frame.Size = UDim2.fromOffset(96, 230)
+	frame.Position = UDim2.new(0, 20, 0.35, -115)
+	frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
 	frame.Active = true
@@ -3709,25 +3710,25 @@ function M.createUniPanel()
 	M.enableSafeDrag(frame)
 
 	local head = Instance.new("TextLabel")
-	head.Size = UDim2.new(1, -8, 0, 22)
-	head.Position = UDim2.fromOffset(4, 2)
+	head.Size = UDim2.new(1, -8, 0, 20)
+	head.Position = UDim2.fromOffset(4, 0)
 	head.BackgroundTransparency = 1
 	head.Font = Enum.Font.GothamBold
-	head.TextSize = 12
+	head.TextSize = 11
 	head.TextColor3 = Color3.fromRGB(120, 255, 160)
-	head.Text = "飞行面板"
+	head.Text = "飞行 · " .. tostring(math.floor(M.PlayerConfig.flySpeed))
 	head.Parent = frame
 
-	local y = 26
-	local function btn(text, cb)
+	local y = 22
+	local function btn(text, h, cb)
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(1, -12, 0, 30)
+		b.Size = UDim2.new(1, -12, 0, h or 28)
 		b.Position = UDim2.fromOffset(6, y)
-		y = y + 34
+		y = y + (h or 28) + 4
 		b.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
 		b.BorderSizePixel = 0
 		b.Font = Enum.Font.GothamSemibold
-		b.TextSize = 12
+		b.TextSize = 11
 		b.TextColor3 = Color3.fromRGB(232, 232, 238)
 		b.Text = text
 		b.Parent = frame
@@ -3736,41 +3737,43 @@ function M.createUniPanel()
 		return b
 	end
 
-	local modeBtn = btn("模式：" .. M.UNI_MODES[M.UniPanel.modeIndex], function()
+	local function shortMode()
+		local m = M.UNI_MODES[M.UniPanel.modeIndex]
+		if m == "飞行 V1" then return "V1" end
+		if m == "飞行 V2" then return "V2" end
+		if m == "飞行 V3（兼容）" then return "V3" end
+		return "防回拉"
+	end
+
+	local modeBtn
+	modeBtn = btn("模式：" .. shortMode(), 28, function()
 		M.UniPanel.modeIndex = (M.UniPanel.modeIndex % #M.UNI_MODES) + 1
-		modeBtn.Text = "模式：" .. M.UNI_MODES[M.UniPanel.modeIndex]
+		modeBtn.Text = "模式：" .. shortMode()
 	end)
 
 	local runBtn
-	runBtn = btn("开始飞行", function()
-		if M.uniIsRunning() then
-			M.uniStop()
-		else
-			M.uniStart()
-		end
+	runBtn = btn("开始", 28, function()
+		if M.uniIsRunning() then M.uniStop() else M.uniStart() end
 	end)
 
-	local speedLabel = btn("速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed)), function()
-		M.PlayerConfig.flySpeed = math.clamp(M.PlayerConfig.flySpeed + 50, 10, 10000)
-		speedLabel.Text = "速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed))
-	end)
-	speedLabel.Text = "加速 +50"
-
-	btn("减速 -50", function()
+	btn("减速 -50", 26, function()
 		M.PlayerConfig.flySpeed = math.clamp(M.PlayerConfig.flySpeed - 50, 10, 10000)
-		speedLabel.Text = "加速 +50"
+	end)
+
+	btn("加速 +50", 26, function()
+		M.PlayerConfig.flySpeed = math.clamp(M.PlayerConfig.flySpeed + 50, 10, 10000)
 	end)
 
 	local input = Instance.new("TextBox")
-	input.Size = UDim2.new(1, -12, 0, 28)
+	input.Size = UDim2.new(1, -12, 0, 24)
 	input.Position = UDim2.fromOffset(6, y)
-	y = y + 32
+	y = y + 28
 	input.BackgroundColor3 = Color3.fromRGB(34, 34, 42)
 	input.BorderSizePixel = 0
 	input.Font = Enum.Font.GothamSemibold
 	input.TextSize = 11
 	input.TextColor3 = Color3.fromRGB(235, 235, 240)
-	input.PlaceholderText = "输入速度"
+	input.PlaceholderText = "输速度"
 	input.PlaceholderColor3 = Color3.fromRGB(140, 140, 150)
 	input.Text = ""
 	input.ClearTextOnFocus = true
@@ -3782,7 +3785,7 @@ function M.createUniPanel()
 		input.Text = ""
 	end)
 
-	btn("关闭面板", function()
+	btn("关闭", 26, function()
 		M.UniPanel.shown = false
 		M.uniStop()
 		M.destroyUniPanel()
@@ -3790,10 +3793,13 @@ function M.createUniPanel()
 
 	task.spawn(function()
 		while gui.Parent do
-			task.wait(0.3)
-			local running = M.uniIsRunning()
-			runBtn.Text = running and "停止飞行" or "开始飞行"
-			runBtn.BackgroundColor3 = running and Color3.fromRGB(30, 80, 55) or Color3.fromRGB(40, 40, 48)
+			task.wait(0.25)
+			pcall(function()
+				local running = M.uniIsRunning()
+				runBtn.Text = running and "停止" or "开始"
+				runBtn.BackgroundColor3 = running and Color3.fromRGB(30, 80, 55) or Color3.fromRGB(40, 40, 48)
+				head.Text = shortMode() .. " · " .. tostring(math.floor(M.PlayerConfig.flySpeed))
+			end)
 		end
 	end)
 end
@@ -5449,6 +5455,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 14:45", Title = "面板修复", Desc = "统一悬浮窗改为 96x230，标题栏显示当前速度，模式按钮可切换", Image = "move", ImageSize = 24 },
     { Time = "11-29 14:30", Title = "统一悬浮窗", Desc = "V1/V2/V3/防回拉 合并为一个悬浮窗，可切模式；新增［通用防回拉］管速度与跳跃", Image = "move", ImageSize = 24 },
     { Time = "11-29 13:20", Title = "增强补全", Desc = "再加：二段跳 / 爬墙 / 相机穿墙 / 玩家列表 / 延迟提示 / 被动白名单", Image = "zap", ImageSize = 24 },
     { Time = "11-29 13:15", Title = "增强分区", Desc = "通用页新增「增强」：自动奔跑/冲刺/变大小/自动站起/第一人称/视角翻转/自动交互/一键恢复", Image = "zap", ImageSize = 24 },
