@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.43"
+M.VERSION = "v.LFG.0.1.44"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5267,6 +5267,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 13:15", Title = "增强分区", Desc = "通用页新增「增强」：自动奔跑/冲刺/变大小/自动站起/第一人称/视角翻转/自动交互/一键恢复", Image = "zap", ImageSize = 24 },
     { Time = "11-29 13:05", Title = "扩展独立页", Desc = "扩展从通用页拆出为独立页；通用页新增「人物与视角」：隐身/重力/相机距离/锁定朝向", Image = "user", ImageSize = 24 },
     { Time = "11-29 12:54", Title = "版本号", Desc = "信息页顶部显示 v.LFG.0.1.42；每次更新末位 +1，顶栏标签改为 25.10.4 成立", Image = "info", ImageSize = 24 },
     { Time = "11-29 12:53", Title = "新增扩展", Desc = "通用页新增「扩展」：视野 FOV、坐标书签保存/传送/清空、屏幕准星", Image = "plus", ImageSize = 24 },
@@ -6300,6 +6301,183 @@ local announcements = {
 				end
 			end)
 			M.saveProfile()
+		end
+	})
+
+	local BoostSection = GeneralTab:Section({Title = "增强", Icon = "zap", Opened = true})
+
+	-- 自动奔跑
+	BoostSection:Toggle({
+		Title = "自动奔跑",
+		Desc = "一直朝镜头方向前进",
+		Default = M.settings.autoRun and true or false,
+		Callback = function(v)
+			M.settings.autoRun = v and true or false
+			if v and not M.__runConn then
+				M.__runConn = M.RunService.RenderStepped:Connect(function()
+					if not M.settings.autoRun then return end
+					local _, hum = M.GetCharacter(M.LocalPlayer)
+					local cam = workspace.CurrentCamera
+					if not hum or not cam then return end
+					local dir = cam.CFrame.LookVector
+					hum:Move(Vector3.new(dir.X, 0, dir.Z).Unit, false)
+				end)
+			end
+			if not v and M.__runConn then
+				M.__runConn:Disconnect(); M.__runConn = nil
+			end
+			M.saveProfile()
+		end
+	})
+
+	-- 短距离冲刺
+	BoostSection:Button({
+		Title = "向前冲刺（10 格）",
+		Icon = "move",
+		Callback = function()
+			local _, _, root = M.GetCharacter(M.LocalPlayer)
+			local cam = workspace.CurrentCamera
+			if not root or not cam then return end
+			local dir = cam.CFrame.LookVector
+			pcall(function()
+				root.CFrame = root.CFrame + Vector3.new(dir.X, 0, dir.Z) * 10
+			end)
+		end
+	})
+
+	-- 变大小
+	BoostSection:Slider({
+		Title = "人物大小",
+		Desc = "0.5 小 / 1 正常 / 2 巨大（R15 模型）",
+		Value = {Min = 0.5, Max = 2, Default = tonumber(M.settings.scaleValue) or 1},
+		Step = 0.1,
+		Callback = function(v)
+			M.settings.scaleValue = v
+			pcall(function()
+				local ch = M.LocalPlayer.Character
+				if ch and ch.ScaleTo then ch:ScaleTo(v) end
+			end)
+			M.saveProfile()
+		end
+	})
+
+	-- 无布娃娃 / 自动站起
+	BoostSection:Toggle({
+		Title = "自动站起（防倒地）",
+		Desc = "被打倒/摔飞后立刻爬起来",
+		Default = M.settings.autoStand and true or false,
+		Callback = function(v)
+			M.settings.autoStand = v and true or false
+			if v and not M.__standConn then
+				M.__standConn = task.spawn(function()
+					while M.settings.autoStand do
+						task.wait(0.3)
+						pcall(function()
+							local _, hum = M.GetCharacter(M.LocalPlayer)
+							if not hum then return end
+							local st = hum:GetState()
+							if st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.Physics
+								or st == Enum.HumanoidStateType.Ragdoll then
+								hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+							end
+							hum.PlatformStand = false
+						end)
+					end
+				end)
+			end
+			M.saveProfile()
+		end
+	})
+
+	-- 第一人称
+	BoostSection:Toggle({
+		Title = "第一人称",
+		Default = M.settings.firstPerson and true or false,
+		Callback = function(v)
+			M.settings.firstPerson = v and true or false
+			pcall(function()
+				M.LocalPlayer.CameraMode = v and Enum.CameraMode.LockFirstPerson or Enum.CameraMode.Classic
+			end)
+			M.saveProfile()
+		end
+	})
+
+	-- 视角翻转
+	BoostSection:Button({
+		Title = "视角翻转 180°",
+		Icon = "eye",
+		Callback = function()
+			pcall(function()
+				local cam = workspace.CurrentCamera
+				cam.CFrame = cam.CFrame * CFrame.Angles(0, math.pi, 0)
+			end)
+		end
+	})
+
+	-- 自动拾取附近物品
+	BoostSection:Toggle({
+		Title = "自动交互附近物品",
+		Desc = "自动触发 25 格内的交互提示（拾取/开门/采集）",
+		Default = M.settings.autoGrab and true or false,
+		Callback = function(v)
+			M.settings.autoGrab = v and true or false
+			if v and not M.__grabConn then
+				M.__grabConn = task.spawn(function()
+					while M.settings.autoGrab do
+						task.wait(0.8)
+						pcall(function()
+							local _, _, root = M.GetCharacter(M.LocalPlayer)
+							if not root then return end
+							for _, d in ipairs(workspace:GetDescendants()) do
+								if d:IsA("ProximityPrompt") and d.Enabled then
+									local part = d.Parent
+									local pos = part and part:IsA("BasePart") and part.Position
+									if pos and (pos - root.Position).Magnitude <= 25 then
+										d.HoldDuration = 0
+										fireproximityprompt(d)
+									end
+								end
+							end
+						end)
+					end
+				end)
+			end
+			M.saveProfile()
+		end
+	})
+
+	-- 一键恢复
+	BoostSection:Button({
+		Title = "一键恢复所有改动",
+		Desc = "重力 / FOV / 透明 / 大小 / 相机 / 第一人称 全部还原",
+		Icon = "settings",
+		Callback = function()
+			pcall(function()
+				workspace.Gravity = M.__gravityBase or 196.2
+				local cam = workspace.CurrentCamera
+				if cam then cam.FieldOfView = 70 end
+				M.LocalPlayer.CameraMode = Enum.CameraMode.Classic
+				local ch = M.LocalPlayer.Character
+				if ch then
+					if ch.ScaleTo then ch:ScaleTo(1) end
+					for _, p in ipairs(ch:GetChildren()) do
+						if p:IsA("BasePart") then p.LocalTransparencyModifier = 0 end
+					end
+					local hum = ch:FindFirstChildOfClass("Humanoid")
+					if hum then hum.WalkSpeed = 16; hum.JumpPower = 50 end
+				end
+			end)
+			M.settings.autoRun = false
+			M.settings.autoStand = false
+			M.settings.autoGrab = false
+			M.settings.firstPerson = false
+			M.settings.selfTransparency = 0
+			M.settings.gravityScale = 1
+			M.settings.scaleValue = 1
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({Title = "恢复", Content = "所有改动已还原", Duration = 3})
+			end)
 		end
 	})
 
