@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.47"
+M.VERSION = "v.LFG.0.1.48"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5455,6 +5455,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 14:52", Title = "兼容面板入口", Desc = "UI设置新增：打开/关闭兼容面板、启动时同时显示兼容面板", Image = "box", ImageSize = 24 },
     { Time = "11-29 14:45", Title = "面板修复", Desc = "统一悬浮窗改为 96x230，标题栏显示当前速度，模式按钮可切换", Image = "move", ImageSize = 24 },
     { Time = "11-29 14:30", Title = "统一悬浮窗", Desc = "V1/V2/V3/防回拉 合并为一个悬浮窗，可切模式；新增［通用防回拉］管速度与跳跃", Image = "move", ImageSize = 24 },
     { Time = "11-29 13:20", Title = "增强补全", Desc = "再加：二段跳 / 爬墙 / 相机穿墙 / 玩家列表 / 延迟提示 / 被动白名单", Image = "zap", ImageSize = 24 },
@@ -5899,6 +5900,34 @@ local announcements = {
 					Duration = 4,
 				})
 			end)
+		end
+	})
+	SettingsSection:Button({
+		Title = "打开兼容面板",
+		Desc = "WindUI 界面之外的内置面板，功能一样能用（救援模式用）",
+		Icon = "box",
+		Callback = function()
+			pcall(function()
+				if M.createFallbackUI then M.createFallbackUI() end
+			end)
+		end
+	})
+	SettingsSection:Button({
+		Title = "关闭兼容面板",
+		Icon = "x",
+		Callback = function()
+			pcall(function()
+				if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
+			end)
+		end
+	})
+	SettingsSection:Toggle({
+		Title = "启动时同时显示兼容面板",
+		Desc = "即使 WindUI 正常，也额外显示内置面板",
+		Default = M.settings.alwaysCompat and true or false,
+		Callback = function(v)
+			M.settings.alwaysCompat = v and true or false
+			M.saveProfile()
 		end
 	})
 	SettingsSection:Input({
@@ -9473,8 +9502,13 @@ else
 end
 
 if windOK then
-	-- 完整界面已就绪，不再弹兼容面板
-	if M.bootLog then M.bootLog("跳过兼容面板") end
+	-- 完整界面已就绪；只有勾了「启动时同时显示兼容面板」才额外显示
+	if M.settings.alwaysCompat then
+		pcall(AioveShowUI)
+		if M.bootLog then M.bootLog("WindUI 正常，按设置额外显示兼容面板") end
+	else
+		if M.bootLog then M.bootLog("跳过兼容面板") end
+	end
 else
 	local stealthDelay = tonumber(M.settings.stealthDelay) or 0
 	if M.settings.stealthStart and stealthDelay > 0 then
