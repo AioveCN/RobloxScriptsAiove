@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.45"
+M.VERSION = "v.LFG.0.1.46"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -554,6 +554,42 @@ function M.GameGuard.AllowTeleport()
 		if k ~= now then M.GameGuard.teleports[k] = nil end
 	end
 	return true
+end
+
+-- ===== 通用防回拉：速度 / 跳跃 / 位置 一起管，不限于飞行 =====
+M.GeneralPull = { enabled = false, conn = nil, baseWalk = nil, baseJump = nil, fixes = 0 }
+
+function M.GeneralPull.Start()
+	M.GeneralPull.Stop()
+	if not M.GeneralPull.enabled then return end
+	local _, hum = M.GetCharacter(M.LocalPlayer)
+	if hum then
+		M.GeneralPull.baseWalk = hum.WalkSpeed
+		M.GeneralPull.baseJump = hum.JumpPower
+	end
+	M.GeneralPull.conn = M.RunService.Heartbeat:Connect(function()
+		if not M.GeneralPull.enabled then return end
+		local _, h, root = M.GetCharacter(M.LocalPlayer)
+		if not h or not root then return end
+		-- 速度被改回去就写回（只在自己没开加速时生效）
+		if M.GeneralPull.baseWalk and not (M.PlayerConfig and M.PlayerConfig.walkEnabled) then
+			if math.abs(h.WalkSpeed - M.GeneralPull.baseWalk) > 1 then
+				h.WalkSpeed = M.GeneralPull.baseWalk
+				M.GeneralPull.fixes = M.GeneralPull.fixes + 1
+			end
+		end
+		if M.GeneralPull.baseJump then
+			if math.abs(h.JumpPower - M.GeneralPull.baseJump) > 1 then
+				h.JumpPower = M.GeneralPull.baseJump
+				M.GeneralPull.fixes = M.GeneralPull.fixes + 1
+			end
+		end
+		pcall(function() root:SetNetworkOwner(M.LocalPlayer) end)
+	end)
+end
+
+function M.GeneralPull.Stop()
+	if M.GeneralPull.conn then pcall(function() M.GeneralPull.conn:Disconnect() end); M.GeneralPull.conn = nil end
 end
 
 -- ===== 锁血（不死）：把自己的血量顶到天文数字并持续压制 =====
@@ -3616,6 +3652,152 @@ end
 	end
 end
 
+-- ===== 统一飞行悬浮窗（V1 / V2 / V3 / 防回拉）=====
+M.UniPanel = { shown = false, gui = nil, modeIndex = 1 }
+M.UNI_MODES = { "飞行 V1", "飞行 V2", "飞行 V3（兼容）", "防回拉" }
+
+function M.destroyUniPanel()
+	if M.UniPanel.gui then
+		pcall(function() M.UniPanel.gui:Destroy() end)
+		M.UniPanel.gui = nil
+	end
+end
+
+function M.uniIsRunning()
+	return (M.PlayerConfig and M.PlayerConfig.flyEnabled) or (M.AntiFly and M.AntiFly.active)
+end
+
+function M.uniStart()
+	local mode = M.UNI_MODES[M.UniPanel.modeIndex]
+	if mode == "防回拉" then
+		pcall(M.startAntiFly)
+	else
+		M.PlayerConfig.flyVersion = mode
+		if M.stopAntiFly then pcall(M.stopAntiFly) end
+		pcall(M.startPlayerFly)
+	end
+end
+
+function M.uniStop()
+	M.PlayerConfig.flyEnabled = false
+	if M.stopAntiFly then pcall(M.stopAntiFly) end
+	if M.stopPlayerFly then pcall(M.stopPlayerFly) end
+end
+
+function M.createUniPanel()
+	M.destroyUniPanel()
+	if not M.UniPanel.shown then return end
+	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+	if not parent then return end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AioveUniPanel"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 996
+	gui.Parent = parent
+	M.UniPanel.gui = gui
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromOffset(132, 250)
+	frame.Position = UDim2.new(0, 20, 0.35, -125)
+	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
+	frame.BackgroundTransparency = 0.15
+	frame.BorderSizePixel = 0
+	frame.Active = true
+	frame.Parent = gui
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+	M.enableSafeDrag(frame)
+
+	local head = Instance.new("TextLabel")
+	head.Size = UDim2.new(1, -8, 0, 22)
+	head.Position = UDim2.fromOffset(4, 2)
+	head.BackgroundTransparency = 1
+	head.Font = Enum.Font.GothamBold
+	head.TextSize = 12
+	head.TextColor3 = Color3.fromRGB(120, 255, 160)
+	head.Text = "飞行面板"
+	head.Parent = frame
+
+	local y = 26
+	local function btn(text, cb)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, -12, 0, 30)
+		b.Position = UDim2.fromOffset(6, y)
+		y = y + 34
+		b.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+		b.BorderSizePixel = 0
+		b.Font = Enum.Font.GothamSemibold
+		b.TextSize = 12
+		b.TextColor3 = Color3.fromRGB(232, 232, 238)
+		b.Text = text
+		b.Parent = frame
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+		b.MouseButton1Click:Connect(function() pcall(cb) end)
+		return b
+	end
+
+	local modeBtn = btn("模式：" .. M.UNI_MODES[M.UniPanel.modeIndex], function()
+		M.UniPanel.modeIndex = (M.UniPanel.modeIndex % #M.UNI_MODES) + 1
+		modeBtn.Text = "模式：" .. M.UNI_MODES[M.UniPanel.modeIndex]
+	end)
+
+	local runBtn
+	runBtn = btn("开始飞行", function()
+		if M.uniIsRunning() then
+			M.uniStop()
+		else
+			M.uniStart()
+		end
+	end)
+
+	local speedLabel = btn("速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed)), function()
+		M.PlayerConfig.flySpeed = math.clamp(M.PlayerConfig.flySpeed + 50, 10, 10000)
+		speedLabel.Text = "速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed))
+	end)
+	speedLabel.Text = "加速 +50"
+
+	btn("减速 -50", function()
+		M.PlayerConfig.flySpeed = math.clamp(M.PlayerConfig.flySpeed - 50, 10, 10000)
+		speedLabel.Text = "加速 +50"
+	end)
+
+	local input = Instance.new("TextBox")
+	input.Size = UDim2.new(1, -12, 0, 28)
+	input.Position = UDim2.fromOffset(6, y)
+	y = y + 32
+	input.BackgroundColor3 = Color3.fromRGB(34, 34, 42)
+	input.BorderSizePixel = 0
+	input.Font = Enum.Font.GothamSemibold
+	input.TextSize = 11
+	input.TextColor3 = Color3.fromRGB(235, 235, 240)
+	input.PlaceholderText = "输入速度"
+	input.PlaceholderColor3 = Color3.fromRGB(140, 140, 150)
+	input.Text = ""
+	input.ClearTextOnFocus = true
+	input.Parent = frame
+	Instance.new("UICorner", input).CornerRadius = UDim.new(0, 6)
+	input.FocusLost:Connect(function()
+		local n = tonumber(input.Text)
+		if n then M.PlayerConfig.flySpeed = math.clamp(n, 10, 10000) end
+		input.Text = ""
+	end)
+
+	btn("关闭面板", function()
+		M.UniPanel.shown = false
+		M.uniStop()
+		M.destroyUniPanel()
+	end)
+
+	task.spawn(function()
+		while gui.Parent do
+			task.wait(0.3)
+			local running = M.uniIsRunning()
+			runBtn.Text = running and "停止飞行" or "开始飞行"
+			runBtn.BackgroundColor3 = running and Color3.fromRGB(30, 80, 55) or Color3.fromRGB(40, 40, 48)
+		end
+	end)
+end
+
 -- ===== 防回拉飞行 · 悬浮窗 =====
 M.AntiFlyPanel = { gui = nil, shown = false, vertical = 0 }
 M.AntiFly.vertical = 0
@@ -5267,6 +5449,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "11-29 14:30", Title = "统一悬浮窗", Desc = "V1/V2/V3/防回拉 合并为一个悬浮窗，可切模式；新增［通用防回拉］管速度与跳跃", Image = "move", ImageSize = 24 },
     { Time = "11-29 13:20", Title = "增强补全", Desc = "再加：二段跳 / 爬墙 / 相机穿墙 / 玩家列表 / 延迟提示 / 被动白名单", Image = "zap", ImageSize = 24 },
     { Time = "11-29 13:15", Title = "增强分区", Desc = "通用页新增「增强」：自动奔跑/冲刺/变大小/自动站起/第一人称/视角翻转/自动交互/一键恢复", Image = "zap", ImageSize = 24 },
     { Time = "11-29 13:05", Title = "扩展独立页", Desc = "扩展从通用页拆出为独立页；通用页新增「人物与视角」：隐身/重力/相机距离/锁定朝向", Image = "user", ImageSize = 24 },
@@ -6145,7 +6328,16 @@ local announcements = {
 		Callback = function(v) M.PlayerConfig.flyByCamera = v end
 	})
 	Movement:Toggle({
-		Title = "防回拉悬浮窗",
+		Title = "统一悬浮窗（V1/V2/V3/防回拉）",
+		Desc = "一个面板切换四种模式，含开始停止/加减速/输入速度",
+		Default = M.UniPanel.shown,
+		Callback = function(v)
+			M.UniPanel.shown = v and true or false
+			if v then M.createUniPanel() else M.destroyUniPanel() end
+		end
+	})
+	Movement:Toggle({
+		Title = "防回拉悬浮窗（旧）",
 		Desc = "上升 / 停止 / 下降 / 加减速 / 关闭",
 		Default = M.AntiFlyPanel.shown,
 		Callback = function(v)
