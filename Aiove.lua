@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.80"
+M.VERSION = "v.LFG.0.1.81"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5322,369 +5322,6 @@ end
 		end
 	end)
 
-	-- ===== 启动引导页（照视频样式）=====
-	M.Splash = { gui = nil, bar = nil, pct = nil, tip = nil, sub = nil, done = false, step = 0 }
-	function M.splashShow()
-		pcall(function()
-			if M.Splash.gui and M.Splash.gui.Parent then return end
-			-- 父级多路兜底：PlayerGui → M.UI_PARENT → gethui → CoreGui
-			local parent = M.UI_PARENT
-			if not parent then pcall(function() parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
-			if not parent then pcall(function() parent = gethui and gethui() end) end
-			if not parent then pcall(function() parent = game:GetService("CoreGui") end) end
-			if not parent then return end
-			local g = Instance.new("ScreenGui")
-			g.Name = "AioveSplash"
-			g.DisplayOrder = 2147483000
-			g.IgnoreGuiInset = true
-			g.ResetOnSpawn = false
-			g.Parent = parent
-
-			local dim = Instance.new("Frame")
-			dim.Size = UDim2.fromScale(1, 1)
-			dim.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
-			dim.BackgroundTransparency = 0.55
-			dim.Active = false
-			dim.BorderSizePixel = 0
-			dim.Parent = g
-
-			local card = Instance.new("Frame")
-			card.AnchorPoint = Vector2.new(0.5, 0.5)
-			card.Position = UDim2.fromScale(0.5, 0.5)
-			card.Size = UDim2.fromOffset(300, 260)
-			card.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
-			card.BackgroundTransparency = 0.12
-			card.BorderSizePixel = 0
-			card.Parent = g
-			local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 20); cc.Parent = card
-			local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(120, 160, 200); stroke.Transparency = 0.6; stroke.Thickness = 1; stroke.Parent = card
-
-			-- 圆形 logo
-			local ring = Instance.new("Frame")
-			ring.AnchorPoint = Vector2.new(0.5, 0)
-			ring.Position = UDim2.new(0.5, 0, 0, 22)
-			ring.Size = UDim2.fromOffset(84, 84)
-			ring.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
-			ring.BackgroundTransparency = 0.1
-			ring.BorderSizePixel = 0
-			ring.Parent = card
-			local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(1, 0); rc.Parent = ring
-			local rs = Instance.new("UIStroke"); rs.Color = Color3.fromRGB(150, 200, 240); rs.Transparency = 0.45; rs.Thickness = 2; rs.Parent = ring
-			local mono = Instance.new("TextLabel")
-			mono.Size = UDim2.fromScale(1, 1)
-			mono.BackgroundTransparency = 1
-			mono.Font = Enum.Font.GothamBlack
-			mono.TextSize = 26
-			mono.TextColor3 = Color3.fromRGB(235, 245, 255)
-			mono.Text = "AH"
-			mono.Parent = ring
-
-			local title = Instance.new("TextLabel")
-			title.Size = UDim2.new(1, 0, 0, 30)
-			title.Position = UDim2.fromOffset(0, 116)
-			title.BackgroundTransparency = 1
-			title.Font = Enum.Font.GothamBlack
-			title.TextSize = 20
-			title.TextColor3 = Color3.fromRGB(240, 245, 250)
-			title.Text = "Aiove HUB"
-			title.Parent = card
-
-			local sub = Instance.new("TextLabel")
-			sub.Size = UDim2.new(1, -32, 0, 34)
-			sub.Position = UDim2.fromOffset(16, 146)
-			sub.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
-			sub.BackgroundTransparency = 0.35
-			sub.Font = Enum.Font.Gotham
-			sub.TextSize = 11
-			sub.TextColor3 = Color3.fromRGB(190, 205, 220)
-			sub.Text = "加载中  /  正在加载 UI 库，第 1/5 次"
-			sub.Parent = card
-			local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 16); sc.Parent = sub
-
-			local track = Instance.new("Frame")
-			track.Size = UDim2.new(1, -86, 0, 6)
-			track.Position = UDim2.new(0, 16, 0, 196)
-			track.BackgroundColor3 = Color3.fromRGB(60, 68, 84)
-			track.BorderSizePixel = 0
-			track.Parent = card
-			Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
-			local bar = Instance.new("Frame")
-			bar.Size = UDim2.fromScale(0.05, 1)
-			bar.BackgroundColor3 = Color3.fromRGB(120, 205, 255)
-			bar.BorderSizePixel = 0
-			bar.Parent = track
-			Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
-
-			local pct = Instance.new("TextLabel")
-			pct.Size = UDim2.fromOffset(60, 18)
-			pct.Position = UDim2.new(1, -74, 0, 190)
-			pct.BackgroundTransparency = 1
-			pct.Font = Enum.Font.GothamBold
-			pct.TextSize = 12
-			pct.TextXAlignment = Enum.TextXAlignment.Right
-			pct.TextColor3 = Color3.fromRGB(225, 232, 240)
-			pct.Text = "5%"
-			pct.Parent = card
-
-			local btn = Instance.new("TextButton")
-			btn.Size = UDim2.fromOffset(150, 30)
-			btn.Position = UDim2.new(0.5, -75, 0, 214)
-			btn.BackgroundColor3 = Color3.fromRGB(40, 50, 66)
-			btn.BackgroundTransparency = 0.25
-			btn.BorderSizePixel = 0
-			btn.Font = Enum.Font.Gotham
-			btn.TextSize = 11
-			btn.TextColor3 = Color3.fromRGB(170, 190, 210)
-			btn.Text = "加载中"
-			btn.AutoButtonColor = false
-			btn.Parent = card
-			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 15)
-
-			M.Splash.gui, M.Splash.bar, M.Splash.pct, M.Splash.sub = g, bar, pct, sub
-		end)
-	end
-	function M.splashStep(percent, text)
-		pcall(function()
-			if M.Splash.done then return end
-			if not M.Splash.gui then M.splashShow() end
-			local p = math.clamp(percent, 0, 100)
-			if text then
-				M.Splash.step = (M.Splash.step or 0) + 1
-				if M.Splash.sub then
-					M.Splash.sub.Text = "加载中  /  " .. tostring(text) .. "，第 " .. math.min(M.Splash.step, 5) .. "/5 次"
-				end
-			end
-			if M.Splash.bar then
-				M.Splash.bar:TweenSize(UDim2.fromScale(p / 100, 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
-			end
-			if M.Splash.pct then M.Splash.pct.Text = math.floor(p) .. "%" end
-		end)
-	end
-	function M.splashFadeOut()
-		pcall(function()
-			local g = M.Splash.gui
-			if not g then return end
-			for _, d in ipairs(g:GetDescendants()) do
-				if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
-					pcall(function()
-						if d:IsA("TextLabel") or d:IsA("TextButton") then
-							d.TextTransparency = 1
-						else
-							d.BackgroundTransparency = 1
-						end
-					end)
-				end
-			end
-		end)
-	end
-
-	function M.splashHide()
-		M.Splash.done = true
-		local g = M.Splash.gui
-		M.Splash.gui = nil
-		pcall(function() if g then g:Destroy() end end)
-	end
-
-	-- ===== 左上角血量（文字样式）=====
-	M.HealthHud = { gui = nil, label = nil }
-	function M.healthHudStart()
-		pcall(function()
-			if M.HealthHud.gui then return end
-			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-			if not parent then return end
-			local g = Instance.new("ScreenGui")
-			g.Name = "AioveHealthHud"
-			g.ResetOnSpawn = false
-			g.DisplayOrder = 900
-			g.Parent = parent
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.fromOffset(170, 20)
-			lbl.Position = UDim2.new(0, 14, 0, 44)
-			lbl.BackgroundTransparency = 1
-			lbl.Font = Enum.Font.GothamBold
-			lbl.TextSize = 13
-			lbl.TextXAlignment = Enum.TextXAlignment.Left
-			lbl.TextColor3 = Color3.fromRGB(120, 240, 140)
-			lbl.TextStrokeColor3 = Color3.fromRGB(0, 60, 20)
-			lbl.TextStrokeTransparency = 0.35
-			lbl.Text = "血量: 100 / 100"
-			lbl.Parent = g
-			M.HealthHud.gui, M.HealthHud.label = g, lbl
-			task.spawn(function()
-				while M.HealthHud.gui and M.HealthHud.gui.Parent do
-					task.wait(0.25)
-					pcall(function()
-						local _, hum = M.GetCharacter(M.LocalPlayer)
-						if not hum then return end
-						lbl.Text = "血量: " .. math.floor(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
-						local r = (hum.MaxHealth > 0) and (hum.Health / hum.MaxHealth) or 0
-						lbl.TextColor3 = (r > 0.5) and Color3.fromRGB(120, 240, 140)
-							or ((r > 0.2) and Color3.fromRGB(250, 215, 90) or Color3.fromRGB(250, 90, 90))
-					end)
-				end
-			end)
-		end)
-	end
-
-	-- ===== 右上角：功能开启卡片（带 ✕）=====
-	M.TopRight = { gui = nil, list = nil, dismissed = {} }
-	function M.topRightStart()
-		pcall(function()
-			if M.TopRight.gui then return end
-			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-			if not parent then return end
-			local g = Instance.new("ScreenGui")
-			g.Name = "AioveTopRight"
-			g.ResetOnSpawn = false
-			g.DisplayOrder = 901
-			g.Parent = parent
-			local holder = Instance.new("Frame")
-			holder.AnchorPoint = Vector2.new(1, 0)
-			holder.Position = UDim2.new(1, -6, 0, 40)
-			holder.Size = UDim2.fromOffset(64, 14)
-			holder.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
-			holder.BackgroundTransparency = 0.35
-			holder.BorderSizePixel = 0
-			holder.Parent = g
-			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 4)
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(1, -6, 1, -2)
-			lbl.Position = UDim2.fromOffset(3, 1)
-			lbl.BackgroundTransparency = 1
-			lbl.Font = Enum.Font.GothamMedium
-			lbl.TextSize = 8
-			lbl.TextXAlignment = Enum.TextXAlignment.Left
-			lbl.TextYAlignment = Enum.TextYAlignment.Top
-			lbl.TextColor3 = Color3.fromRGB(135, 250, 165)
-			lbl.TextWrapped = true
-			lbl.Text = ""
-			lbl.Parent = holder
-			M.TopRight.gui, M.TopRight.list, M.TopRight.label = g, holder, lbl
-
-			task.spawn(function()
-				local lastSig = ""
-				while M.TopRight.gui and M.TopRight.gui.Parent do
-					task.wait(0.7)
-					pcall(function()
-						if M.syncFeatures then M.syncFeatures() end
-						local names = {}
-						for name in pairs(M.ActiveFeatures or {}) do
-							if not M.TopRight.dismissed[name] then table.insert(names, name) end
-						end
-						table.sort(names)
-						local sig = table.concat(names, "|")
-						if sig ~= lastSig then
-							lastSig = sig
-							if #names == 0 then
-								holder.Visible = false
-							else
-								holder.Visible = true
-								local short = {}
-								for _, n in ipairs(names) do
-									table.insert(short, (#n > 5) and n:sub(1, 5) or n)
-								end
-								lbl.Text = table.concat(short, "\n")
-								holder.Size = UDim2.fromOffset(64, math.max(12, #short * 9 + 3))
-							end
-						end
-					end)
-				end
-			end)
-		end)
-	end
-
-	-- 记录所有开关状态（右上角统一显示）
-	M.ActiveFeatures = {}
-	function M.syncFeatures()
-		local on = {}
-		local function p(n, v) if v then on[n] = true end end
-		-- 移动
-		p("飞行", M.PlayerConfig and M.PlayerConfig.flyEnabled)
-		p("加速", M.PlayerConfig and M.PlayerConfig.walkEnabled)
-		p("穿墙", M.PlayerConfig and M.PlayerConfig.noclip)
-		p("无限跳", M.PlayerConfig and M.PlayerConfig.infiniteJump)
-		p("飞行防回拉", M.PlayerConfig and M.PlayerConfig.flyAntiEnabled)
-		p("自动奔跑", M.settings and M.settings.autoRun)
-		p("自动站起", M.settings and M.settings.autoStand)
-		p("二段跳", M.settings and M.settings.doubleJump)
-		p("爬墙", M.settings and M.settings.wallClimb)
-		p("第一人称", M.settings and M.settings.firstPerson)
-		p("相机穿墙", M.settings and M.settings.camWall)
-		p("自动交互", M.settings and M.settings.autoGrab)
-		-- 透视
-		if M.ESP then
-			p("玩家透视", M.ESP.enabled)
-			if M.ESP.enabled then
-				p("透视名字", M.ESP.name)
-				p("透视血量", M.ESP.health)
-				p("透视距离", M.ESP.distance)
-				p("透视方框", M.ESP.box)
-				p("透视追踪", M.ESP.tracer)
-			end
-		end
-		p("NPC透视", M.NpcESP and M.NpcESP.enabled)
-		-- 战斗
-		p("自动攻击", M.AutoAtk and M.AutoAtk.enabled)
-		p("锁定攻击", M.State and M.State.combatBlock)
-		-- 防护
-		p("锁血", M.God and M.God.enabled)
-		p("防拉回", M.Ultra and M.Ultra.enabled)
-		p("通用防回拉", M.GeneralPull and M.GeneralPull.enabled)
-		p("绕反作弊", M.AC and M.AC.enabled)
-		p("刀战防护", M.SwordGuard and M.SwordGuard.enabled)
-		p("防踢", M.KickGuard and M.KickGuard.enabled)
-		p("数据防护", M.DataGuard and M.DataGuard.enabled)
-		-- 飞行方式
-		if M.PlayerConfig and M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion then
-			on["飞行"] = nil
-			p(tostring(M.PlayerConfig.flyVersion), true)
-		end
-		M.ActiveFeatures = on
-	end
-	function M.featureMark(name, on)
-		if type(name) ~= "string" or name == "" then return end
-		if on then M.ActiveFeatures[name] = true else M.ActiveFeatures[name] = nil end
-	end
-
-	-- 每次执行都把功能开关归零（UI 设置保留）
-	function M.resetRuntimeFeatures()
-		pcall(function()
-			if M.PlayerConfig then
-				M.PlayerConfig.flyEnabled = false
-				M.PlayerConfig.walkEnabled = false
-				M.PlayerConfig.noclip = false
-				M.PlayerConfig.flyAntiEnabled = false
-				M.PlayerConfig.infiniteJump = false
-			end
-			if M.settings then
-				M.settings.autoRun = false
-				M.settings.autoStand = false
-				M.settings.autoGrab = false
-				M.settings.firstPerson = false
-				M.settings.doubleJump = false
-				M.settings.wallClimb = false
-				M.settings.camWall = false
-				M.settings.lockCam = false
-				M.settings.generalPull = false
-				M.settings.passiveOnly = false
-				M.settings.selfTransparency = 0
-				M.settings.gravityScale = 1
-				M.settings.bgPreset = 1
-			end
-			if M.God then M.God.enabled = false end
-			if M.Ultra then M.Ultra.enabled = false end
-			if M.GeneralPull then M.GeneralPull.enabled = false end
-			if M.NpcESP then M.NpcESP.enabled = false end
-			if M.AutoAtk then M.AutoAtk.enabled = false end
-			if M.AC then M.AC.enabled = false; M.AC.extra = false end
-			if M.SwordGuard then M.SwordGuard.enabled = false end
-			if M.KickGuard then M.KickGuard.enabled = false end
-			if M.DataGuard then M.DataGuard.enabled = false end
-			M.ActiveFeatures = {}
-		end)
-	end
-	pcall(M.resetRuntimeFeatures)
-
 	M.isWindowOpen = true
 	-- 窗口一关，背景层和 HUD 立刻跟着消失（不然会拖一两秒）
 	pcall(function()
@@ -6027,6 +5664,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:35", Title = "引导真先出来", Desc = "之前引导函数写在窗口里面，等于没有；现在挪到最前面", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:25", Title = "关窗干脆了", Desc = "关 UI 时背景层和右上角一起销毁，不再拖一两秒", Image = "x", ImageSize = 24 },
     { Time = "12-05 01:15", Title = "引导真能先出来", Desc = "之前父级拿不到就静默失败，现在多路兜底，并写日志", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:00", Title = "音乐能响了", Desc = "之前那几个函数被我误删了，补回来了；外链音频先下本地再播", Image = "music", ImageSize = 24 },
@@ -10588,6 +10226,370 @@ pcall(function()
 		M.createBootSentinel()
 	end
 end)
+
+	-- ===== 启动引导页（照视频样式）=====
+	M.Splash = { gui = nil, bar = nil, pct = nil, tip = nil, sub = nil, done = false, step = 0 }
+	function M.splashShow()
+		pcall(function()
+			if M.Splash.gui and M.Splash.gui.Parent then return end
+			-- 父级多路兜底：PlayerGui → M.UI_PARENT → gethui → CoreGui
+			local parent = M.UI_PARENT
+			if not parent then pcall(function() parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
+			if not parent then pcall(function() parent = gethui and gethui() end) end
+			if not parent then pcall(function() parent = game:GetService("CoreGui") end) end
+			if not parent then return end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveSplash"
+			g.DisplayOrder = 2147483000
+			g.IgnoreGuiInset = true
+			g.ResetOnSpawn = false
+			g.Parent = parent
+
+			local dim = Instance.new("Frame")
+			dim.Size = UDim2.fromScale(1, 1)
+			dim.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
+			dim.BackgroundTransparency = 0.55
+			dim.Active = false
+			dim.BorderSizePixel = 0
+			dim.Parent = g
+
+			local card = Instance.new("Frame")
+			card.AnchorPoint = Vector2.new(0.5, 0.5)
+			card.Position = UDim2.fromScale(0.5, 0.5)
+			card.Size = UDim2.fromOffset(300, 260)
+			card.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+			card.BackgroundTransparency = 0.12
+			card.BorderSizePixel = 0
+			card.Parent = g
+			local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 20); cc.Parent = card
+			local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(120, 160, 200); stroke.Transparency = 0.6; stroke.Thickness = 1; stroke.Parent = card
+
+			-- 圆形 logo
+			local ring = Instance.new("Frame")
+			ring.AnchorPoint = Vector2.new(0.5, 0)
+			ring.Position = UDim2.new(0.5, 0, 0, 22)
+			ring.Size = UDim2.fromOffset(84, 84)
+			ring.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
+			ring.BackgroundTransparency = 0.1
+			ring.BorderSizePixel = 0
+			ring.Parent = card
+			local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(1, 0); rc.Parent = ring
+			local rs = Instance.new("UIStroke"); rs.Color = Color3.fromRGB(150, 200, 240); rs.Transparency = 0.45; rs.Thickness = 2; rs.Parent = ring
+			local mono = Instance.new("TextLabel")
+			mono.Size = UDim2.fromScale(1, 1)
+			mono.BackgroundTransparency = 1
+			mono.Font = Enum.Font.GothamBlack
+			mono.TextSize = 26
+			mono.TextColor3 = Color3.fromRGB(235, 245, 255)
+			mono.Text = "AH"
+			mono.Parent = ring
+
+			local title = Instance.new("TextLabel")
+			title.Size = UDim2.new(1, 0, 0, 30)
+			title.Position = UDim2.fromOffset(0, 116)
+			title.BackgroundTransparency = 1
+			title.Font = Enum.Font.GothamBlack
+			title.TextSize = 20
+			title.TextColor3 = Color3.fromRGB(240, 245, 250)
+			title.Text = "Aiove HUB"
+			title.Parent = card
+
+			local sub = Instance.new("TextLabel")
+			sub.Size = UDim2.new(1, -32, 0, 34)
+			sub.Position = UDim2.fromOffset(16, 146)
+			sub.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
+			sub.BackgroundTransparency = 0.35
+			sub.Font = Enum.Font.Gotham
+			sub.TextSize = 11
+			sub.TextColor3 = Color3.fromRGB(190, 205, 220)
+			sub.Text = "加载中  /  正在加载 UI 库，第 1/5 次"
+			sub.Parent = card
+			local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 16); sc.Parent = sub
+
+			local track = Instance.new("Frame")
+			track.Size = UDim2.new(1, -86, 0, 6)
+			track.Position = UDim2.new(0, 16, 0, 196)
+			track.BackgroundColor3 = Color3.fromRGB(60, 68, 84)
+			track.BorderSizePixel = 0
+			track.Parent = card
+			Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+			local bar = Instance.new("Frame")
+			bar.Size = UDim2.fromScale(0.05, 1)
+			bar.BackgroundColor3 = Color3.fromRGB(120, 205, 255)
+			bar.BorderSizePixel = 0
+			bar.Parent = track
+			Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+
+			local pct = Instance.new("TextLabel")
+			pct.Size = UDim2.fromOffset(60, 18)
+			pct.Position = UDim2.new(1, -74, 0, 190)
+			pct.BackgroundTransparency = 1
+			pct.Font = Enum.Font.GothamBold
+			pct.TextSize = 12
+			pct.TextXAlignment = Enum.TextXAlignment.Right
+			pct.TextColor3 = Color3.fromRGB(225, 232, 240)
+			pct.Text = "5%"
+			pct.Parent = card
+
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.fromOffset(150, 30)
+			btn.Position = UDim2.new(0.5, -75, 0, 214)
+			btn.BackgroundColor3 = Color3.fromRGB(40, 50, 66)
+			btn.BackgroundTransparency = 0.25
+			btn.BorderSizePixel = 0
+			btn.Font = Enum.Font.Gotham
+			btn.TextSize = 11
+			btn.TextColor3 = Color3.fromRGB(170, 190, 210)
+			btn.Text = "加载中"
+			btn.AutoButtonColor = false
+			btn.Parent = card
+			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 15)
+
+			M.Splash.gui, M.Splash.bar, M.Splash.pct, M.Splash.sub = g, bar, pct, sub
+		end)
+	end
+	function M.splashStep(percent, text)
+		pcall(function()
+			if M.Splash.done then return end
+			if not M.Splash.gui then M.splashShow() end
+			local p = math.clamp(percent, 0, 100)
+			if text then
+				M.Splash.step = (M.Splash.step or 0) + 1
+				if M.Splash.sub then
+					M.Splash.sub.Text = "加载中  /  " .. tostring(text) .. "，第 " .. math.min(M.Splash.step, 5) .. "/5 次"
+				end
+			end
+			if M.Splash.bar then
+				M.Splash.bar:TweenSize(UDim2.fromScale(p / 100, 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
+			end
+			if M.Splash.pct then M.Splash.pct.Text = math.floor(p) .. "%" end
+		end)
+	end
+	function M.splashFadeOut()
+		pcall(function()
+			local g = M.Splash.gui
+			if not g then return end
+			for _, d in ipairs(g:GetDescendants()) do
+				if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
+					pcall(function()
+						if d:IsA("TextLabel") or d:IsA("TextButton") then
+							d.TextTransparency = 1
+						else
+							d.BackgroundTransparency = 1
+						end
+					end)
+				end
+			end
+		end)
+	end
+
+	function M.splashHide()
+		M.Splash.done = true
+		local g = M.Splash.gui
+		M.Splash.gui = nil
+		pcall(function() if g then g:Destroy() end end)
+	end
+
+	-- ===== 左上角血量（文字样式）=====
+	M.HealthHud = { gui = nil, label = nil }
+	function M.healthHudStart()
+		pcall(function()
+			if M.HealthHud.gui then return end
+			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if not parent then return end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveHealthHud"
+			g.ResetOnSpawn = false
+			g.DisplayOrder = 900
+			g.Parent = parent
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.fromOffset(170, 20)
+			lbl.Position = UDim2.new(0, 14, 0, 44)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = 13
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			lbl.TextColor3 = Color3.fromRGB(120, 240, 140)
+			lbl.TextStrokeColor3 = Color3.fromRGB(0, 60, 20)
+			lbl.TextStrokeTransparency = 0.35
+			lbl.Text = "血量: 100 / 100"
+			lbl.Parent = g
+			M.HealthHud.gui, M.HealthHud.label = g, lbl
+			task.spawn(function()
+				while M.HealthHud.gui and M.HealthHud.gui.Parent do
+					task.wait(0.25)
+					pcall(function()
+						local _, hum = M.GetCharacter(M.LocalPlayer)
+						if not hum then return end
+						lbl.Text = "血量: " .. math.floor(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
+						local r = (hum.MaxHealth > 0) and (hum.Health / hum.MaxHealth) or 0
+						lbl.TextColor3 = (r > 0.5) and Color3.fromRGB(120, 240, 140)
+							or ((r > 0.2) and Color3.fromRGB(250, 215, 90) or Color3.fromRGB(250, 90, 90))
+					end)
+				end
+			end)
+		end)
+	end
+
+	-- ===== 右上角：功能开启卡片（带 ✕）=====
+	M.TopRight = { gui = nil, list = nil, dismissed = {} }
+	function M.topRightStart()
+		pcall(function()
+			if M.TopRight.gui then return end
+			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if not parent then return end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveTopRight"
+			g.ResetOnSpawn = false
+			g.DisplayOrder = 901
+			g.Parent = parent
+			local holder = Instance.new("Frame")
+			holder.AnchorPoint = Vector2.new(1, 0)
+			holder.Position = UDim2.new(1, -6, 0, 40)
+			holder.Size = UDim2.fromOffset(64, 14)
+			holder.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
+			holder.BackgroundTransparency = 0.35
+			holder.BorderSizePixel = 0
+			holder.Parent = g
+			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 4)
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, -6, 1, -2)
+			lbl.Position = UDim2.fromOffset(3, 1)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamMedium
+			lbl.TextSize = 8
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			lbl.TextYAlignment = Enum.TextYAlignment.Top
+			lbl.TextColor3 = Color3.fromRGB(135, 250, 165)
+			lbl.TextWrapped = true
+			lbl.Text = ""
+			lbl.Parent = holder
+			M.TopRight.gui, M.TopRight.list, M.TopRight.label = g, holder, lbl
+
+			task.spawn(function()
+				local lastSig = ""
+				while M.TopRight.gui and M.TopRight.gui.Parent do
+					task.wait(0.7)
+					pcall(function()
+						if M.syncFeatures then M.syncFeatures() end
+						local names = {}
+						for name in pairs(M.ActiveFeatures or {}) do
+							if not M.TopRight.dismissed[name] then table.insert(names, name) end
+						end
+						table.sort(names)
+						local sig = table.concat(names, "|")
+						if sig ~= lastSig then
+							lastSig = sig
+							if #names == 0 then
+								holder.Visible = false
+							else
+								holder.Visible = true
+								local short = {}
+								for _, n in ipairs(names) do
+									table.insert(short, (#n > 5) and n:sub(1, 5) or n)
+								end
+								lbl.Text = table.concat(short, "\n")
+								holder.Size = UDim2.fromOffset(64, math.max(12, #short * 9 + 3))
+							end
+						end
+					end)
+				end
+			end)
+		end)
+	end
+
+	-- 记录所有开关状态（右上角统一显示）
+	M.ActiveFeatures = {}
+	function M.syncFeatures()
+		local on = {}
+		local function p(n, v) if v then on[n] = true end end
+		-- 移动
+		p("飞行", M.PlayerConfig and M.PlayerConfig.flyEnabled)
+		p("加速", M.PlayerConfig and M.PlayerConfig.walkEnabled)
+		p("穿墙", M.PlayerConfig and M.PlayerConfig.noclip)
+		p("无限跳", M.PlayerConfig and M.PlayerConfig.infiniteJump)
+		p("飞行防回拉", M.PlayerConfig and M.PlayerConfig.flyAntiEnabled)
+		p("自动奔跑", M.settings and M.settings.autoRun)
+		p("自动站起", M.settings and M.settings.autoStand)
+		p("二段跳", M.settings and M.settings.doubleJump)
+		p("爬墙", M.settings and M.settings.wallClimb)
+		p("第一人称", M.settings and M.settings.firstPerson)
+		p("相机穿墙", M.settings and M.settings.camWall)
+		p("自动交互", M.settings and M.settings.autoGrab)
+		-- 透视
+		if M.ESP then
+			p("玩家透视", M.ESP.enabled)
+			if M.ESP.enabled then
+				p("透视名字", M.ESP.name)
+				p("透视血量", M.ESP.health)
+				p("透视距离", M.ESP.distance)
+				p("透视方框", M.ESP.box)
+				p("透视追踪", M.ESP.tracer)
+			end
+		end
+		p("NPC透视", M.NpcESP and M.NpcESP.enabled)
+		-- 战斗
+		p("自动攻击", M.AutoAtk and M.AutoAtk.enabled)
+		p("锁定攻击", M.State and M.State.combatBlock)
+		-- 防护
+		p("锁血", M.God and M.God.enabled)
+		p("防拉回", M.Ultra and M.Ultra.enabled)
+		p("通用防回拉", M.GeneralPull and M.GeneralPull.enabled)
+		p("绕反作弊", M.AC and M.AC.enabled)
+		p("刀战防护", M.SwordGuard and M.SwordGuard.enabled)
+		p("防踢", M.KickGuard and M.KickGuard.enabled)
+		p("数据防护", M.DataGuard and M.DataGuard.enabled)
+		-- 飞行方式
+		if M.PlayerConfig and M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion then
+			on["飞行"] = nil
+			p(tostring(M.PlayerConfig.flyVersion), true)
+		end
+		M.ActiveFeatures = on
+	end
+	function M.featureMark(name, on)
+		if type(name) ~= "string" or name == "" then return end
+		if on then M.ActiveFeatures[name] = true else M.ActiveFeatures[name] = nil end
+	end
+
+	-- 每次执行都把功能开关归零（UI 设置保留）
+	function M.resetRuntimeFeatures()
+		pcall(function()
+			if M.PlayerConfig then
+				M.PlayerConfig.flyEnabled = false
+				M.PlayerConfig.walkEnabled = false
+				M.PlayerConfig.noclip = false
+				M.PlayerConfig.flyAntiEnabled = false
+				M.PlayerConfig.infiniteJump = false
+			end
+			if M.settings then
+				M.settings.autoRun = false
+				M.settings.autoStand = false
+				M.settings.autoGrab = false
+				M.settings.firstPerson = false
+				M.settings.doubleJump = false
+				M.settings.wallClimb = false
+				M.settings.camWall = false
+				M.settings.lockCam = false
+				M.settings.generalPull = false
+				M.settings.passiveOnly = false
+				M.settings.selfTransparency = 0
+				M.settings.gravityScale = 1
+				M.settings.bgPreset = 1
+			end
+			if M.God then M.God.enabled = false end
+			if M.Ultra then M.Ultra.enabled = false end
+			if M.GeneralPull then M.GeneralPull.enabled = false end
+			if M.NpcESP then M.NpcESP.enabled = false end
+			if M.AutoAtk then M.AutoAtk.enabled = false end
+			if M.AC then M.AC.enabled = false; M.AC.extra = false end
+			if M.SwordGuard then M.SwordGuard.enabled = false end
+			if M.KickGuard then M.KickGuard.enabled = false end
+			if M.DataGuard then M.DataGuard.enabled = false end
+			M.ActiveFeatures = {}
+		end)
+	end
+	pcall(M.resetRuntimeFeatures)
+
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
 -- 引导页先出来，用户看到"正在加载"之后，才开始加载 window
