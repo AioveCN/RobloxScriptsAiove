@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.61"
+M.VERSION = "v.LFG.0.1.62"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5279,7 +5279,8 @@ end
 			local dim = Instance.new("Frame")
 			dim.Size = UDim2.fromScale(1, 1)
 			dim.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
-			dim.BackgroundTransparency = 0.35
+			dim.BackgroundTransparency = 0.55
+			dim.Active = false
 			dim.BorderSizePixel = 0
 			dim.Parent = g
 
@@ -5949,6 +5950,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:10", Title = "引导不再挡路", Desc = "最多8秒一定收起，加载失败也收起，用内置面板", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:00", Title = "修好了", Desc = "上一版有个拦截把界面构建卡住了，去掉了", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:50", Title = "右上角改小", Desc = "不再一张张弹卡，改成一小块静态列表，开什么显示什么", Image = "activity", ImageSize = 24 },
     { Time = "12-04 21:48", Title = "开脚本不带记忆", Desc = "功能开关每次归零，UI设置和背景照旧保留", Image = "settings", ImageSize = 24 },
@@ -10160,6 +10162,7 @@ if windOK then
 	end)
 	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
 	pcall(M.splashStep, 100, "完成")
+	M.splashWatchdog = false
 	task.delay(0.4, function()
 		pcall(M.splashHide)
 		pcall(M.healthHudStart)
