@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.124"
+M.VERSION = "v.LFG.0.1.125"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6504,6 +6504,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 03:04", Title = "本地脚本扫描", Desc = "执行其它脚本页可扫描 Delta 目录，一键列出并执行本地脚本", Image = "folder-search", ImageSize = 24 },
+
     { Time = "12-05 03:03", Title = "夜脚本置顶", Desc = "执行其它脚本页把夜脚本挪到第一条", Image = "play", ImageSize = 24 },
 
     { Time = "12-05 03:02", Title = "背景12张", Desc = "新增5张背景图（共12张）；执行其它脚本页去掉复制按钮", Image = "palette", ImageSize = 24 },
@@ -10634,6 +10636,65 @@ local announcements = {
 			})
 		end
 
+		-- 扫描执行器本地目录下的脚本，一键加入/执行
+		ExecuteSection:Button({
+			Title = "扫描 Delta 本地脚本",
+			Desc = "把 /sdcard/Delta/Scripts 里的脚本全部列出来，点一个执行一个",
+			Icon = "folder-search",
+			Callback = function()
+				local dirs = {
+					"/sdcard/Delta/Scripts",
+					"/sdcard/Delta/scripts",
+					"/storage/emulated/0/Delta/Scripts",
+				}
+				if type(listfiles) ~= "function" then
+					pcall(function() M.WindUI:Notify({Title="本地脚本", Content="执行器不支持 listfiles", Duration=3}) end)
+					return
+				end
+				local files, dir = {}, nil
+				for _, d in ipairs(dirs) do
+					local ok, list = pcall(listfiles, d)
+					if ok and type(list) == "table" and #list > 0 then
+						files, dir = list, d
+						break
+					end
+				end
+				if not dir then
+					pcall(function() M.WindUI:Notify({Title="本地脚本", Content="没找到 Delta 脚本目录", Duration=3}) end)
+					return
+				end
+				local n = 0
+				for _, path in ipairs(files) do
+					if type(path) == "string" and path:lower():match("%.lua$") then
+						local name = path:match("([^/]+)%.lua$") or "未知"
+						n = n + 1
+						ExecuteSection:Button({
+							Title = "本地：" .. name,
+							Icon = "file-code",
+							Callback = function()
+								local ok, code = pcall(readfile, path)
+								if not ok or type(code) ~= "string" then
+									pcall(function() M.WindUI:Notify({Title="读取失败", Content=name, Duration=3}) end)
+									return
+								end
+								local fn, err = loadstring(code, name)
+								if not fn then
+									pcall(function() M.WindUI:Notify({Title="编译失败", Content=name .. "：" .. tostring(err), Duration=4}) end)
+									return
+								end
+								local ok2, err2 = pcall(fn)
+								pcall(function()
+									M.WindUI:Notify({Title = name, Content = ok2 and "已执行" or ("运行出错：" .. tostring(err2)), Duration = 4})
+								end)
+							end
+						})
+					end
+				end
+				pcall(function()
+					M.WindUI:Notify({Title = "本地脚本", Content = "已加入 " .. n .. " 个（目录：" .. dir .. "）", Duration = 4})
+				end)
+			end
+		})
 		addExternalScript(ExecuteSection, "夜脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/ylt410/roblox-Script/refs/heads/main/yejiaoben"))()]])
 		addExternalScript(ExecuteSection, "Bs脚本", [[BS="\104\116\116\112\115\58\47\47\103\105\116\101\101\46\99\111\109\47\66\83\95\115\99\114\105\112\116\47\115\99\114\105\112\116\47\114\97\119\47\109\97\115\116\101\114\47\66\83\95\83\99\114\105\112\116\46\76\117\97\117"
 	loadstring(game:HttpGet(BS))()]])
