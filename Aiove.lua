@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.65"
+M.VERSION = "v.LFG.0.1.66"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5949,6 +5949,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:50", Title = "能放歌了", Desc = "扩展页加了音乐：搜网易云的歌直接播，也能贴直链、调音量", Image = "music", ImageSize = 24 },
     { Time = "12-04 22:40", Title = "右上角晚点出", Desc = "等 WindUI 窗口画完才挂上去，不会先冒一个字", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:30", Title = "右上角跟开关走", Desc = "只有主界面里关掉功能，右上角那行才会消失，没有叉", Image = "activity", ImageSize = 24 },
     { Time = "12-04 22:20", Title = "右上角再小一号", Desc = "缩到64宽 8号字，就一小撮贴右上角", Image = "activity", ImageSize = 24 },
@@ -9605,6 +9606,65 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 					if cam then cam.FieldOfView = v end
 				end)
 				M.saveProfile()
+			end
+		})
+		ExtraSection:Input({
+			Title = "搜歌（网易云）",
+			Desc = "输入歌名或歌手，点下面按钮搜第一首并播放",
+			Placeholder = "例如：周杰伦 晴天",
+			Value = "",
+			Callback = function(t) M.Music.keyword = tostring(t or "") end
+		})
+		ExtraSection:Button({
+			Title = "搜索并播放第一首",
+			Icon = "music",
+			Callback = function()
+				local list = M.musicSearch(M.Music.keyword or "")
+				if #list == 0 then
+					pcall(function() M.WindUI:Notify({Title="音乐", Content="没搜到（网络或接口被挡）", Duration=3}) end)
+					return
+				end
+				local song = list[1]
+				local url = "https://music.163.com/song/media/outer/url?id=" .. tostring(song.id) .. ".mp3"
+				local ok, err = M.musicPlay(url)
+				pcall(function()
+					M.WindUI:Notify({
+						Title = ok and "正在播放" or "播放失败",
+						Content = ok and (song.name .. " - " .. song.artist) or tostring(err),
+						Duration = 4,
+					})
+				end)
+			end
+		})
+		ExtraSection:Input({
+			Title = "直链播放",
+			Desc = "支持 http(s) 音频直链；rbxassetid:// 也行",
+			Placeholder = "https://...mp3",
+			Value = "",
+			Callback = function(t) M.Music.manual = tostring(t or "") end
+		})
+		ExtraSection:Button({
+			Title = "播放这个直链",
+			Icon = "play",
+			Callback = function()
+				local ok, err = M.musicPlay(M.Music.manual or "")
+				pcall(function()
+					M.WindUI:Notify({Title = ok and "播放中" or "失败", Content = ok and "已开始" or tostring(err), Duration = 3})
+				end)
+			end
+		})
+		ExtraSection:Button({
+			Title = "停止播放",
+			Icon = "square",
+			Callback = function() M.musicStop() end
+		})
+		ExtraSection:Slider({
+			Title = "音量",
+			Value = {Min = 0, Max = 1, Default = 0.5},
+			Step = 0.05,
+			Callback = function(v)
+				local snd = M.musicEnsure()
+				pcall(function() snd.Volume = v end)
 			end
 		})
 		ExtraSection:Button({
