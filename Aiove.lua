@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.79"
+M.VERSION = "v.LFG.0.1.80"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5686,6 +5686,20 @@ end
 	pcall(M.resetRuntimeFeatures)
 
 	M.isWindowOpen = true
+	-- 窗口一关，背景层和 HUD 立刻跟着消失（不然会拖一两秒）
+	pcall(function()
+		if M.mainWindow and M.mainWindow.OnDestroy then
+			M.mainWindow:OnDestroy(function()
+				pcall(function()
+					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+					local ov = main and main:FindFirstChild("AioveBgOverlay")
+					if ov then ov:Destroy() end
+				end)
+				pcall(function() if M.TopRight.gui then M.TopRight.gui:Destroy(); M.TopRight.gui = nil end end)
+				pcall(function() if M.HealthHud.gui then M.HealthHud.gui:Destroy(); M.HealthHud.gui = nil end end)
+			end)
+		end
+	end)
 	-- 应用上次保存的背景
 	pcall(function()
 		if M.settings.bgEnabled == nil then M.settings.bgEnabled = true end
@@ -6013,6 +6027,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:25", Title = "关窗干脆了", Desc = "关 UI 时背景层和右上角一起销毁，不再拖一两秒", Image = "x", ImageSize = 24 },
     { Time = "12-05 01:15", Title = "引导真能先出来", Desc = "之前父级拿不到就静默失败，现在多路兜底，并写日志", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:00", Title = "音乐能响了", Desc = "之前那几个函数被我误删了，补回来了；外链音频先下本地再播", Image = "music", ImageSize = 24 },
     { Time = "12-05 00:50", Title = "扩展合并", Desc = "之前有两个都叫扩展的页，现在合成一个，工具都在里面", Image = "plus", ImageSize = 24 },
