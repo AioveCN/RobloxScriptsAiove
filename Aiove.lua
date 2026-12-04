@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.63"
+M.VERSION = "v.LFG.0.1.64"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5534,6 +5534,7 @@ end
 	function M.syncFeatures()
 		local on = {}
 		local function p(n, v) if v then on[n] = true end end
+		-- 移动
 		p("飞行", M.PlayerConfig and M.PlayerConfig.flyEnabled)
 		p("加速", M.PlayerConfig and M.PlayerConfig.walkEnabled)
 		p("穿墙", M.PlayerConfig and M.PlayerConfig.noclip)
@@ -5541,20 +5542,39 @@ end
 		p("飞行防回拉", M.PlayerConfig and M.PlayerConfig.flyAntiEnabled)
 		p("自动奔跑", M.settings and M.settings.autoRun)
 		p("自动站起", M.settings and M.settings.autoStand)
-		p("自动交互", M.settings and M.settings.autoGrab)
 		p("二段跳", M.settings and M.settings.doubleJump)
 		p("爬墙", M.settings and M.settings.wallClimb)
 		p("第一人称", M.settings and M.settings.firstPerson)
+		p("相机穿墙", M.settings and M.settings.camWall)
+		p("自动交互", M.settings and M.settings.autoGrab)
+		-- 透视
+		if M.ESP then
+			p("玩家透视", M.ESP.enabled)
+			if M.ESP.enabled then
+				p("透视名字", M.ESP.name)
+				p("透视血量", M.ESP.health)
+				p("透视距离", M.ESP.distance)
+				p("透视方框", M.ESP.box)
+				p("透视追踪", M.ESP.tracer)
+			end
+		end
+		p("NPC透视", M.NpcESP and M.NpcESP.enabled)
+		-- 战斗
+		p("自动攻击", M.AutoAtk and M.AutoAtk.enabled)
+		p("锁定攻击", M.State and M.State.combatBlock)
+		-- 防护
 		p("锁血", M.God and M.God.enabled)
 		p("防拉回", M.Ultra and M.Ultra.enabled)
 		p("通用防回拉", M.GeneralPull and M.GeneralPull.enabled)
-		p("NPC透视", M.NpcESP and M.NpcESP.enabled)
-		p("自动攻击", M.AutoAtk and M.AutoAtk.enabled)
-		p("玩家ESP", M.settings and M.settings.espOn)
 		p("绕反作弊", M.AC and M.AC.enabled)
 		p("刀战防护", M.SwordGuard and M.SwordGuard.enabled)
 		p("防踢", M.KickGuard and M.KickGuard.enabled)
 		p("数据防护", M.DataGuard and M.DataGuard.enabled)
+		-- 飞行方式
+		if M.PlayerConfig and M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion then
+			on["飞行"] = nil
+			p(tostring(M.PlayerConfig.flyVersion), true)
+		end
 		M.ActiveFeatures = on
 	end
 	function M.featureMark(name, on)
@@ -5929,6 +5949,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:30", Title = "右上角跟开关走", Desc = "只有主界面里关掉功能，右上角那行才会消失，没有叉", Image = "activity", ImageSize = 24 },
     { Time = "12-04 22:20", Title = "右上角再小一号", Desc = "缩到64宽 8号字，就一小撮贴右上角", Image = "activity", ImageSize = 24 },
     { Time = "12-04 22:10", Title = "引导不再挡路", Desc = "最多8秒一定收起，加载失败也收起，用内置面板", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:00", Title = "修好了", Desc = "上一版有个拦截把界面构建卡住了，去掉了", Image = "zap", ImageSize = 24 },
