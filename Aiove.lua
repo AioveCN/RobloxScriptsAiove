@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.102"
+M.VERSION = "v.LFG.0.1.103"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6187,6 +6187,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:47", Title = "背景容器", Desc = "UIElements.Main可能是包装表，改为逐层取真实Instance并写日志", Image = "image", ImageSize = 24 },
+
     { Time = "12-05 00:45", Title = "背景ID输入", Desc = "外链图执行器不认，新增 rbxassetid 输入框", Image = "image", ImageSize = 24 },
 
     { Time = "12-05 00:23", Title = "背景重试", Desc = "覆盖层找容器加兜底，失败先重试1秒再退渐变", Image = "palette", ImageSize = 24 },
@@ -7994,14 +7996,28 @@ local announcements = {
 
 	function M.bgOverlayShow(uri, transparency)
 		pcall(function()
-			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-			if not main then
-				-- 有些版本 UIElements.Main 是包装体，取真实 Frame
-				pcall(function()
-					local m = M.mainWindow.UIElements.Main
-					if m and m.Main then main = m.Main end
-				end)
+			-- UIElements.Main 有时是包装表而不是 Instance，这里逐层取真实对象
+			local function asInstance(x)
+				if typeof(x) == "Instance" then return x end
+				if type(x) == "table" then
+					for _, k in ipairs({ "Main", "Frame", "Root", "Window", "Container", "MainFrame" }) do
+						local v = x[k]
+						if typeof(v) == "Instance" then return v end
+					end
+					for _, v in pairs(x) do
+						if typeof(v) == "Instance" then return v end
+					end
+				end
+				return nil
 			end
+			local main
+			pcall(function()
+				main = asInstance(M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main)
+			end)
+			if not main then
+				pcall(function() main = asInstance(M.mainWindow and M.mainWindow.UIElements) end)
+			end
+			if M.bootLog then M.bootLog("背景容器: " .. tostring(main and main.ClassName or "nil")) end
 			if not main then return false end
 			local old = main:FindFirstChild("AioveBgOverlay")
 			if old then old:Destroy() end
