@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.108"
+M.VERSION = "v.LFG.0.1.109"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6307,6 +6307,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:12", Title = "复活功能扩展", Desc = "原地复活页加了立即复活/自动复活/延迟/存点/回点/死后回点", Image = "heart-pulse", ImageSize = 24 },
+
     { Time = "12-05 01:09", Title = "四个独立页", Desc = "飞车/原地复活/FPS/飞行移动 全部独立成页放在通用下面，执行其它脚本前加分隔线", Image = "sliders-horizontal", ImageSize = 24 },
 
     { Time = "12-05 01:01", Title = "飞行独立页", Desc = "飞行与移动从通用里拆出来，排在UI设置和通用之间", Image = "move", ImageSize = 24 },
@@ -8167,6 +8169,7 @@ local announcements = {
 		M.saveProfile()
 	end
 
+		pcall(function() M.mainWindow:Divider() end)
 		local VehicleTab = M.mainWindow:Tab({Title = "飞车", Icon = "car", Locked = false})
 		local VehicleSection = VehicleTab:Section({Title = "飞车", Icon = "car", Opened = true})
 		VehicleSection:Dropdown({
@@ -8566,6 +8569,103 @@ local announcements = {
 			Title = "原地复活",
 			Default = false,
 			Callback = function(v) M.setLocalRespawn(v) end
+		})
+		M.Revive = M.Revive or { auto = false, delay = 2, point = nil }
+		ReviveSec:Button({
+			Title = "立即复活",
+			Desc = "把角色打死再重生一次",
+			Icon = "refresh-cw",
+			Callback = function()
+				pcall(function()
+					local _, hum = M.GetCharacter(M.LocalPlayer)
+					if hum then hum.Health = 0 end
+					task.wait(0.6)
+					pcall(function() M.LocalPlayer:LoadCharacter() end)
+				end)
+			end
+		})
+		ReviveSec:Toggle({
+			Title = "自动复活",
+			Desc = "死了以后等设定秒数自动重生",
+			Default = false,
+			Callback = function(v)
+				M.Revive.auto = v and true or false
+				if v and not M.__reviveConn then
+					M.__reviveConn = M.LocalPlayer.CharacterAdded:Connect(function() end)
+				end
+				if v then
+					task.spawn(function()
+						while M.Revive.auto do
+							task.wait(0.5)
+							pcall(function()
+								local _, hum = M.GetCharacter(M.LocalPlayer)
+								if hum and hum.Health <= 0 then
+									task.wait(M.Revive.delay or 2)
+									M.LocalPlayer:LoadCharacter()
+								end
+							end)
+						end
+					end)
+				end
+			end
+		})
+		ReviveSec:Slider({
+			Title = "复活延迟（秒）",
+			Value = { Min = 0, Max = 10, Default = 2 },
+			Step = 0.5,
+			Callback = function(v) M.Revive.delay = tonumber(v) or 2 end
+		})
+		ReviveSec:Button({
+			Title = "保存当前位置为重生存点",
+			Icon = "map-pin",
+			Callback = function()
+				local _, _, root = M.GetCharacter(M.LocalPlayer)
+				if not root then return end
+				local p = root.Position
+				M.Revive.point = { x = p.X, y = p.Y, z = p.Z }
+				M.settings.revivePoint = M.Revive.point
+				M.saveProfile()
+				pcall(function() M.WindUI:Notify({Title="复活", Content="重生点已保存", Duration=3}) end)
+			end
+		})
+		ReviveSec:Button({
+			Title = "回到重生存点",
+			Icon = "move",
+			Callback = function()
+				local pt = M.Revive.point or M.settings.revivePoint
+				if not pt then
+					pcall(function() M.WindUI:Notify({Title="复活", Content="还没保存重生点", Duration=2}) end)
+					return
+				end
+				local _, _, root = M.GetCharacter(M.LocalPlayer)
+				if root then
+					pcall(function() root.CFrame = CFrame.new(Vector3.new(pt.x, pt.y + 3, pt.z)) end)
+				end
+			end
+		})
+		ReviveSec:Toggle({
+			Title = "死后自动回到重生点",
+			Desc = "复活后立刻传回保存的位置",
+			Default = false,
+			Callback = function(v)
+				M.Revive.backPoint = v and true or false
+				if v and not M.__reviveBack then
+					M.__reviveBack = M.LocalPlayer.CharacterAdded:Connect(function(ch)
+						if not M.Revive.backPoint then return end
+						local pt = M.Revive.point or M.settings.revivePoint
+						if not pt then return end
+						task.wait(0.5)
+						pcall(function()
+							local r = ch:FindFirstChild("HumanoidRootPart")
+							if r then r.CFrame = CFrame.new(Vector3.new(pt.x, pt.y + 3, pt.z)) end
+						end)
+					end)
+				end
+			end
+		})
+		ReviveSec:Paragraph({
+			Title = "说明",
+			Desc = "原地复活=死了在原地站起来；立即复活=手动重生；自动复活=死了自动重生"
 		})
 		local PlayerTools = GeneralTab:Section({Title = "玩家功能", Icon = "user", Opened = false})
 		PlayerTools:Button({
