@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.93"
+M.VERSION = "v.LFG.0.1.94"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5570,10 +5570,178 @@ end
 	end)
 
 	M.isWindowOpen = true
+	pcall(function()
+		if M.mainWindow and not M.__tabWrapped then
+			M.__tabWrapped = true
+			local origTab = M.mainWindow.Tab
+			if type(origTab) == "function" then
+				rawset(M.mainWindow, "Tab", function(self, cfg)
+					local t = origTab(self, cfg)
+					pcall(function()
+						if type(cfg) == "table" and cfg.Title then
+							if M.registerTabName then M.registerTabName(cfg.Title) end
+						end
+					end)
+					return t
+				end)
+			end
+		end
+	end)
 	-- 窗口一关，背景层和 HUD 立刻跟着消失（不然会拖一两秒）
 	pcall(function()
 		if M.mainWindow and M.mainWindow.OnDestroy then
-			-- ===== 个人信息（左栏最下面）=====
+			-- ===== 左下角账号卡片 + 搜索 =====
+	M.TabNames = M.TabNames or {}
+	function M.accountCard()
+		pcall(function()
+			if M.AccCard and M.AccCard.Parent then return end
+			local parent = gethui and gethui() or M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if not parent then return end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveAccount"
+			g.ResetOnSpawn = false
+			g.DisplayOrder = 899
+			g.Parent = parent
+			local card = Instance.new("Frame")
+			card.AnchorPoint = Vector2.new(0, 1)
+			card.Position = UDim2.new(0, 10, 1, -12)
+			card.Size = UDim2.fromOffset(128, 38)
+			card.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+			card.BackgroundTransparency = 0.2
+			card.BorderSizePixel = 0
+			card.Parent = g
+			Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+			local av = Instance.new("ImageLabel")
+			av.Size = UDim2.fromOffset(28, 28)
+			av.Position = UDim2.new(0, 5, 0.5, -14)
+			av.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+			av.BorderSizePixel = 0
+			av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(M.LocalPlayer.UserId) .. "&w=150&h=150"
+			av.Parent = card
+			Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
+			local nm = Instance.new("TextLabel")
+			nm.Size = UDim2.new(1, -40, 0, 14)
+			nm.Position = UDim2.fromOffset(38, 4)
+			nm.BackgroundTransparency = 1
+			nm.Font = Enum.Font.GothamBold
+			nm.TextSize = 11
+			nm.TextXAlignment = Enum.TextXAlignment.Left
+			nm.TextColor3 = Color3.fromRGB(235, 240, 245)
+			nm.Text = M.LocalPlayer.DisplayName
+			nm.Parent = card
+			local un = Instance.new("TextLabel")
+			un.Size = UDim2.new(1, -40, 0, 14)
+			un.Position = UDim2.fromOffset(38, 19)
+			un.BackgroundTransparency = 1
+			un.Font = Enum.Font.Gotham
+			un.TextSize = 10
+			un.TextXAlignment = Enum.TextXAlignment.Left
+			un.TextColor3 = Color3.fromRGB(140, 200, 240)
+			un.Text = "@" .. M.LocalPlayer.Name
+			un.Parent = card
+			M.AccCard = g
+		end)
+	end
+
+	-- 搜索：输入关键词 → 跳到对应页面
+	M.SEARCH_MAP = {
+		{ k = "飞行", t = "通用" }, { k = "速度", t = "通用" }, { k = "跳跃", t = "通用" },
+		{ k = "穿墙", t = "通用" }, { k = "踏空", t = "通用" }, { k = "渐变", t = "UI设置" },
+		{ k = "背景", t = "UI设置" }, { k = "缩放", t = "UI设置" }, { k = "字体", t = "UI设置" },
+		{ k = "透视", t = "通用" }, { k = "ESP", t = "通用" }, { k = "自瞄", t = "FPS" },
+		{ k = "碰撞箱", t = "FPS" }, { k = "锁血", t = "绕过反作弊" }, { k = "防拉回", t = "绕过反作弊" },
+		{ k = "防踢", t = "绕过反作弊" }, { k = "NPC", t = "通用" }, { k = "音乐", t = "扩展" },
+		{ k = "书签", t = "扩展" }, { k = "准星", t = "扩展" }, { k = "血量", t = "个人信息" },
+		{ k = "坐标", t = "个人信息" }, { k = "延迟", t = "个人信息" },
+	}
+	function M.searchOpen()
+		pcall(function()
+			if M.SearchGui and M.SearchGui.Parent then M.SearchGui:Destroy() end
+			local parent = gethui and gethui() or M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if not parent then return end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveSearch"
+			g.DisplayOrder = 2147482000
+			g.ResetOnSpawn = false
+			g.Parent = parent
+			local box = Instance.new("Frame")
+			box.AnchorPoint = Vector2.new(0.5, 0.5)
+			box.Position = UDim2.fromScale(0.5, 0.42)
+			box.Size = UDim2.fromOffset(280, 240)
+			box.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+			box.BackgroundTransparency = 0.05
+			box.BorderSizePixel = 0
+			box.Parent = g
+			Instance.new("UICorner", box).CornerRadius = UDim.new(0, 12)
+			local input = Instance.new("TextBox")
+			input.Size = UDim2.new(1, -24, 0, 32)
+			input.Position = UDim2.fromOffset(12, 12)
+			input.BackgroundColor3 = Color3.fromRGB(32, 36, 46)
+			input.BorderSizePixel = 0
+			input.Font = Enum.Font.Gotham
+			input.TextSize = 12
+			input.TextColor3 = Color3.fromRGB(240, 245, 250)
+			input.PlaceholderText = "搜索功能，比如 飞行 / 透视 / 背景"
+			input.PlaceholderColor3 = Color3.fromRGB(130, 136, 148)
+			input.Text = ""
+			input.ClearTextOnFocus = false
+			input.Parent = box
+			Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8)
+			local list = Instance.new("ScrollingFrame")
+			list.Size = UDim2.new(1, -24, 1, -98)
+			list.Position = UDim2.fromOffset(12, 52)
+			list.BackgroundTransparency = 1
+			list.BorderSizePixel = 0
+			list.ScrollBarThickness = 3
+			list.CanvasSize = UDim2.new(0, 0, 0, 0)
+			list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			list.Parent = box
+			Instance.new("UIListLayout", list).Padding = UDim.new(0, 4)
+			local function render(kw)
+				for _, c in ipairs(list:GetChildren()) do
+					if c:IsA("TextButton") then c:Destroy() end
+				end
+				local n = 0
+				for _, item in ipairs(M.SEARCH_MAP) do
+					if kw == "" or string.find(string.lower(item.k), string.lower(kw), 1, true)
+						or string.find(item.t, kw, 1, true) then
+						local b = Instance.new("TextButton")
+						b.Size = UDim2.new(1, -4, 0, 30)
+						b.BackgroundColor3 = Color3.fromRGB(28, 32, 40)
+						b.BorderSizePixel = 0
+						b.Font = Enum.Font.Gotham
+						b.TextSize = 11
+						b.TextColor3 = Color3.fromRGB(225, 232, 240)
+						b.TextXAlignment = Enum.TextXAlignment.Left
+						b.Text = "  " .. item.k .. "   →  " .. item.t
+						b.Parent = list
+						Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+						b.MouseButton1Click:Connect(function()
+							pcall(function()
+								for i, name in ipairs(M.TabNames or {}) do
+									if name == item.t then M.mainWindow:SelectTab(i) end
+								end
+							end)
+							g:Destroy()
+						end)
+						n = n + 1
+						if n >= 30 then break end
+					end
+				end
+			end
+			input:GetPropertyChangedSignal("Text"):Connect(function() render(input.Text) end)
+			render("")
+			task.delay(12, function() pcall(function() g:Destroy() end) end)
+			M.SearchGui = g
+		end)
+	end
+
+	function M.registerTabName(name)
+		M.TabNames = M.TabNames or {}
+		table.insert(M.TabNames, name)
+	end
+
+	-- ===== 个人信息（左栏最下面）=====
 	pcall(function()
 		local SelfTab = M.mainWindow:Tab({Title = "个人信息", Icon = "user", Locked = false})
 		local sec = SelfTab:Section({Title = "我的状态", Icon = "activity", Opened = true})
@@ -5968,6 +6136,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:35", Title = "账号卡与搜索", Desc = "左下角加头像+名字卡片，信息页加搜索按钮，搜到直接跳页面", Image = "search", ImageSize = 24 },
+
     { Time = "12-04 23:30", Title = "个人信息页", Desc = "左栏最下面新增个人信息，血量/速度/坐标/延迟等每项一格，实时刷新", Image = "user", ImageSize = 24 },
 
     { Time = "12-04 23:28", Title = "UI设置扩展", Desc = "缩放/字体/背景/HUD字号/主色/彩虹标题/引导页/通知时长/一键重置 全集中到UI设置", Image = "settings", ImageSize = 24 },
