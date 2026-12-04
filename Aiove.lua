@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.55"
+M.VERSION = "v.LFG.0.1.56"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1567,7 +1567,6 @@ end
         	end)
         end
         M.WINDU_LOAD_ERR = nil
-        pcall(M.prefetchWindUI)
 -- 后台加载 WindUI：网络卡住也不会挡住内置面板
 -- 极速启动：跳过 WindUI（省掉 300KB+ 的下载与编译）
 -- 后台加载 WindUI（编译 233KB 会阻塞主线程约 6 秒，所以推迟到界面出来之后再跑）
@@ -9583,10 +9582,7 @@ end)
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
 local windOK = false
-M.fastNoWindUI = (M.settings and M.settings.fastBoot) and true or false
-if not M.fastNoWindUI then
-	pcall(function() windOK = M.loadWindUIAsync() end)
-end
+pcall(function() windOK = M.loadWindUIAsync() end)
 
 if windOK then
 	pcall(function()
