@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.109"
+M.VERSION = "v.LFG.0.1.110"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6307,6 +6307,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:19", Title = "飞行移动拆分", Desc = "飞行/移动分成两页，投稿反馈移到最后", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 01:12", Title = "复活功能扩展", Desc = "原地复活页加了立即复活/自动复活/延迟/存点/回点/死后回点", Image = "heart-pulse", ImageSize = 24 },
 
     { Time = "12-05 01:09", Title = "四个独立页", Desc = "飞车/原地复活/FPS/飞行移动 全部独立成页放在通用下面，执行其它脚本前加分隔线", Image = "sliders-horizontal", ImageSize = 24 },
@@ -8210,71 +8212,6 @@ local announcements = {
 			Title = "版本说明",
 			Desc = "V1 经典兼容｜V2 相机直控｜V3 加速减速。无需强制检测座位，优先控制当前/附近车辆。"
 		})
-		noclipToggle = Movement:Toggle({
-			Title = "穿墙",
-			Default = M.PlayerConfig.noclip,
-			Callback = function(v)
-				M.PlayerConfig.noclip = v
-				if v then M.startNoclip() else M.stopNoclip() end
-				M.updateNoclipQuick()
-			end
-		})
-		Movement:Toggle({
-			Title = "显示穿墙控制面板",
-			Default = M.noclipQuickShown,
-			Callback = function(v)
-				M.noclipQuickShown = v
-				M.createNoclipQuick()
-			end
-		})
-		Movement:Paragraph({
-			Title = "穿墙",
-			Desc = "开关式穿墙；采用角色部件缓存和低频校正，避免每帧遍历整个角色。"
-		})
-		Movement:Toggle({
-			Title = "WalkSpeed启动移速",
-			Default = M.PlayerConfig.walkEnabled,
-			Callback = function(v) M.PlayerConfig.walkEnabled = v; if v then M.startWalkLoop() else M.stopWalkLoop() end end
-		})
-		M.makeNumberRow(Movement, "移动速度", 1, 1000, math.min(M.PlayerConfig.walkSpeed, 1000), 1, function(v)
-			M.PlayerConfig.walkSpeed = v
-			M.Guard.CheckSpeed("walk", v)
-		end, 10000)
-		Movement:Toggle({
-			Title = "无限跳跃",
-			Default = M.PlayerConfig.infiniteJump,
-			Callback = function(v)
-				M.PlayerConfig.infiniteJump = v
-				M.PlayerConfig.jumpEnabled = v
-				if v then M.startJumpHandler() else M.stopJumpHandler() end
-			end
-		})
-		M.makeNumberRow(Movement, "跳跃力度", 1, 200, M.PlayerConfig.jumpPower, 1, function(v)
-			M.PlayerConfig.jumpPower = v
-		end)
-
-		Movement:Toggle({
-			Title = "疾跑速度300",
-			Default = false,
-			Callback = function(v)
-				if v then
-					M.PlayerConfig.walkEnabled = true
-					M.PlayerConfig.walkSpeed = math.max(M.PlayerConfig.walkSpeed, 300)
-					M.startWalkLoop()
-				else
-					M.PlayerConfig.walkEnabled = false
-					M.stopWalkLoop()
-				end
-			end
-		})
-		Movement:Slider({
-			Title = "重力",
-			Value = {Min = 0, Max = 300, Default = math.clamp(tonumber(workspace.Gravity) or 196.2, 0, 300)},
-			Step = 1,
-			Callback = function(v) workspace.Gravity = math.clamp(tonumber(v) or 196.2, 0, 300) end
-		})
-
-
 		local GetSection = GeneralTab:Section({Title = "获取", Icon = "package", Opened = false})
 		GetSection:Toggle({
 			Title = "踏空行走",
@@ -8724,11 +8661,79 @@ local announcements = {
 
 	-- 除信息/UI设置/通用外的标签延后建，先把界面亮出来
 	local function __buildRestTabs()
-		-- 飞行与移动：独立页，排在 FPS 之后
-		local FlightTab = M.mainWindow:Tab({Title = "飞行移动", Icon = "move", Locked = false})
+		-- 飞行 / 移动：两个独立页，排在 FPS 之后
+		local FlightTab = M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
 		local antiFlyToggle
-		local Movement = FlightTab:Section({Title = "飞行与移动", Icon = "move", Opened = true})
+		local Flight = FlightTab:Section({Title = "飞行", Icon = "zap", Opened = true})
+		local MoveTab = M.mainWindow:Tab({Title = "移动", Icon = "move", Locked = false})
+		local Movement = MoveTab:Section({Title = "移动", Icon = "move", Opened = true})
+		noclipToggle = Movement:Toggle({
+			Title = "穿墙",
+			Default = M.PlayerConfig.noclip,
+			Callback = function(v)
+				M.PlayerConfig.noclip = v
+				if v then M.startNoclip() else M.stopNoclip() end
+				M.updateNoclipQuick()
+			end
+		})
 		Movement:Toggle({
+			Title = "显示穿墙控制面板",
+			Default = M.noclipQuickShown,
+			Callback = function(v)
+				M.noclipQuickShown = v
+				M.createNoclipQuick()
+			end
+		})
+		Movement:Paragraph({
+			Title = "穿墙",
+			Desc = "开关式穿墙；采用角色部件缓存和低频校正，避免每帧遍历整个角色。"
+		})
+		Movement:Toggle({
+			Title = "WalkSpeed启动移速",
+			Default = M.PlayerConfig.walkEnabled,
+			Callback = function(v) M.PlayerConfig.walkEnabled = v; if v then M.startWalkLoop() else M.stopWalkLoop() end end
+		})
+		M.makeNumberRow(Movement, "移动速度", 1, 1000, math.min(M.PlayerConfig.walkSpeed, 1000), 1, function(v)
+			M.PlayerConfig.walkSpeed = v
+			M.Guard.CheckSpeed("walk", v)
+		end, 10000)
+		Movement:Toggle({
+			Title = "无限跳跃",
+			Default = M.PlayerConfig.infiniteJump,
+			Callback = function(v)
+				M.PlayerConfig.infiniteJump = v
+				M.PlayerConfig.jumpEnabled = v
+				if v then M.startJumpHandler() else M.stopJumpHandler() end
+			end
+		})
+		M.makeNumberRow(Movement, "跳跃力度", 1, 200, M.PlayerConfig.jumpPower, 1, function(v)
+			M.PlayerConfig.jumpPower = v
+		end)
+
+		Movement:Toggle({
+			Title = "疾跑速度300",
+			Default = false,
+			Callback = function(v)
+				if v then
+					M.PlayerConfig.walkEnabled = true
+					M.PlayerConfig.walkSpeed = math.max(M.PlayerConfig.walkSpeed, 300)
+					M.startWalkLoop()
+				else
+					M.PlayerConfig.walkEnabled = false
+					M.stopWalkLoop()
+				end
+			end
+		})
+		Movement:Slider({
+			Title = "重力",
+			Value = {Min = 0, Max = 300, Default = math.clamp(tonumber(workspace.Gravity) or 196.2, 0, 300)},
+			Step = 1,
+			Callback = function(v) workspace.Gravity = math.clamp(tonumber(v) or 196.2, 0, 300) end
+		})
+
+
+
+		Flight:Toggle({
 			Title = "飞行",
 			Default = M.PlayerConfig.flyEnabled,
 			Callback = function(v)
@@ -8739,19 +8744,19 @@ local announcements = {
 				end
 			end
 		})
-		Movement:Toggle({
+		Flight:Toggle({
 			Title = "低速平滑飞行（防拉回）",
 			Desc = "把速度压到 120 以内并做平滑插值，服务器看到的是连续小步移动，不容易被拉回",
 			Default = M.PlayerConfig.flySmooth,
 			Callback = function(v) M.PlayerConfig.flySmooth = v end
 		})
-		Movement:Toggle({
+		Flight:Toggle({
 			Title = "按镜头方向飞（自定义控制兼容）",
 			Desc = "游戏换了控制模块、摇杆读不到时打开，抬头就往前飞",
 			Default = M.PlayerConfig.flyByCamera,
 			Callback = function(v) M.PlayerConfig.flyByCamera = v end
 		})
-		Movement:Toggle({
+		Flight:Toggle({
 			Title = "统一悬浮窗（V1/V2/V3/防回拉）",
 			Desc = "一个面板切换四种模式，含开始停止/加减速/输入速度",
 			Default = M.UniPanel.shown,
@@ -8760,7 +8765,7 @@ local announcements = {
 				if v then M.createUniPanel() else M.destroyUniPanel() end
 			end
 		})
-		Movement:Toggle({
+		Flight:Toggle({
 			Title = "防回拉悬浮窗（旧）",
 			Desc = "上升 / 停止 / 下降 / 加减速 / 关闭",
 			Default = M.AntiFlyPanel.shown,
@@ -8769,7 +8774,7 @@ local announcements = {
 				if v then M.createAntiFlyPanel() else M.destroyAntiFlyPanel() end
 			end
 		})
-		antiFlyToggle = Movement:Toggle({
+		antiFlyToggle = Flight:Toggle({
 			Title = "飞行（防回拉）",
 			Default = M.PlayerConfig.flyAntiEnabled,
 			Callback = function(v)
@@ -8780,7 +8785,7 @@ local announcements = {
 				end
 			end
 		})
-		Movement:Slider({
+		Flight:Slider({
 			Title = "飞行速度",
 			Value = {Min = 10, Max = 1000, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 1000)},
 			Step = 1,
@@ -8802,7 +8807,7 @@ local announcements = {
 				end
 			end
 		})
-		Movement:Dropdown({
+		Flight:Dropdown({
 			Title = "飞行版本",
 			Values = {"飞行 V1", "飞行 V2", "飞行 V3（兼容）"},
 			Value = M.PlayerConfig.flyVersion,
@@ -8824,7 +8829,7 @@ local announcements = {
 				end
 			end
 		})
-		Movement:Toggle({
+		Flight:Toggle({
 			Title = "V1 控制面板",
 			Default = M.playerQuickShown,
 			Callback = function(v)
@@ -8832,7 +8837,7 @@ local announcements = {
 				if M.PlayerConfig.flyVersion == "飞行 V1" then M.createPlayerQuick() end
 			end
 		})
-		Movement:Toggle({
+		Flight:Toggle({
 			Title = "V2 悬浮窗",
 			Default = M.playerV2QuickShown,
 			Callback = function(v)
@@ -9208,94 +9213,6 @@ local announcements = {
 		addOtherServerScript(OtherSection, "65_Aiove_鲨口求生.lua", "鲨口求生")
 
 
-		-- ===== 投稿反馈 =====
-		local FeedbackTab = M.mainWindow:Tab({
-			Title = "投稿反馈",
-			Icon = "message-circle",
-			Locked = false
-		})
-		local FeedbackSection = FeedbackTab:Section({Title = "投稿 / 反馈", Icon = "message-circle", Opened = true})
-		FeedbackSection:Paragraph({
-			Title = "说明",
-			Desc = "写下建议 / BUG / 想投稿的脚本名。点提交会保存到本地 AioveHUB_Feedback.txt 并复制到剪贴板，直接发给作者即可。"
-		})
-		local fbType = "反馈"
-		FeedbackSection:Dropdown({
-			Title = "类型",
-			Values = {"反馈", "投稿", "BUG", "建议"},
-			Value = "反馈",
-			Callback = function(v) fbType = tostring(v or "反馈") end
-		})
-		local fbContent = ""
-		FeedbackSection:Input({
-			Title = "内容",
-			Placeholder = "想说的话…",
-			Value = "",
-			Callback = function(t) fbContent = tostring(t or "") end
-		})
-		local fbContact = ""
-		FeedbackSection:Input({
-			Title = "联系方式（可选）",
-			Placeholder = "QQ / 群号",
-			Value = "",
-			Callback = function(t) fbContact = tostring(t or "") end
-		})
-		local fbEmail = tostring(M.settings.feedbackEmail or "")
-		FeedbackSection:Input({
-			Title = "收件邮箱（填了就自动发送）",
-			Desc = "走 formsubmit.co 免费转发，第一次需要去邮箱点一次确认",
-			Placeholder = "yourname@qq.com",
-			Value = fbEmail,
-			Callback = function(t)
-				fbEmail = tostring(t or ""):gsub("%s", "")
-				M.settings.feedbackEmail = fbEmail
-			end
-		})
-		FeedbackSection:Button({
-			Title = "提交",
-			Icon = "send",
-			Callback = function()
-				local body = string.format("【Aiove HUB %s】%s\n时间：%s\n联系方式：%s",
-					fbType, fbContent ~= "" and fbContent or "（空）",
-					os.date("%Y-%m-%d %H:%M:%S"),
-					fbContact ~= "" and fbContact or "未填写")
-				local saved = pcall(function()
-					local old = ""
-					pcall(function() old = readfile("AioveHUB_Feedback.txt") or "" end)
-					writefile("AioveHUB_Feedback.txt", old .. "\n" .. body .. "\n")
-				end)
-				if type(setclipboard) == "function" then pcall(setclipboard, body) end
-
-				local mailInfo = ""
-				if fbEmail and fbEmail ~= "" and string.find(fbEmail, "@", 1, true) then
-					local payload = M.HttpService:JSONEncode({
-						_subject = "Aiove HUB " .. fbType,
-						message = body,
-						_captcha = "false",
-						_template = "table",
-					})
-					local okSend = M.httpPost("https://formsubmit.co/ajax/" .. fbEmail, payload)
-					mailInfo = okSend and "，已自动发送到邮箱" or "，邮箱发送失败（见下）"
-				end
-
-				pcall(function()
-					M.WindUI:Notify({
-						Title = "投稿反馈",
-						Content = (saved and "已保存并复制到剪贴板" or "已复制到剪贴板") .. mailInfo,
-						Duration = 4,
-					})
-				end)
-			end
-		})
-		FeedbackSection:Button({
-			Title = "作者联系方式",
-			Icon = "user",
-			Callback = function()
-				pcall(function() M.WindUI:Notify({Title="作者", Content="QQ 3593722551", Duration=4}) end)
-			end
-		})
-
-		pcall(function() M.mainWindow:Divider() end)
 		local ExecuteTab = M.mainWindow:Tab({
 			Title = "执行其它脚本",
 			Icon = "terminal",
@@ -10713,6 +10630,95 @@ local announcements = {
 		local ok, err = pcall(__buildRestTabs)
 		if not ok and M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
 	end)
+
+		-- ===== 投稿反馈 =====
+		local FeedbackTab = M.mainWindow:Tab({
+			Title = "投稿反馈",
+			Icon = "message-circle",
+			Locked = false
+		})
+		local FeedbackSection = FeedbackTab:Section({Title = "投稿 / 反馈", Icon = "message-circle", Opened = true})
+		FeedbackSection:Paragraph({
+			Title = "说明",
+			Desc = "写下建议 / BUG / 想投稿的脚本名。点提交会保存到本地 AioveHUB_Feedback.txt 并复制到剪贴板，直接发给作者即可。"
+		})
+		local fbType = "反馈"
+		FeedbackSection:Dropdown({
+			Title = "类型",
+			Values = {"反馈", "投稿", "BUG", "建议"},
+			Value = "反馈",
+			Callback = function(v) fbType = tostring(v or "反馈") end
+		})
+		local fbContent = ""
+		FeedbackSection:Input({
+			Title = "内容",
+			Placeholder = "想说的话…",
+			Value = "",
+			Callback = function(t) fbContent = tostring(t or "") end
+		})
+		local fbContact = ""
+		FeedbackSection:Input({
+			Title = "联系方式（可选）",
+			Placeholder = "QQ / 群号",
+			Value = "",
+			Callback = function(t) fbContact = tostring(t or "") end
+		})
+		local fbEmail = tostring(M.settings.feedbackEmail or "")
+		FeedbackSection:Input({
+			Title = "收件邮箱（填了就自动发送）",
+			Desc = "走 formsubmit.co 免费转发，第一次需要去邮箱点一次确认",
+			Placeholder = "yourname@qq.com",
+			Value = fbEmail,
+			Callback = function(t)
+				fbEmail = tostring(t or ""):gsub("%s", "")
+				M.settings.feedbackEmail = fbEmail
+			end
+		})
+		FeedbackSection:Button({
+			Title = "提交",
+			Icon = "send",
+			Callback = function()
+				local body = string.format("【Aiove HUB %s】%s\n时间：%s\n联系方式：%s",
+					fbType, fbContent ~= "" and fbContent or "（空）",
+					os.date("%Y-%m-%d %H:%M:%S"),
+					fbContact ~= "" and fbContact or "未填写")
+				local saved = pcall(function()
+					local old = ""
+					pcall(function() old = readfile("AioveHUB_Feedback.txt") or "" end)
+					writefile("AioveHUB_Feedback.txt", old .. "\n" .. body .. "\n")
+				end)
+				if type(setclipboard) == "function" then pcall(setclipboard, body) end
+
+				local mailInfo = ""
+				if fbEmail and fbEmail ~= "" and string.find(fbEmail, "@", 1, true) then
+					local payload = M.HttpService:JSONEncode({
+						_subject = "Aiove HUB " .. fbType,
+						message = body,
+						_captcha = "false",
+						_template = "table",
+					})
+					local okSend = M.httpPost("https://formsubmit.co/ajax/" .. fbEmail, payload)
+					mailInfo = okSend and "，已自动发送到邮箱" or "，邮箱发送失败（见下）"
+				end
+
+				pcall(function()
+					M.WindUI:Notify({
+						Title = "投稿反馈",
+						Content = (saved and "已保存并复制到剪贴板" or "已复制到剪贴板") .. mailInfo,
+						Duration = 4,
+					})
+				end)
+			end
+		})
+		FeedbackSection:Button({
+			Title = "作者联系方式",
+			Icon = "user",
+			Callback = function()
+				pcall(function() M.WindUI:Notify({Title="作者", Content="QQ 3593722551", Duration=4}) end)
+			end
+		})
+
+		pcall(function() M.mainWindow:Divider() end)
 
 	M.mainWindow:OnDestroy(function()
 		M.stopTeleportLoop()
