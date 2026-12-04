@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.105"
+M.VERSION = "v.LFG.0.1.106"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5657,6 +5657,47 @@ end
 	end)
 
 	M.isWindowOpen = true
+	-- 记录每个开关的原始回调，供「收藏」页一键调用
+	M.FavStore = M.FavStore or {}
+	M.FavTitles = M.FavTitles or {}
+	M.FavState = M.FavState or {}
+	pcall(function()
+		if M.mainWindow and not M.__favPatched then
+			M.__favPatched = true
+			local origTab = M.mainWindow.Tab
+			if type(origTab) == "function" then
+				rawset(M.mainWindow, "Tab", function(self, cfg)
+					local tab = origTab(self, cfg)
+					pcall(function()
+						local origSec = tab.Section
+						if type(origSec) == "function" then
+							rawset(tab, "Section", function(_self, scfg)
+								local sec = origSec(_self, scfg)
+								pcall(function()
+									local origT = sec.Toggle
+									if type(origT) == "function" then
+										rawset(sec, "Toggle", function(__self, tcfg)
+											if type(tcfg) == "table" and type(tcfg.Title) == "string" then
+												local title = tcfg.Title
+												local cb = tcfg.Callback
+												M.FavStore[title] = cb
+												M.FavTitles[title] = true
+											end
+											return origT(__self, tcfg)
+										end)
+									end
+								end)
+								return sec
+							end)
+						end
+					end)
+					return tab
+				end)
+			end
+		end
+	end)
+
+	M.isWindowOpen = true
 	pcall(function()
 		if M.mainWindow and not M.__tabWrapped then
 			M.__tabWrapped = true
@@ -5777,6 +5818,73 @@ end
 		M.TabNames = M.TabNames or {}
 		table.insert(M.TabNames, name)
 	end
+
+	-- ===== 收藏（开机可直接用）=====
+	pcall(function()
+		local FavTab = M.mainWindow:Tab({Title = "收藏", Icon = "star", Locked = false})
+		local secMine = FavTab:Section({Title = "我的收藏（开机可直接用）", Icon = "star", Opened = true})
+		local secAdd = FavTab:Section({Title = "添加 / 移除收藏", Icon = "plus", Opened = false})
+
+		M.settings.favorites = M.settings.favorites or {}
+		M.favButtons = M.favButtons or {}
+
+		function M.favRender()
+			pcall(function()
+				for _, b in pairs(M.favButtons or {}) do
+					pcall(function() if b and b.Destroy then b:Destroy() end end)
+				end
+				M.favButtons = {}
+				local any = false
+				for title, on in pairs(M.settings.favorites or {}) do
+					if on and M.FavStore and M.FavStore[title] then
+						any = true
+						local btn = secMine:Button({
+							Title = title .. "（点一下开/关）",
+							Icon = "star",
+							Callback = function()
+								local cur = M.FavState[title] and true or false
+								local nxt = not cur
+								M.FavState[title] = nxt
+								pcall(function() M.FavStore[title](nxt) end)
+								pcall(function()
+									M.WindUI:Notify({Title = "收藏", Content = title .. (nxt and " 已开启" or " 已关闭"), Duration = 2})
+								end)
+							end
+						})
+						M.favButtons[title] = btn
+					end
+				end
+				if not any then
+					secMine:Paragraph({Title = "还没有收藏", Desc = "展开下面的「添加 / 移除收藏」勾选常用功能"})
+				end
+			end)
+		end
+
+		secAdd:Button({
+			Title = "刷新可选功能列表",
+			Icon = "refresh-cw",
+			Callback = function()
+				local n = 0
+				for title in pairs(M.FavStore or {}) do
+					n = n + 1
+					secAdd:Toggle({
+						Title = "收藏：" .. title,
+						Default = (M.settings.favorites or {})[title] and true or false,
+						Callback = function(v)
+							M.settings.favorites = M.settings.favorites or {}
+							M.settings.favorites[title] = v and true or false
+							M.saveProfile()
+							M.favRender()
+						end
+					})
+					if n >= 60 then break end
+				end
+				pcall(function() M.WindUI:Notify({Title="收藏", Content="已加载 " .. n .. " 个可收藏项", Duration=3}) end)
+			end
+		})
+
+		task.delay(1.5, function() pcall(M.favRender) end)
+	end)
 
 	-- ===== 个人信息（左栏最下面）=====
 	pcall(function()
@@ -6199,6 +6307,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:59", Title = "收藏功能", Desc = "新增收藏页：常用功能收藏后下次执行直接点一下就开", Image = "star", ImageSize = 24 },
+
     { Time = "12-05 00:53", Title = "中文不再问号", Desc = "功能名按字节截断把汉字切一半变?，改成按字符截断", Image = "type", ImageSize = 24 },
 
     { Time = "12-05 00:52", Title = "背景不再消失", Desc = "切换后不再自动退渐变，旧图保留到新图加载完", Image = "image", ImageSize = 24 },
