@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.94"
+M.VERSION = "v.LFG.0.1.95"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -394,6 +394,57 @@ end
 		M.Splash.gui = nil
 		pcall(function() if g then g:Destroy() end end)
 	end
+	function M.accountCard()
+		pcall(function()
+			if M.AccCard and M.AccCard.Parent then return end
+			local parent = gethui and gethui() or M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if not parent then return end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveAccount"
+			g.ResetOnSpawn = false
+			g.DisplayOrder = 899
+			g.Parent = parent
+			local card = Instance.new("Frame")
+			card.AnchorPoint = Vector2.new(0, 1)
+			card.Position = UDim2.new(0, 10, 1, -12)
+			card.Size = UDim2.fromOffset(128, 38)
+			card.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+			card.BackgroundTransparency = 0.2
+			card.BorderSizePixel = 0
+			card.Parent = g
+			Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+			local av = Instance.new("ImageLabel")
+			av.Size = UDim2.fromOffset(28, 28)
+			av.Position = UDim2.new(0, 5, 0.5, -14)
+			av.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+			av.BorderSizePixel = 0
+			av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(M.LocalPlayer.UserId) .. "&w=150&h=150"
+			av.Parent = card
+			Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
+			local nm = Instance.new("TextLabel")
+			nm.Size = UDim2.new(1, -40, 0, 14)
+			nm.Position = UDim2.fromOffset(38, 4)
+			nm.BackgroundTransparency = 1
+			nm.Font = Enum.Font.GothamBold
+			nm.TextSize = 11
+			nm.TextXAlignment = Enum.TextXAlignment.Left
+			nm.TextColor3 = Color3.fromRGB(235, 240, 245)
+			nm.Text = M.LocalPlayer.DisplayName
+			nm.Parent = card
+			local un = Instance.new("TextLabel")
+			un.Size = UDim2.new(1, -40, 0, 14)
+			un.Position = UDim2.fromOffset(38, 19)
+			un.BackgroundTransparency = 1
+			un.Font = Enum.Font.Gotham
+			un.TextSize = 10
+			un.TextXAlignment = Enum.TextXAlignment.Left
+			un.TextColor3 = Color3.fromRGB(140, 200, 240)
+			un.Text = "@" .. M.LocalPlayer.Name
+			un.Parent = card
+			M.AccCard = g
+		end)
+	end
+
 
 
         pcall(M.splashShow)   -- 父级一就绪立刻显示引导页
@@ -5592,56 +5643,6 @@ end
 		if M.mainWindow and M.mainWindow.OnDestroy then
 			-- ===== 左下角账号卡片 + 搜索 =====
 	M.TabNames = M.TabNames or {}
-	function M.accountCard()
-		pcall(function()
-			if M.AccCard and M.AccCard.Parent then return end
-			local parent = gethui and gethui() or M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-			if not parent then return end
-			local g = Instance.new("ScreenGui")
-			g.Name = "AioveAccount"
-			g.ResetOnSpawn = false
-			g.DisplayOrder = 899
-			g.Parent = parent
-			local card = Instance.new("Frame")
-			card.AnchorPoint = Vector2.new(0, 1)
-			card.Position = UDim2.new(0, 10, 1, -12)
-			card.Size = UDim2.fromOffset(128, 38)
-			card.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
-			card.BackgroundTransparency = 0.2
-			card.BorderSizePixel = 0
-			card.Parent = g
-			Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
-			local av = Instance.new("ImageLabel")
-			av.Size = UDim2.fromOffset(28, 28)
-			av.Position = UDim2.new(0, 5, 0.5, -14)
-			av.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
-			av.BorderSizePixel = 0
-			av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(M.LocalPlayer.UserId) .. "&w=150&h=150"
-			av.Parent = card
-			Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
-			local nm = Instance.new("TextLabel")
-			nm.Size = UDim2.new(1, -40, 0, 14)
-			nm.Position = UDim2.fromOffset(38, 4)
-			nm.BackgroundTransparency = 1
-			nm.Font = Enum.Font.GothamBold
-			nm.TextSize = 11
-			nm.TextXAlignment = Enum.TextXAlignment.Left
-			nm.TextColor3 = Color3.fromRGB(235, 240, 245)
-			nm.Text = M.LocalPlayer.DisplayName
-			nm.Parent = card
-			local un = Instance.new("TextLabel")
-			un.Size = UDim2.new(1, -40, 0, 14)
-			un.Position = UDim2.fromOffset(38, 19)
-			un.BackgroundTransparency = 1
-			un.Font = Enum.Font.Gotham
-			un.TextSize = 10
-			un.TextXAlignment = Enum.TextXAlignment.Left
-			un.TextColor3 = Color3.fromRGB(140, 200, 240)
-			un.Text = "@" .. M.LocalPlayer.Name
-			un.Parent = card
-			M.AccCard = g
-		end)
-	end
 
 	-- 搜索：输入关键词 → 跳到对应页面
 	M.SEARCH_MAP = {
@@ -6136,6 +6137,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:04", Title = "账号卡补上", Desc = "accountCard 定义写在窗口里面，调用是空的；已提到顶层", Image = "user", ImageSize = 24 },
+
     { Time = "12-04 23:35", Title = "账号卡与搜索", Desc = "左下角加头像+名字卡片，信息页加搜索按钮，搜到直接跳页面", Image = "search", ImageSize = 24 },
 
     { Time = "12-04 23:30", Title = "个人信息页", Desc = "左栏最下面新增个人信息，血量/速度/坐标/延迟等每项一格，实时刷新", Image = "user", ImageSize = 24 },
@@ -11099,6 +11102,7 @@ if windOK then
 			end
 			pcall(M.healthHudStart)
 			pcall(M.topRightStart)
+			pcall(M.accountCard)
 		end)
 	end)
 else
