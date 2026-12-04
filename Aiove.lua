@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.75"
+M.VERSION = "v.LFG.0.1.76"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:40", Title = "界面项归位", Desc = "扩展页不再放UI设置，背景都去左边UI设置那格", Image = "settings", ImageSize = 24 },
     { Time = "12-05 00:30", Title = "界面设置合并", Desc = "扩展页那个界面与恢复删了，缩放到UI设置里，不再两处重复", Image = "settings", ImageSize = 24 },
     { Time = "12-05 00:20", Title = "图片又回来了", Desc = "改成 raw 直链给 ImageLabel，8秒没加载自动转渐变", Image = "palette", ImageSize = 24 },
     { Time = "12-05 00:05", Title = "背景改渐变", Desc = "图片执行器加载不了，改成纯代码渐变，六种颜色点一下立刻变", Image = "palette", ImageSize = 24 },
@@ -6542,6 +6543,21 @@ local announcements = {
 					M.settings.bgEnabled = true
 					M.applyBg(i)
 				end
+			end
+		end
+	})
+	SettingsSection:Dropdown({
+		Title = "背景（渐变）",
+		Desc = "纯代码渐变，不联网也能显示",
+		Values = (function()
+			local t = {}
+			for _, g in ipairs(M.BG_GRADS or {}) do table.insert(t, g.name) end
+			return t
+		end)(),
+		Value = (M.BG_GRADS[tonumber(M.settings.bgGrad) or 1] and M.BG_GRADS[tonumber(M.settings.bgGrad) or 1].name) or "深夜蓝",
+		Callback = function(v)
+			for i, g in ipairs(M.BG_GRADS or {}) do
+				if g.name == v then M.applyGrad(i) end
 			end
 		end
 	})
@@ -9843,37 +9859,6 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 	-- ===== 扩展（独立页）=====
 		local ExtraTab = M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
 		local ExtraSection = ExtraTab:Section({Title = "扩展", Icon = "plus", Opened = true})
-		ExtraSection:Dropdown({
-			Title = "背景图（图片）",
-			Desc = "7 张图，选中立刻换；执行器不放行的话 8 秒后自动转渐变",
-			Values = (function()
-				local t = {}
-				for _, v in ipairs(M.BG_LIST or {}) do table.insert(t, v.name) end
-				return t
-			end)(),
-			Value = (M.BG_LIST[tonumber(M.settings.bgIndex) or 1] and M.BG_LIST[tonumber(M.settings.bgIndex) or 1].name) or "彩虹线条少女",
-			Callback = function(v)
-				for i, item in ipairs(M.BG_LIST or {}) do
-					if item.name == v then M.applyBg(i) end
-				end
-			end
-		})
-		ExtraSection:Dropdown({
-			Title = "背景（渐变）",
-			Desc = "纯代码画的，绝对能显示",
-			Values = (function()
-				local t = {}
-				for _, g in ipairs(M.BG_GRADS or {}) do table.insert(t, g.name) end
-				return t
-			end)(),
-			Value = (M.BG_GRADS[tonumber(M.settings.bgGrad) or 1] and M.BG_GRADS[tonumber(M.settings.bgGrad) or 1].name) or "深夜蓝",
-			Callback = function(v)
-				for i, g in ipairs(M.BG_GRADS or {}) do
-					if g.name == v then M.applyGrad(i) end
-				end
-			end
-		})
-		M.settings.fovValue = tonumber(M.settings.fovValue) or 70
 		ExtraSection:Slider({
 			Title = "视野 FOV",
 			Desc = "默认 70，越大看得越广",
