@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.64"
+M.VERSION = "v.LFG.0.1.65"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5949,6 +5949,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:40", Title = "右上角晚点出", Desc = "等 WindUI 窗口画完才挂上去，不会先冒一个字", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:30", Title = "右上角跟开关走", Desc = "只有主界面里关掉功能，右上角那行才会消失，没有叉", Image = "activity", ImageSize = 24 },
     { Time = "12-04 22:20", Title = "右上角再小一号", Desc = "缩到64宽 8号字，就一小撮贴右上角", Image = "activity", ImageSize = 24 },
     { Time = "12-04 22:10", Title = "引导不再挡路", Desc = "最多8秒一定收起，加载失败也收起，用内置面板", Image = "clock", ImageSize = 24 },
@@ -10180,8 +10181,20 @@ if windOK then
 	M.splashWatchdog = false
 	task.delay(0.4, function()
 		pcall(M.splashHide)
-		pcall(M.healthHudStart)
-		pcall(M.topRightStart)
+		-- 等 WindUI 窗口真正画出来，再挂右上角/血量，避免界面还没出来就先冒字
+		task.spawn(function()
+			local ok = false
+			for _ = 1, 40 do
+				pcall(function()
+					local mf = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+					if mf and mf.Parent and mf.Visible ~= false then ok = true end
+				end)
+				if ok then break end
+				task.wait(0.15)
+			end
+			pcall(M.healthHudStart)
+			pcall(M.topRightStart)
+		end)
 	end)
 else
 	-- 救援模式：启用兼容版，并发错误包
