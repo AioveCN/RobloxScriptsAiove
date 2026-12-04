@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.115"
+M.VERSION = "v.LFG.0.1.116"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6444,6 +6444,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:42", Title = "血量可调", Desc = "原地复活页加了设置血量滑条和手动输入", Image = "heart-pulse", ImageSize = 24 },
+
     { Time = "12-05 01:40", Title = "年份与搜索", Desc = "成立年份改为26.10.4；搜索只索引可调的开关滑条下拉按钮", Image = "crown", ImageSize = 24 },
 
     { Time = "12-05 01:29", Title = "搜索全量", Desc = "滑条/下拉/按钮/输入框/段落 全部进搜索索引", Image = "search", ImageSize = 24 },
@@ -8691,6 +8693,38 @@ local announcements = {
 						end
 					end)
 				end
+			end
+		})
+		ReviveSec:Slider({
+			Title = "设置血量",
+			Desc = "直接把当前血量设成这个数（本地生效）",
+			Value = { Min = 1, Max = 200, Default = 100 },
+			Step = 1,
+			Callback = function(v)
+				pcall(function()
+					local _, hum = M.GetCharacter(M.LocalPlayer)
+					if hum then
+						if hum.MaxHealth < v then hum.MaxHealth = v end
+						hum.Health = v
+					end
+				end)
+			end
+		})
+		ReviveSec:Input({
+			Title = "血量手动输入",
+			Desc = "填数字回车，比如 150",
+			Placeholder = "100",
+			Value = "100",
+			Callback = function(t)
+				local v = tonumber(t)
+				if not v then return end
+				pcall(function()
+					local _, hum = M.GetCharacter(M.LocalPlayer)
+					if hum then
+						if hum.MaxHealth < v then hum.MaxHealth = v end
+						hum.Health = v
+					end
+				end)
 			end
 		})
 		ReviveSec:Slider({
