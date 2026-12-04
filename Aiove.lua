@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.115"
+M.VERSION = "v.LFG.0.1.116"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6450,6 +6450,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:35", Title = "投稿置底", Desc = "投稿反馈挪到所有标签之后，真正在最下面", Image = "message-circle", ImageSize = 24 },
+
     { Time = "12-05 01:32", Title = "搜索按钮补回", Desc = "搜索入口在信息页顶部第一格，之前被改没了", Image = "search", ImageSize = 24 },
 
     { Time = "12-05 01:29", Title = "搜索全量", Desc = "滑条/下拉/按钮/输入框/段落 全部进搜索索引", Image = "search", ImageSize = 24 },
@@ -10778,13 +10780,6 @@ local announcements = {
 				end
 			})
 	
-	end
-	task.spawn(function()
-		task.wait(0.2)
-		local ok, err = pcall(__buildRestTabs)
-		if not ok and M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
-	end)
-
 		-- ===== 投稿反馈 =====
 		local FeedbackTab = M.mainWindow:Tab({
 			Title = "投稿反馈",
@@ -10873,6 +10868,14 @@ local announcements = {
 		})
 
 		pcall(function() M.mainWindow:Divider() end)
+
+
+	end
+	task.spawn(function()
+		task.wait(0.2)
+		local ok, err = pcall(__buildRestTabs)
+		if not ok and M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
+	end)
 
 	M.mainWindow:OnDestroy(function()
 		M.stopTeleportLoop()
