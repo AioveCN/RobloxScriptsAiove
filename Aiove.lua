@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.70"
+M.VERSION = "v.LFG.0.1.71"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:45", Title = "背景直连", Desc = "不走库的接口了，直接找背景那层 ImageLabel 设图", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:30", Title = "背景能看见了", Desc = "图片先下到本地再转成资源地址，Roblox 才肯显示；不支持就退回渐变", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:20", Title = "缩放修好", Desc = "界面缩放改70~115，不会拉满占屏，另加数字输入和还原按钮", Image = "settings", ImageSize = 24 },
     { Time = "12-04 23:10", Title = "引导先出来", Desc = "先看到加载卡片，window 才开始加载", Image = "clock", ImageSize = 24 },
@@ -7545,6 +7546,37 @@ local announcements = {
 		end)
 		return uri
 	end
+	-- 直接找到窗口背景的 ImageLabel 自己设图（WindUI 的 SetBackgroundImage 版本不一致，常常是空操作）
+	function M.setBgImage(uri, transparency)
+		local done = false
+		pcall(function()
+			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+			if not main then return end
+			local target
+			local bg = main:FindFirstChild("Background", true)
+			if bg then
+				if bg:IsA("ImageLabel") then
+					target = bg
+				else
+					local il = bg:FindFirstChildOfClass("ImageLabel")
+					if il then target = il end
+				end
+			end
+			if not target then
+				-- 再兜一层：整个窗口里第一个大尺寸 ImageLabel
+				for _, d in ipairs(main:GetDescendants()) do
+					if d:IsA("ImageLabel") and d.AbsoluteSize.X > 200 then target = d break end
+				end
+			end
+			if not target then return end
+			target.Image = uri or ""
+			target.ImageTransparency = math.clamp(tonumber(transparency) or 0.15, 0, 1)
+			target.Visible = (uri ~= nil and uri ~= "")
+			done = true
+		end)
+		return done
+	end
+
 	function M.applyBg(index)
 		if not M.BG_LIST or not M.BG_LIST[index] then
 			pcall(function() M.mainWindow:SetBackgroundImage("") end)
@@ -7554,10 +7586,7 @@ local announcements = {
 		local applied = false
 		local uri = M.bgLocalAsset(index)
 		if uri then
-			applied = pcall(function()
-				M.mainWindow:SetBackgroundImage(uri)
-				M.mainWindow:SetBackgroundImageTransparency((tonumber(M.settings.windowTransparency) or 15) / 100)
-			end)
+			applied = M.setBgImage(uri, (tonumber(M.settings.windowTransparency) or 15) / 100)
 		end
 		if not applied then
 			-- 没有 getcustomasset 的执行器：退回纯色渐变，至少不是空窗
