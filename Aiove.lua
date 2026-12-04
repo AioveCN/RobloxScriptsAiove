@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.121"
+M.VERSION = "v.LFG.0.1.122"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6493,46 +6493,14 @@ end
 		Icon = "search",
 		Callback = function() pcall(M.searchOpen) end
 	})
-	InfoTopSection:Button({
-		Title = "手动上报一次启动",
-		Desc = "用来验证统计是否可用",
-		Icon = "upload",
-		Callback = function()
-			pcall(M.trackLaunch)
-			pcall(function()
-				M.WindUI:Notify({Title = "统计", Content = "已上报，10 秒后再点「查看使用人数」看有没有加", Duration = 5})
-			end)
-		end
-	})
-	InfoTopSection:Button({
-		Title = "查看使用人数",
-		Desc = "读取累计启动次数（不涉及账号信息）",
-		Icon = "users",
-		Callback = function()
-			local total = M.getLaunchCount()
-			local users = M.getUserCount()
-			local today = M.getTodayCount()
-			local lines = {
-				"累计启动：" .. tostring(total or "?"),
-				"使用设备：" .. tostring(users or "?"),
-				"今日启动：" .. tostring(today or "?"),
-				"今日设备：" .. tostring(M.getTodayUsers() or "?"),
-			}
-			pcall(function()
-				M.WindUI:Notify({
-					Title = "使用统计（作者可见）",
-					Content = table.concat(lines, "\n"),
-					Duration = 6,
-				})
-			end)
-		end
-	})
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 	-- 【维护约定】每次更新脚本后，必须在这里追加一条公告：
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 02:09", Title = "去掉统计按钮", Desc = "脚本里不再显示使用人数，改为纯静默上报；数据看网页面板", Image = "trash", ImageSize = 24 },
+
     { Time = "12-05 02:05", Title = "计数接通", Desc = "之前只写了函数没有调用，启动时没上报；现在启动即上报，另有手动上报按钮", Image = "users", ImageSize = 24 },
 
     { Time = "12-05 01:52", Title = "今日设备统计", Desc = "统计再加一项：今日设备（当天独立人数）", Image = "users", ImageSize = 24 },
