@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.86"
+M.VERSION = "v.LFG.0.1.88"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5843,6 +5843,10 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:05", Title = "权限拦截修复", Desc = "UI设置里那段缩放引用了没定义的EX，导致通用页整块没建出来", Image = "shield", ImageSize = 24 },
+
+    { Time = "12-04 23:05", Title = "错误可见", Desc = "建窗口失败会写进启动日志，方便定位", Image = "alert-triangle", ImageSize = 24 },
+
     { Time = "12-04 22:56", Title = "右上角logo", Desc = "最右上角加了AH圆标和彩虹Aiove HUB，一直变色", Image = "sparkles", ImageSize = 24 },
 
     { Time = "12-04 22:35", Title = "发版脚本", Desc = "以后一条命令就更新版本和公告", Image = "zap", ImageSize = 24 },
@@ -6318,32 +6322,33 @@ local announcements = {
 		end
 	})
 		-- 记住原始尺寸，缩放永远相对它算，避免越点越大
+		M.settings.extUiScale = tonumber(M.settings.extUiScale) or 1
 		local function applyScale(percent)
 			percent = math.clamp(tonumber(percent) or 100, 70, 115)
-			EX.uiScale = percent / 100
+			M.settings.extUiScale = percent / 100
 			pcall(function()
 				local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
 				if not main then return end
-				if not M.Ext.baseSize then
-					M.Ext.baseSize = { x = main.Size.X, y = main.Size.Y }
+				if not M.__baseWinSize then
+					M.__baseWinSize = { x = main.Size.X, y = main.Size.Y }
 				end
-				local b = M.Ext.baseSize
-				main.Size = UDim2.new(b.x.Scale, b.x.Offset * EX.uiScale, b.y.Scale, b.y.Offset * EX.uiScale)
+				local b = M.__baseWinSize
+				main.Size = UDim2.new(b.x.Scale, b.x.Offset * M.settings.extUiScale, b.y.Scale, b.y.Offset * M.settings.extUiScale)
 			end)
-			EX.log("界面缩放", tostring(percent) .. "%")
+			M.saveProfile()
 		end
 		SettingsSection:Slider({
 			Title = "界面缩放（%）",
-			Desc = "70 ~ 115，超过 100 只会稍微变大，不会占满屏幕",
-			Value = { Min = 70, Max = 115, Default = math.floor(EX.uiScale * 100) },
+			Desc = "70 ~ 115，超过 100 只稍微变大",
+			Value = { Min = 70, Max = 115, Default = math.floor(M.settings.extUiScale * 100) },
 			Step = 1,
 			Callback = function(v) applyScale(v) end
 		})
 		SettingsSection:Input({
 			Title = "直接输入缩放数字",
-			Desc = "填 80 / 95 / 100 这类数字，回车生效",
+			Desc = "填 80 / 95 / 100，回车生效",
 			Placeholder = "100",
-			Value = tostring(math.floor(EX.uiScale * 100)),
+			Value = tostring(math.floor(M.settings.extUiScale * 100)),
 			Callback = function(t) applyScale(t) end
 		})
 		SettingsSection:Button({
@@ -6352,12 +6357,13 @@ local announcements = {
 			Callback = function()
 				pcall(function()
 					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-					if main and M.Ext.baseSize then
-						local b = M.Ext.baseSize
+					if main and M.__baseWinSize then
+						local b = M.__baseWinSize
 						main.Size = UDim2.new(b.x.Scale, b.x.Offset, b.y.Scale, b.y.Offset)
 					end
 				end)
-				EX.uiScale = 1
+				M.settings.extUiScale = 1
+				M.saveProfile()
 			end
 		})
 	SettingsSection:Toggle({
@@ -10690,9 +10696,10 @@ pcall(M.splashStep, 85, "正在创建界面…")
 task.wait(0.05)                      -- 编译完先渲染一帧再建窗口
 
 if windOK then
-	pcall(function()
+	local okWin, errWin = pcall(function()
 		if M.createMainWindow then M.createMainWindow() end
 	end)
+	if not okWin and M.bootLog then M.bootLog("建窗口失败: " .. tostring(errWin)) end
 	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
 	pcall(M.splashStep, 100, "完成")
 	M.splashWatchdog = false
