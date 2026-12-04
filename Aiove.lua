@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.84"
+M.VERSION = "v.LFG.0.1.85"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5843,6 +5843,9 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:35", Title = "发版脚本", Desc = "以后一条命令就更新版本和公告", Image = "zap", ImageSize = 24 },
+
+
     { Time = "12-05 01:55", Title = "引导挂最上层", Desc = "改到 CoreGui/gethui，优先显示，不被界面盖住", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:45", Title = "先把界面给你", Desc = "信息/UI设置/通用 先建，其余标签后台慢慢补，不用干等十几秒", Image = "zap", ImageSize = 24 },
     { Time = "12-05 01:35", Title = "引导真先出来", Desc = "之前引导函数写在窗口里面，等于没有；现在挪到最前面", Image = "clock", ImageSize = 24 },
