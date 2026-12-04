@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.68"
+M.VERSION = "v.LFG.0.1.69"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:20", Title = "缩放修好", Desc = "界面缩放改70~115，不会拉满占屏，另加数字输入和还原按钮", Image = "settings", ImageSize = 24 },
     { Time = "12-04 23:10", Title = "引导先出来", Desc = "先看到加载卡片，window 才开始加载", Image = "clock", ImageSize = 24 },
     { Time = "12-04 23:08", Title = "开关全登记", Desc = "不管哪个功能，开了都会在右上角出现", Image = "activity", ImageSize = 24 },
     { Time = "12-04 23:06", Title = "锁血能退", Desc = "关掉锁血血量回100，不再留着 90 亿", Image = "shield", ImageSize = 24 },
@@ -9333,21 +9334,47 @@ local announcements = {
 		})
 
 		local sec5 = ExtTab:Section({ Title = "界面与恢复", Icon = "settings", Opened = false })
+		-- 记住原始尺寸，缩放永远相对它算，避免越点越大
+		local function applyScale(percent)
+			percent = math.clamp(tonumber(percent) or 100, 70, 115)
+			EX.uiScale = percent / 100
+			pcall(function()
+				local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+				if not main then return end
+				if not M.Ext.baseSize then
+					M.Ext.baseSize = { x = main.Size.X, y = main.Size.Y }
+				end
+				local b = M.Ext.baseSize
+				main.Size = UDim2.new(b.x.Scale, b.x.Offset * EX.uiScale, b.y.Scale, b.y.Offset * EX.uiScale)
+			end)
+			EX.log("界面缩放", tostring(percent) .. "%")
+		end
 		sec5:Slider({
-			Title = "界面缩放",
-			Value = { Min = 60, Max = 160, Default = math.floor(EX.uiScale * 100) },
-			Step = 5,
-			Callback = function(v)
-				EX.uiScale = EX.clamp(v, 60, 160, 100) / 100
+			Title = "界面缩放（%）",
+			Desc = "70 ~ 115，超过 100 只会稍微变大，不会占满屏幕",
+			Value = { Min = 70, Max = 115, Default = math.floor(EX.uiScale * 100) },
+			Step = 1,
+			Callback = function(v) applyScale(v) end
+		})
+		sec5:Input({
+			Title = "直接输入缩放数字",
+			Desc = "填 80 / 95 / 100 这类数字，回车生效",
+			Placeholder = "100",
+			Value = tostring(math.floor(EX.uiScale * 100)),
+			Callback = function(t) applyScale(t) end
+		})
+		sec5:Button({
+			Title = "还原默认大小",
+			Icon = "rotate-ccw",
+			Callback = function()
 				pcall(function()
 					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-					if main then
-						local base = main.Size
-						main.Size = UDim2.new(base.X.Scale * EX.uiScale, base.X.Offset * EX.uiScale,
-							base.Y.Scale * EX.uiScale, base.Y.Offset * EX.uiScale)
+					if main and M.Ext.baseSize then
+						local b = M.Ext.baseSize
+						main.Size = UDim2.new(b.x.Scale, b.x.Offset, b.y.Scale, b.y.Offset)
 					end
 				end)
-				EX.log("界面缩放", tostring(EX.uiScale))
+				EX.uiScale = 1
 			end
 		})
 		sec5:Button({
