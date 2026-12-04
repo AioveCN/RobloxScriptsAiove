@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.91"
+M.VERSION = "v.LFG.0.1.92"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1992,6 +1992,36 @@ end)
         	end)
         	pcall(M.saveProfile)
         end
+        function M.registerSizeTarget(obj, base)
+        	M.__sizeTargets = M.__sizeTargets or {}
+        	table.insert(M.__sizeTargets, { obj = obj, base = base or obj.TextSize })
+        	M.applyHudScale(M.settings.hudScale or 1)
+        end
+        function M.applyHudScale(scale)
+        	M.settings.hudScale = scale
+        	pcall(function()
+        		for _, it in ipairs(M.__sizeTargets or {}) do
+        			if it.obj and it.obj.Parent then
+        				it.obj.TextSize = math.clamp(math.floor(it.base * scale), 6, 30)
+        			end
+        		end
+        	end)
+        end
+        function M.applyHudColor(i)
+        	local palettes = {
+        		{120, 255, 160}, {120, 200, 255}, {200, 150, 255},
+        		{255, 140, 140}, {255, 215, 120}, {235, 235, 240},
+        	}
+        	local c = palettes[tonumber(i) or 1] or palettes[1]
+        	M.settings.hudColor = i
+        	pcall(function()
+        		local col = Color3.fromRGB(c[1], c[2], c[3])
+        		for _, t in ipairs(M.__fontTargets or {}) do
+        			if t and t.Parent then t.TextColor3 = col end
+        		end
+        	end)
+        end
+
         function M.registerFontTarget(obj)
         	M.__fontTargets = M.__fontTargets or {}
         	table.insert(M.__fontTargets, obj)
@@ -5881,6 +5911,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:28", Title = "UI设置扩展", Desc = "缩放/字体/背景/HUD字号/主色/彩虹标题/引导页/通知时长/一键重置 全集中到UI设置", Image = "settings", ImageSize = 24 },
+
     { Time = "12-04 23:26", Title = "字体可选", Desc = "UI设置加了字体下拉，HUD文字可换8种字族", Image = "type", ImageSize = 24 },
 
     { Time = "12-04 23:24", Title = "改名AIEH", Desc = "右上角圆标从AH改成AIEH", Image = "sparkles", ImageSize = 24 },
@@ -6346,6 +6378,72 @@ local announcements = {
 			pcall(function()
 				M.WindUI:Notify({ Title = "测试", Content = pkg and "已生成并尝试发送" or "生成失败", Duration = 3 })
 			end)
+		end
+	})
+	SettingsSection:Slider({
+		Title = "HUD 文字大小",
+		Desc = "血量 / 右上角名称 / 功能列表",
+		Value = { Min = 0.7, Max = 1.8, Default = tonumber(M.settings.hudScale) or 1 },
+		Step = 0.05,
+		Callback = function(v) M.applyHudScale(v); M.saveProfile() end
+	})
+	SettingsSection:Dropdown({
+		Title = "HUD 主色",
+		Desc = "血量与右上角名称的颜色（彩虹模式下不生效）",
+		Values = { "绿色", "蓝色", "紫色", "红色", "金色", "白色" },
+		Value = "绿色",
+		Callback = function(v)
+			local idx = 1
+			if v == "蓝色" then idx = 2 elseif v == "紫色" then idx = 3
+			elseif v == "红色" then idx = 4 elseif v == "金色" then idx = 5
+			elseif v == "白色" then idx = 6 end
+			M.applyHudColor(idx)
+			M.saveProfile()
+		end
+	})
+	SettingsSection:Toggle({
+		Title = "标题彩虹",
+		Desc = "窗口顶部 Aiove HUB 标题一直变色",
+		Default = (M.settings.titleRainbow ~= false),
+		Callback = function(v)
+			M.settings.titleRainbow = v and true or false
+			M.__titleRainbowPaused = not v
+			M.saveProfile()
+		end
+	})
+	SettingsSection:Toggle({
+		Title = "启动时显示引导页",
+		Desc = "关掉就不出现加载卡片",
+		Default = (M.settings.showSplash ~= false),
+		Callback = function(v)
+			M.settings.showSplash = v and true or false
+			M.saveProfile()
+		end
+	})
+	SettingsSection:Slider({
+		Title = "通知停留时长（秒）",
+		Value = { Min = 2, Max = 10, Default = tonumber(M.settings.notifyDur) or 4 },
+		Step = 1,
+		Callback = function(v) M.settings.notifyDur = v; M.saveProfile() end
+	})
+	SettingsSection:Button({
+		Title = "重置所有 UI 设置",
+		Desc = "缩放 / 字体 / 背景 / HUD 全部回默认",
+		Icon = "rotate-ccw",
+		Callback = function()
+			M.settings.extUiScale = 1
+			M.settings.fontIndex = 1
+			M.settings.hudScale = 1
+			M.settings.hudColor = 1
+			M.settings.bgIndex = 0
+			M.settings.bgGrad = 1
+			M.settings.windowTransparency = 15
+			M.settings.titleRainbow = true
+			M.__titleRainbowPaused = false
+			M.settings.showSplash = true
+			pcall(function() M.applyHudScale(1); M.applyFont(1); M.applyHudColor(1); M.applyGrad(1) end)
+			M.saveProfile()
+			pcall(function() M.WindUI:Notify({Title="UI", Content="已恢复默认", Duration=3}) end)
 		end
 	})
 	SettingsSection:Paragraph({
@@ -10731,7 +10829,7 @@ end)
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
 -- 引导页先出来，用户看到"正在加载"之后，才开始加载 window
-pcall(M.splashShow)
+if M.settings.showSplash ~= false then pcall(M.splashShow) end
 task.wait(0.12)          -- 让引导页真正画一帧
 if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
 pcall(M.splashStep, 12, "正在准备…")
