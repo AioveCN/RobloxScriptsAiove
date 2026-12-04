@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.114"
+M.VERSION = "v.LFG.0.1.115"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6438,12 +6438,20 @@ end
 
 	-- ===== 绕过反作弊（放在公告上面）=====
 	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = true})
+	InfoTopSection:Button({
+		Title = "搜索功能",
+		Desc = "输关键词直接跳到对应页面（滑条/下拉/按钮都能搜到）",
+		Icon = "search",
+		Callback = function() pcall(M.searchOpen) end
+	})
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 	-- 【维护约定】每次更新脚本后，必须在这里追加一条公告：
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:32", Title = "搜索按钮补回", Desc = "搜索入口在信息页顶部第一格，之前被改没了", Image = "search", ImageSize = 24 },
+
     { Time = "12-05 01:29", Title = "搜索全量", Desc = "滑条/下拉/按钮/输入框/段落 全部进搜索索引", Image = "search", ImageSize = 24 },
 
     { Time = "12-05 01:27", Title = "搜索升级", Desc = "搜索改成整屏面板，按真实控件索引，显示标题+描述，点了直接跳页", Image = "search", ImageSize = 24 },
