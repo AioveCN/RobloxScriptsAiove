@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.119"
+M.VERSION = "v.LFG.0.1.120"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -2084,6 +2084,14 @@ function M.trackLaunch()
 			-- 每天一个 key：当天启动
 			local d = os.date("%Y%m%d")
 			pcall(function() game:HttpGet(base .. "day-" .. d .. "?t=" .. tostring(os.time())) end)
+			-- 今日设备：每台设备每天只算一次
+			local dflag = "AioveDayUser_" .. d .. ".dat"
+			local done = false
+			pcall(function() done = isfile and isfile(dflag) or false end)
+			if not done then
+				pcall(function() game:HttpGet(base .. "dayusers-" .. d .. "?t=" .. tostring(os.time())) end)
+				pcall(function() writefile(dflag, os.date("%H:%M:%S")) end)
+			end
 			-- 每台设备只算一次：估算使用人数
 			local flag = "AioveUserCounted.dat"
 			local counted = false
@@ -2106,6 +2114,7 @@ end
 function M.getLaunchCount() return M.getCount("launch") end
 function M.getUserCount() return M.getCount("users") end
 function M.getTodayCount() return M.getCount("day-" .. os.date("%Y%m%d")) end
+function M.getTodayUsers() return M.getCount("dayusers-" .. os.date("%Y%m%d")) end
 
 M.BG_GRADS = {
 		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
@@ -6496,6 +6505,7 @@ end
 				"累计启动：" .. tostring(total or "?"),
 				"使用设备：" .. tostring(users or "?"),
 				"今日启动：" .. tostring(today or "?"),
+				"今日设备：" .. tostring(M.getTodayUsers() or "?"),
 			}
 			pcall(function()
 				M.WindUI:Notify({
@@ -6512,6 +6522,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:52", Title = "今日设备统计", Desc = "统计再加一项：今日设备（当天独立人数）", Image = "users", ImageSize = 24 },
+
     { Time = "12-05 01:47", Title = "统计三项", Desc = "使用统计：累计启动/使用设备/今日启动", Image = "users", ImageSize = 24 },
 
     { Time = "12-05 01:45", Title = "使用统计", Desc = "脚本启动时静默计一次数，信息页可查看累计启动", Image = "users", ImageSize = 24 },
