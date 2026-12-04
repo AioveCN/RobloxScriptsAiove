@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.98"
+M.VERSION = "v.LFG.0.1.99"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5807,7 +5807,31 @@ end
 					set("jump", hum and math.floor(hum.JumpPower) or "—")
 					set("pos", root and string.format("%.0f, %.0f, %.0f", root.Position.X, root.Position.Y, root.Position.Z) or "—")
 					set("state", hum and tostring(hum:GetState()):gsub("Enum.HumanoidStateType.", "") or "—")
-					set("team", M.LocalPlayer.Team and M.LocalPlayer.Team.Name or "无")
+					do
+						local teamName = nil
+						pcall(function()
+							if M.LocalPlayer.Team then teamName = M.LocalPlayer.Team.Name end
+						end)
+						if not teamName and ch then
+							pcall(function()
+								local attr = ch:GetAttribute("Team") or ch:GetAttribute("team") or ch:GetAttribute("TeamName")
+								if attr then teamName = tostring(attr) end
+							end)
+						end
+						if not teamName and ch then
+							pcall(function()
+								local tag = ch:FindFirstChild("Team") or ch:FindFirstChild("TeamName")
+								if tag and tag:IsA("StringValue") then teamName = tag.Value end
+							end)
+						end
+						if not teamName then
+							pcall(function()
+								local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+								if hum and hum.DisplayName then teamName = nil end
+							end)
+						end
+						set("team", teamName or "无队伍（单人）")
+					end
 					local tool = ch and ch:FindFirstChildOfClass("Tool")
 					set("tool", tool and tool.Name or "空手")
 					set("ping", math.floor((M.LocalPlayer:GetNetworkPing() or 0) * 1000) .. " ms")
@@ -6161,6 +6185,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:18", Title = "图标与队伍", Desc = "修掉4个不存在的图标名（显示成问号），队伍读取加了属性和子对象兜底", Image = "circle-alert", ImageSize = 24 },
+
     { Time = "12-05 00:14", Title = "品牌移位", Desc = "右上角AIEH+Aiove HUB左移到设置图标左边，整体放大", Image = "sparkles", ImageSize = 24 },
 
     { Time = "12-05 00:10", Title = "头像兜底", Desc = "rbxthumb加format=Png，3秒没加载就换roblox缩略图接口", Image = "user", ImageSize = 24 },
@@ -6179,11 +6205,11 @@ local announcements = {
 
     { Time = "12-04 23:24", Title = "改名AIEH", Desc = "右上角圆标从AH改成AIEH", Image = "sparkles", ImageSize = 24 },
 
-    { Time = "12-04 23:16", Title = "渐变表前置", Desc = "M.BG_GRADS 定义晚于使用，导致建窗口崩在6409行", Image = "alert-triangle", ImageSize = 24 },
+    { Time = "12-04 23:16", Title = "渐变表前置", Desc = "M.BG_GRADS 定义晚于使用，导致建窗口崩在6409行", Image = "circle-alert", ImageSize = 24 },
 
     { Time = "12-04 23:05", Title = "权限拦截修复", Desc = "UI设置里那段缩放引用了没定义的EX，导致通用页整块没建出来", Image = "shield", ImageSize = 24 },
 
-    { Time = "12-04 23:05", Title = "错误可见", Desc = "建窗口失败会写进启动日志，方便定位", Image = "alert-triangle", ImageSize = 24 },
+    { Time = "12-04 23:05", Title = "错误可见", Desc = "建窗口失败会写进启动日志，方便定位", Image = "circle-alert", ImageSize = 24 },
 
     { Time = "12-04 22:56", Title = "右上角logo", Desc = "最右上角加了AH圆标和彩虹Aiove HUB，一直变色", Image = "sparkles", ImageSize = 24 },
 
@@ -6193,7 +6219,7 @@ local announcements = {
     { Time = "12-05 01:55", Title = "引导挂最上层", Desc = "改到 CoreGui/gethui，优先显示，不被界面盖住", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:45", Title = "先把界面给你", Desc = "信息/UI设置/通用 先建，其余标签后台慢慢补，不用干等十几秒", Image = "zap", ImageSize = 24 },
     { Time = "12-05 01:35", Title = "引导真先出来", Desc = "之前引导函数写在窗口里面，等于没有；现在挪到最前面", Image = "clock", ImageSize = 24 },
-    { Time = "12-05 01:25", Title = "关窗干脆了", Desc = "关 UI 时背景层和右上角一起销毁，不再拖一两秒", Image = "x", ImageSize = 24 },
+    { Time = "12-05 01:25", Title = "关窗干脆了", Desc = "关 UI 时背景层和右上角一起销毁，不再拖一两秒", Image = "circle-x", ImageSize = 24 },
     { Time = "12-05 01:15", Title = "引导真能先出来", Desc = "之前父级拿不到就静默失败，现在多路兜底，并写日志", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:00", Title = "音乐能响了", Desc = "之前那几个函数被我误删了，补回来了；外链音频先下本地再播", Image = "music", ImageSize = 24 },
     { Time = "12-05 00:50", Title = "扩展合并", Desc = "之前有两个都叫扩展的页，现在合成一个，工具都在里面", Image = "plus", ImageSize = 24 },
@@ -6587,7 +6613,7 @@ local announcements = {
 	})
 	SettingsSection:Button({
 		Title = "关闭兼容面板",
-		Icon = "x",
+		Icon = "circle-x",
 		Callback = function()
 			pcall(function()
 				if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
@@ -6645,7 +6671,7 @@ local announcements = {
 	SettingsSection:Button({
 		Title = "关闭所有悬浮窗",
 		Desc = "血量 / 右上角功能与名称 / 左下角账号卡 全部隐藏，主界面不受影响",
-		Icon = "eye-off",
+		Icon = "eye-closed",
 		Callback = function()
 			M.hideAllHud()
 			pcall(function() M.WindUI:Notify({Title="界面", Content="悬浮窗已隐藏，点「恢复悬浮窗」再显示", Duration=3}) end)
@@ -8217,7 +8243,7 @@ local announcements = {
 		})
 		GetSection:Button({
 			Title = "取消删除选择",
-			Icon = "x",
+			Icon = "circle-x",
 			Callback = function()
 				stopLocalBlockSelection(); notifyGeneral("已取消选择")
 			end
@@ -8279,7 +8305,7 @@ local announcements = {
 
 		WaypointTools:Button({
 			Title = "清空全部标点",
-			Icon = "trash-2",
+			Icon = "trash",
 			Callback = function()
 				M.aioveClearWaypoints()
 				-- 存档清掉的同时，把对应的格子也删掉
@@ -9162,7 +9188,7 @@ local announcements = {
 		})
 		AcSection:Button({
 			Title = "［全关］额外绕过",
-			Icon = "x",
+			Icon = "circle-x",
 			Callback = function()
 				M.AC.SetAllExtra(false)
 				pcall(function() M.WindUI:Notify({Title="绕过反作弊", Content="额外项已全部关闭", Duration=2}) end)
@@ -9254,7 +9280,7 @@ local announcements = {
 		})
 		DemonSection:Button({
 			Title = "隐藏 / 显示目标",
-			Icon = "eye-off",
+			Icon = "eye-closed",
 			Callback = function()
 				M.Grief._hidden = not M.Grief._hidden
 				local ok, msg = M.Grief.vanish(M.Grief._hidden)
@@ -9803,7 +9829,7 @@ local announcements = {
 			})
 			sec3:Button({
 				Title = "打印使用统计",
-				Icon = "bar-chart",
+				Icon = "chart-bar",
 				Callback = function()
 					EX.notify("统计", EX.statsText())
 					EX.log("统计", EX.statsText())
@@ -9833,7 +9859,7 @@ local announcements = {
 			})
 			sec4:Button({
 				Title = "清空白名单",
-				Icon = "x",
+				Icon = "circle-x",
 				Callback = function()
 					EX.white = {}
 					EX.notify("白名单", "已清空")
@@ -9859,14 +9885,14 @@ local announcements = {
 			})
 			sec4:Button({
 				Title = "清空好友标记",
-				Icon = "x",
+				Icon = "circle-x",
 				Callback = function()
 					EX.friends = {}
 					EX.notify("好友", "已清空")
 				end
 			})
 
-			local secB = ExtTab:Section({ Title = "进阶（默认关闭）", Icon = "alert-triangle", Opened = false })
+			local secB = ExtTab:Section({ Title = "进阶（默认关闭）", Icon = "circle-alert", Opened = false })
 			secB:Paragraph({
 				Title = "说明",
 				Desc = "以下功能默认全部关闭，只有你手动打开才会运行。都加了冷却与限流，但涉及移动/远程的操作仍有被判定异常的可能，自行取舍。"
@@ -10264,7 +10290,7 @@ local announcements = {
 			})
 			ExtraSection:Button({
 				Title = "音乐自检",
-				Icon = "help-circle",
+				Icon = "circle-alert",
 				Callback = function()
 					local lines = {}
 					table.insert(lines, "HttpGet: " .. tostring(type(game.HttpGet)))
@@ -10291,7 +10317,7 @@ local announcements = {
 			})
 			ExtraSection:Button({
 				Title = "测试背景（排查用）",
-				Icon = "help-circle",
+				Icon = "circle-alert",
 				Callback = function()
 					local idx = tonumber(M.settings.bgIndex) or 1
 					local info = M.bgDebug and M.bgDebug(idx) or "无调试函数"
@@ -10334,7 +10360,7 @@ local announcements = {
 			})
 			ExtraSection:Button({
 				Title = "清空所有书签",
-				Icon = "trash-2",
+				Icon = "trash",
 				Callback = function()
 					M.settings.waypoints = {}
 					M.saveProfile()
