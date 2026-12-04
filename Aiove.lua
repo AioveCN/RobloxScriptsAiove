@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.104"
+M.VERSION = "v.LFG.0.1.105"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -394,6 +394,18 @@ end
 		M.Splash.gui = nil
 		pcall(function() if g then g:Destroy() end end)
 	end
+	-- 按"字符"截断，不能按字节，否则中文会被切一半变成 ?
+	function M.utf8Sub(str, maxChars)
+		str = tostring(str or "")
+		local out, n = {}, 0
+		for _, code in utf8.codes(str) do
+			n = n + 1
+			if n > maxChars then break end
+			table.insert(out, utf8.char(code))
+		end
+		return table.concat(out)
+	end
+
 	function M.hideAllHud()
 		pcall(function() if M.HealthHud and M.HealthHud.gui then M.HealthHud.gui.Enabled = false end end)
 		pcall(function() if M.TopRight and M.TopRight.gui then M.TopRight.gui.Enabled = false end end)
@@ -6187,6 +6199,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:53", Title = "中文不再问号", Desc = "功能名按字节截断把汉字切一半变?，改成按字符截断", Image = "type", ImageSize = 24 },
+
     { Time = "12-05 00:52", Title = "背景不再消失", Desc = "切换后不再自动退渐变，旧图保留到新图加载完", Image = "image", ImageSize = 24 },
 
     { Time = "12-05 00:47", Title = "背景容器", Desc = "UIElements.Main可能是包装表，改为逐层取真实Instance并写日志", Image = "image", ImageSize = 24 },
@@ -11091,7 +11105,7 @@ end)
 								holder.Visible = true
 								local short = {}
 								for _, n in ipairs(names) do
-									table.insert(short, (#n > 5) and n:sub(1, 5) or n)
+									table.insert(short, (utf8.len(n) or 0) > 5 and M.utf8Sub(n, 5) or n)
 								end
 								lbl.Text = table.concat(short, "\n")
 								holder.Size = UDim2.fromOffset(64, math.max(12, #short * 9 + 3))
