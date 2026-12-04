@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.90"
+M.VERSION = "v.LFG.0.1.91"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1971,6 +1971,36 @@ end)
 		{ name = "暗金",     a = Color3.fromRGB(34, 28, 14),  b = Color3.fromRGB(96, 78, 34) },
 		{ name = "石墨黑",   a = Color3.fromRGB(16, 16, 18),  b = Color3.fromRGB(44, 46, 52) },
 	}
+        -- 可选字族（Roblox 只支持内置字体，不能加载外部 ttf）
+        M.FONTS = {
+        	{ name = "Gotham 粗体",  font = Enum.Font.GothamBold },
+        	{ name = "Gotham 黑体",  font = Enum.Font.GothamBlack },
+        	{ name = "SourceSans",   font = Enum.Font.SourceSansBold },
+        	{ name = "Arial",        font = Enum.Font.ArialBold },
+        	{ name = "Cartoon",      font = Enum.Font.Cartoon },
+        	{ name = "Code",         font = Enum.Font.Code },
+        	{ name = "Fantasy",      font = Enum.Font.Fantasy },
+        	{ name = "Sci-Fi",       font = Enum.Font.SciFi },
+        }
+        function M.applyFont(index)
+        	local f = M.FONTS[tonumber(index) or 1] or M.FONTS[1]
+        	M.settings.fontIndex = index
+        	pcall(function()
+        		for _, obj in ipairs(M.__fontTargets or {}) do
+        			if obj and obj.Parent then obj.Font = f.font end
+        		end
+        	end)
+        	pcall(M.saveProfile)
+        end
+        function M.registerFontTarget(obj)
+        	M.__fontTargets = M.__fontTargets or {}
+        	table.insert(M.__fontTargets, obj)
+        	pcall(function()
+        		local f = M.FONTS[tonumber(M.settings.fontIndex) or 1]
+        		if f then obj.Font = f.font end
+        	end)
+        end
+
         M.backgroundImages = {}
         for _, v in ipairs(M.BG_LIST) do
         	table.insert(M.backgroundImages,
@@ -5851,6 +5881,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:26", Title = "字体可选", Desc = "UI设置加了字体下拉，HUD文字可换8种字族", Image = "type", ImageSize = 24 },
+
     { Time = "12-04 23:24", Title = "改名AIEH", Desc = "右上角圆标从AH改成AIEH", Image = "sparkles", ImageSize = 24 },
 
     { Time = "12-04 23:16", Title = "渐变表前置", Desc = "M.BG_GRADS 定义晚于使用，导致建窗口崩在6409行", Image = "alert-triangle", ImageSize = 24 },
@@ -6390,6 +6422,21 @@ local announcements = {
 				pcall(function() M.mainWindow:SetBackgroundImage("") end)
 			end
 			M.saveProfile()
+		end
+	})
+	SettingsSection:Dropdown({
+		Title = "字体（HUD 用）",
+		Desc = "只影响血量/右上角这些；Roblox 不支持外部 ttf",
+		Values = (function()
+			local t = {}
+			for _, f in ipairs(M.FONTS or {}) do table.insert(t, f.name) end
+			return t
+		end)(),
+		Value = (M.FONTS[tonumber(M.settings.fontIndex) or 1] and M.FONTS[tonumber(M.settings.fontIndex) or 1].name) or "Gotham 粗体",
+		Callback = function(v)
+			for i, f in ipairs(M.FONTS or {}) do
+				if f.name == v then M.applyFont(i) end
+			end
 		end
 	})
 	SettingsSection:Dropdown({
@@ -10455,6 +10502,7 @@ end)
 			lbl.TextStrokeColor3 = Color3.fromRGB(0, 60, 20)
 			lbl.TextStrokeTransparency = 0.35
 			lbl.Text = "血量: 100 / 100"
+			pcall(M.registerFontTarget, lbl)
 			lbl.Parent = g
 			M.HealthHud.gui, M.HealthHud.label = g, lbl
 			task.spawn(function()
@@ -10527,6 +10575,7 @@ end)
 			lt.TextSize = 7
 			lt.TextColor3 = Color3.fromRGB(12, 14, 20)
 			lt.Text = "AIEH"
+			pcall(M.registerFontTarget, lt)
 			lt.Parent = logo
 			local name = Instance.new("TextLabel")
 			name.Size = UDim2.fromOffset(74, 18)
@@ -10538,6 +10587,7 @@ end)
 			name.TextColor3 = Color3.fromRGB(120, 255, 160)
 			name.TextStrokeTransparency = 0.5
 			name.Text = "Aiove HUB"
+			pcall(M.registerFontTarget, name)
 			name.Parent = brand
 			task.spawn(function()
 				local hue = 0
