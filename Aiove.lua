@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.92"
+M.VERSION = "v.LFG.0.1.93"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5573,7 +5573,64 @@ end
 	-- 窗口一关，背景层和 HUD 立刻跟着消失（不然会拖一两秒）
 	pcall(function()
 		if M.mainWindow and M.mainWindow.OnDestroy then
-			M.mainWindow:OnDestroy(function()
+			-- ===== 个人信息（左栏最下面）=====
+	pcall(function()
+		local SelfTab = M.mainWindow:Tab({Title = "个人信息", Icon = "user", Locked = false})
+		local sec = SelfTab:Section({Title = "我的状态", Icon = "activity", Opened = true})
+		M.SelfRows = {}
+		local fields = {
+			{ key = "hp",     title = "血量" },
+			{ key = "speed",  title = "移动速度" },
+			{ key = "jump",   title = "跳跃力" },
+			{ key = "pos",    title = "坐标" },
+			{ key = "state",  title = "状态" },
+			{ key = "team",   title = "队伍" },
+			{ key = "tool",   title = "手持" },
+			{ key = "ping",   title = "延迟" },
+			{ key = "fps",    title = "帧率" },
+			{ key = "name",   title = "显示名" },
+			{ key = "uid",    title = "用户 ID" },
+			{ key = "place",  title = "地图 ID" },
+			{ key = "uptime", title = "在线时长" },
+		}
+		for _, f in ipairs(fields) do
+			local row = sec:Paragraph({ Title = f.title, Desc = "—" })
+			M.SelfRows[f.key] = row
+		end
+		M.__bootTime = os.clock()
+		task.spawn(function()
+			while M.SelfRows and M.SelfRows.hp do
+				task.wait(0.5)
+				pcall(function()
+					local ch = M.LocalPlayer.Character
+					local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+					local root = ch and ch:FindFirstChild("HumanoidRootPart")
+					local function set(k, v)
+						local r = M.SelfRows[k]
+						if r and r.SetDesc then pcall(function() r:SetDesc(tostring(v)) end) end
+					end
+					set("hp", hum and (math.floor(hum.Health) .. " / " .. math.floor(hum.MaxHealth)) or "无角色")
+					set("speed", hum and math.floor(hum.WalkSpeed) or "—")
+					set("jump", hum and math.floor(hum.JumpPower) or "—")
+					set("pos", root and string.format("%.0f, %.0f, %.0f", root.Position.X, root.Position.Y, root.Position.Z) or "—")
+					set("state", hum and tostring(hum:GetState()):gsub("Enum.HumanoidStateType.", "") or "—")
+					set("team", M.LocalPlayer.Team and M.LocalPlayer.Team.Name or "无")
+					local tool = ch and ch:FindFirstChildOfClass("Tool")
+					set("tool", tool and tool.Name or "空手")
+					set("ping", math.floor((M.LocalPlayer:GetNetworkPing() or 0) * 1000) .. " ms")
+					-- 帧率：自己数帧，不去 Wait 阻塞
+					M.__fpsFrames = (M.__fpsFrames or 0) + 1
+					set("fps", tostring(M.__fpsValue or "—"))
+					set("name", M.LocalPlayer.DisplayName .. " (@" .. M.LocalPlayer.Name .. ")")
+					set("uid", M.LocalPlayer.UserId)
+					set("place", game.PlaceId)
+					set("uptime", string.format("%d 分 %d 秒", math.floor((os.clock() - (M.__bootTime or 0)) / 60), math.floor((os.clock() - (M.__bootTime or 0)) % 60)))
+				end)
+			end
+		end)
+	end)
+
+	M.mainWindow:OnDestroy(function()
 				pcall(function()
 					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
 					local ov = main and main:FindFirstChild("AioveBgOverlay")
@@ -5911,6 +5968,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:30", Title = "个人信息页", Desc = "左栏最下面新增个人信息，血量/速度/坐标/延迟等每项一格，实时刷新", Image = "user", ImageSize = 24 },
+
     { Time = "12-04 23:28", Title = "UI设置扩展", Desc = "缩放/字体/背景/HUD字号/主色/彩虹标题/引导页/通知时长/一键重置 全集中到UI设置", Image = "settings", ImageSize = 24 },
 
     { Time = "12-04 23:26", Title = "字体可选", Desc = "UI设置加了字体下拉，HUD文字可换8种字族", Image = "type", ImageSize = 24 },
