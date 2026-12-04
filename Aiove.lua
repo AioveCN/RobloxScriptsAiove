@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.117"
+M.VERSION = "v.LFG.0.1.118"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -2072,7 +2072,28 @@ end)
         	{ name = "花海白发",     file = "bg6.jpg" },
         	{ name = "冰蓝剑气",     file = "bg7.jpg" },
         }
-        M.BG_GRADS = {
+        -- 使用统计：只上报"启动一次"，不含账号信息
+M.COUNTER_NS = "aiove-hub"
+M.COUNTER_KEY = "launch"
+function M.trackLaunch()
+	pcall(function()
+		task.spawn(function()
+			pcall(function()
+				game:HttpGet("https://abacus.jasoncameron.dev/hit/" .. M.COUNTER_NS .. "/" .. M.COUNTER_KEY .. "?t=" .. tostring(math.floor(os.clock() * 1000)))
+			end)
+		end)
+	end)
+end
+function M.getLaunchCount()
+	local ok, body = pcall(function()
+		return game:HttpGet("https://abacus.jasoncameron.dev/get/" .. M.COUNTER_NS .. "/" .. M.COUNTER_KEY .. "?t=" .. tostring(math.floor(os.clock() * 1000)))
+	end)
+	if not ok or type(body) ~= "string" then return nil end
+	local v = body:match('"value"%s*:%s*(%d+)')
+	return v and tonumber(v) or nil
+end
+
+M.BG_GRADS = {
 		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
 		{ name = "暗紫月色", a = Color3.fromRGB(30, 20, 44),  b = Color3.fromRGB(70, 45, 105) },
 		{ name = "樱粉",     a = Color3.fromRGB(48, 24, 34),  b = Color3.fromRGB(120, 60, 82) },
@@ -6443,12 +6464,35 @@ end
 
 	-- ===== 绕过反作弊（放在公告上面）=====
 	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = true})
+	InfoTopSection:Button({
+		Title = "搜索功能",
+		Desc = "输关键词跳到对应页面（开关/滑条/下拉/按钮都能搜）",
+		Icon = "search",
+		Callback = function() pcall(M.searchOpen) end
+	})
+	InfoTopSection:Button({
+		Title = "查看使用人数",
+		Desc = "读取累计启动次数（不涉及账号信息）",
+		Icon = "users",
+		Callback = function()
+			local n = M.getLaunchCount()
+			pcall(function()
+				M.WindUI:Notify({
+					Title = "使用统计",
+					Content = n and ("累计启动 " .. n .. " 次") or "读取失败（网络或服务不可用）",
+					Duration = 5,
+				})
+			end)
+		end
+	})
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 	-- 【维护约定】每次更新脚本后，必须在这里追加一条公告：
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:45", Title = "使用统计", Desc = "脚本启动时静默计一次数，信息页可查看累计启动", Image = "users", ImageSize = 24 },
+
     { Time = "12-05 01:43", Title = "快速交互修好", Desc = "触发改成三路：先清零长按再fire再InputHold，另加立即触发按钮", Image = "hand", ImageSize = 24 },
 
     { Time = "12-05 01:42", Title = "血量可调", Desc = "原地复活页加了设置血量滑条和手动输入", Image = "heart-pulse", ImageSize = 24 },
