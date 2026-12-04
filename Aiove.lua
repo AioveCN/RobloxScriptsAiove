@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.88"
+M.VERSION = "v.LFG.0.1.89"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1963,6 +1963,14 @@ end)
         	{ name = "花海白发",     file = "bg6.jpg" },
         	{ name = "冰蓝剑气",     file = "bg7.jpg" },
         }
+        M.BG_GRADS = {
+		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
+		{ name = "暗紫月色", a = Color3.fromRGB(30, 20, 44),  b = Color3.fromRGB(70, 45, 105) },
+		{ name = "樱粉",     a = Color3.fromRGB(48, 24, 34),  b = Color3.fromRGB(120, 60, 82) },
+		{ name = "青霜",     a = Color3.fromRGB(14, 32, 38),  b = Color3.fromRGB(46, 96, 104) },
+		{ name = "暗金",     a = Color3.fromRGB(34, 28, 14),  b = Color3.fromRGB(96, 78, 34) },
+		{ name = "石墨黑",   a = Color3.fromRGB(16, 16, 18),  b = Color3.fromRGB(44, 46, 52) },
+	}
         M.backgroundImages = {}
         for _, v in ipairs(M.BG_LIST) do
         	table.insert(M.backgroundImages,
@@ -5843,6 +5851,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:16", Title = "渐变表前置", Desc = "M.BG_GRADS 定义晚于使用，导致建窗口崩在6409行", Image = "alert-triangle", ImageSize = 24 },
+
     { Time = "12-04 23:05", Title = "权限拦截修复", Desc = "UI设置里那段缩放引用了没定义的EX，导致通用页整块没建出来", Image = "shield", ImageSize = 24 },
 
     { Time = "12-04 23:05", Title = "错误可见", Desc = "建窗口失败会写进启动日志，方便定位", Image = "alert-triangle", ImageSize = 24 },
@@ -7493,14 +7503,6 @@ local announcements = {
 
 	-- 自建覆盖层：不依赖 WindUI 内部结构，保证一定看得见
 	-- 渐变背景（纯代码绘制，任何执行器都能显示）
-	M.BG_GRADS = {
-		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
-		{ name = "暗紫月色", a = Color3.fromRGB(30, 20, 44),  b = Color3.fromRGB(70, 45, 105) },
-		{ name = "樱粉",     a = Color3.fromRGB(48, 24, 34),  b = Color3.fromRGB(120, 60, 82) },
-		{ name = "青霜",     a = Color3.fromRGB(14, 32, 38),  b = Color3.fromRGB(46, 96, 104) },
-		{ name = "暗金",     a = Color3.fromRGB(34, 28, 14),  b = Color3.fromRGB(96, 78, 34) },
-		{ name = "石墨黑",   a = Color3.fromRGB(16, 16, 18),  b = Color3.fromRGB(44, 46, 52) },
-	}
 	function M.applyGrad(i)
 		i = tonumber(i) or 1
 		local g = M.BG_GRADS[i] or M.BG_GRADS[1]
