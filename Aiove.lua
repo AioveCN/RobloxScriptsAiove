@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.67"
+M.VERSION = "v.LFG.0.1.68"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -729,6 +729,7 @@ function M.God.Apply()
 	local _, hum = M.GetCharacter(M.LocalPlayer)
 	if not hum then return end
 	pcall(function()
+		if not M.God.baseMax or M.God.baseMax > 1000 then M.God.baseMax = 100 end
 		hum.MaxHealth = 9e9
 		hum.Health = 9e9
 		hum.RequiresNeck = false
@@ -742,6 +743,20 @@ end
 function M.God.Stop()
 	if M.God.conn then pcall(function() M.God.conn:Disconnect() end); M.God.conn = nil end
 	if M.God.charConn then pcall(function() M.God.charConn:Disconnect() end); M.God.charConn = nil end
+	-- 关掉锁血：血量与上限恢复成 100
+	pcall(function()
+		local _, hum = M.GetCharacter(M.LocalPlayer)
+		if not hum then return end
+		local base = tonumber(M.God.baseMax or 100) or 100
+		if hum.MaxHealth > 1000 then
+			hum.MaxHealth = base
+			hum.Health = base
+		end
+		hum.Health = hum.MaxHealth
+		hum:SetStateEnabled(Enum.HumanoidStateType.Dead, true)
+		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+	end)
 end
 
 function M.God.Start()
@@ -5262,6 +5277,51 @@ end
 		Background = M.getRandomBackground(),
 		BackgroundImageTransparency = 0.56,
 	})
+
+	-- 包一层：所有 Section/Toggle 的开关都登记到右上角（实例级覆盖，不碰类，不会递归）
+	pcall(function()
+		local win = M.mainWindow
+		local function wrapSection(sec)
+			if type(sec) ~= "table" or sec.__aioveWrapped then return sec end
+			sec.__aioveWrapped = true
+			local orig = sec.Toggle
+			if type(orig) == "function" then
+				rawset(sec, "Toggle", function(self, cfg)
+					if type(cfg) == "table" and type(cfg.Title) == "string" then
+						local title = cfg.Title
+						local cb = cfg.Callback
+						if cfg.Default == true then M.featureMark(title, true) end
+						if type(cb) == "function" then
+							cfg.Callback = function(v)
+								M.featureMark(title, v and true or false)
+								return cb(v)
+							end
+						end
+					end
+					return orig(self, cfg)
+				end)
+			end
+			return sec
+		end
+		local function wrapTab(tab)
+			if type(tab) ~= "table" or tab.__aioveTabWrapped then return tab end
+			tab.__aioveTabWrapped = true
+			local origSec = tab.Section
+			if type(origSec) == "function" then
+				rawset(tab, "Section", function(self, cfg)
+					return wrapSection(origSec(self, cfg))
+				end)
+			end
+			return tab
+		end
+		local origTab = win.Tab
+		if type(origTab) == "function" then
+			rawset(win, "Tab", function(self, cfg)
+				return wrapTab(origTab(self, cfg))
+			end)
+		end
+	end)
+
 	-- ===== 启动引导页（照视频样式）=====
 	M.Splash = { gui = nil, bar = nil, pct = nil, tip = nil, sub = nil, done = false, step = 0 }
 	function M.splashShow()
@@ -5949,6 +6009,9 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:10", Title = "引导先出来", Desc = "先看到加载卡片，window 才开始加载", Image = "clock", ImageSize = 24 },
+    { Time = "12-04 23:08", Title = "开关全登记", Desc = "不管哪个功能，开了都会在右上角出现", Image = "activity", ImageSize = 24 },
+    { Time = "12-04 23:06", Title = "锁血能退", Desc = "关掉锁血血量回100，不再留着 90 亿", Image = "shield", ImageSize = 24 },
     { Time = "12-04 23:00", Title = "都等窗口出来", Desc = "引导页延迟1.2秒才冒，右上角等 WindUI 出来才挂", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:50", Title = "能放歌了", Desc = "扩展页加了音乐：搜网易云的歌直接播，也能贴直链、调音量", Image = "music", ImageSize = 24 },
     { Time = "12-04 22:40", Title = "右上角晚点出", Desc = "等 WindUI 窗口画完才挂上去，不会先冒一个字", Image = "clock", ImageSize = 24 },
@@ -10214,10 +10277,9 @@ pcall(function()
 end)
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
--- 引导页延后 1.2 秒出现：加载快的话根本看不见，慢的时候才顶上来
-task.delay(1.2, function()
-	if not M.Splash.done then pcall(M.splashShow) end
-end)
+-- 引导页先出来，用户看到"正在加载"之后，才开始加载 window
+pcall(M.splashShow)
+task.wait(0.12)          -- 让引导页真正画一帧
 pcall(M.splashStep, 12, "正在准备…")
 
 local windOK = false
