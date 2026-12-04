@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.99"
+M.VERSION = "v.LFG.0.1.100"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6185,6 +6185,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:19", Title = "移到FPS上", Desc = "右上角AIEH+Aiove HUB 挪到 FPS 上方右侧", Image = "sparkles", ImageSize = 24 },
+
     { Time = "12-05 00:18", Title = "图标与队伍", Desc = "修掉4个不存在的图标名（显示成问号），队伍读取加了属性和子对象兜底", Image = "circle-alert", ImageSize = 24 },
 
     { Time = "12-05 00:14", Title = "品牌移位", Desc = "右上角AIEH+Aiove HUB左移到设置图标左边，整体放大", Image = "sparkles", ImageSize = 24 },
@@ -10935,7 +10937,7 @@ end)
 			g.Parent = parent
 			local holder = Instance.new("Frame")
 			holder.AnchorPoint = Vector2.new(1, 0)
-			holder.Position = UDim2.new(1, -108, 0, 46)
+			holder.Position = UDim2.new(1, -12, 0, 130)
 			holder.Size = UDim2.fromOffset(64, 14)
 			holder.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
 			holder.BackgroundTransparency = 0.35
@@ -10957,7 +10959,7 @@ end)
 			-- 最右上角：logo + 脚本名（彩虹渐变）
 			local brand = Instance.new("Frame")
 			brand.AnchorPoint = Vector2.new(1, 0)
-			brand.Position = UDim2.new(1, -108, 0, 12)
+			brand.Position = UDim2.new(1, -12, 0, 96)
 			brand.Size = UDim2.fromOffset(120, 30)
 			brand.BackgroundTransparency = 1
 			brand.Parent = g
