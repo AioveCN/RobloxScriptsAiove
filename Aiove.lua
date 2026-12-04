@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.58"
+M.VERSION = "v.LFG.0.1.59"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5395,6 +5395,24 @@ end
 			if M.Splash.pct then M.Splash.pct.Text = math.floor(p) .. "%" end
 		end)
 	end
+	function M.splashFadeOut()
+		pcall(function()
+			local g = M.Splash.gui
+			if not g then return end
+			for _, d in ipairs(g:GetDescendants()) do
+				if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
+					pcall(function()
+						if d:IsA("TextLabel") or d:IsA("TextButton") then
+							d.TextTransparency = 1
+						else
+							d.BackgroundTransparency = 1
+						end
+					end)
+				end
+			end
+		end)
+	end
+
 	function M.splashHide()
 		M.Splash.done = true
 		local g = M.Splash.gui
@@ -5869,6 +5887,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 21:40", Title = "启动不卡了", Desc = "去掉了重复加载那段，引导页先画出来再干活，不再白屏卡几秒", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:30", Title = "加了引导页", Desc = "开脚本先出加载卡片，进度条走完再进界面，启动那下不再看着卡", Image = "clock", ImageSize = 24 },
     { Time = "12-04 21:28", Title = "左上角血量 右上角功能", Desc = "左边血量数字，右边开了什么功能就冒一张小卡，点叉关掉", Image = "activity", ImageSize = 24 },
     { Time = "12-04 21:20", Title = "背景能记住", Desc = "UI设置里点一下秒换，下次执行还是这张", Image = "palette", ImageSize = 24 },
@@ -10057,17 +10076,30 @@ end)
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
 pcall(M.splashShow)
-pcall(M.splashStep, 10, "正在准备…")
+-- 先让引导页真正画出来，避免"黑屏卡住几秒"的观感
+task.wait(0.15)
+pcall(M.splashStep, 12, "正在准备…")
+task.wait(0.05)
+
 local windOK = false
 pcall(M.splashStep, 30, "正在加载 UI 库…")
+task.wait(0.05)                      -- 让进度条先动一格
 pcall(function() windOK = M.loadWindUIAsync() end)
+
 pcall(M.splashStep, 85, "正在创建界面…")
+task.wait(0.05)                      -- 编译完先渲染一帧再建窗口
 
 if windOK then
 	pcall(function()
 		if M.createMainWindow then M.createMainWindow() end
 	end)
 	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
+	pcall(M.splashStep, 100, "完成")
+	task.delay(0.4, function()
+		pcall(M.splashHide)
+		pcall(M.healthHudStart)
+		pcall(M.topRightStart)
+	end)
 else
 	-- 救援模式：启用兼容版，并发错误包
 	pcall(function() M.rescueReport(M.WINDU_LOAD_ERR or "unknown") end)
@@ -10091,52 +10123,5 @@ else
 	end
 end
 
--- 界面先出来，再慢慢编译 WindUI（不然启动要等 6 秒）
-pcall(M.loadWindUIAsync)
-M.bootLog("已安排 WindUI 后台加载")
-
-task.spawn(function()
-	if M.settings and M.settings.fastBoot then return end
-	-- 隐身模式：弹窗也一起延后，避免"刚注入就冒出一个窗口"
-	local __d = tonumber(M.settings.stealthDelay) or 0
-	if M.settings.stealthStart and __d > 0 then
-		task.wait(__d)
-	end
-	-- 最多等 20 秒让后台的 WindUI 加载完成
-	for _ = 1, 40 do
-		if M.WindUI then break end
-		task.wait(0.5)
-	end
-	if not M.WindUI then
-		return
-	end
-	local ok = pcall(function()
-		M.WindUI:Popup({
-			Title = "Aiove HUB",
-			Icon = "sparkles",
-			Content = "Aiove HUB 脚本中心\n投稿开源与反馈: 3593722551",
-			Buttons = {
-				{
-					Title = "关闭UI",
-					Variant = "Secondary",
-					Callback = function() end,
-				},
-				{
-					Title = "点这里喵～",
-					Variant = "Primary",
-					Callback = M.launchMainUI,
-				}
-			}
-		})
-	end)
-	if ok then
-		-- WindUI 弹窗正常出来了，就把内置的「兼容模式」面板收掉，避免两个界面同时出现
-		if M.fallbackGui then
-			pcall(function() M.fallbackGui:Destroy() end)
-			M.fallbackGui = nil
-		end
-		M.clearBootSentinel()
-	end
-end)
 print("[Aiove] 载入完成：如果看到这行但没界面，说明游戏屏蔽了 ScreenGui")
 -- 已移除第三方执行上报逻辑：脚本不再向外部服务器发送卡密、账号、JobId 或执行器信息。
