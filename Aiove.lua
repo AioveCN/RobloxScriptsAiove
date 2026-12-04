@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.112"
+M.VERSION = "v.LFG.0.1.113"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5684,12 +5684,17 @@ end
 	M.FavTitles = M.FavTitles or {}
 	M.FavState = M.FavState or {}
 	pcall(function()
+		M.SearchIndex = M.SearchIndex or {}
 		if M.mainWindow and not M.__favPatched then
 			M.__favPatched = true
+			M.__curTabName = ""
 			local origTab = M.mainWindow.Tab
 			if type(origTab) == "function" then
 				rawset(M.mainWindow, "Tab", function(self, cfg)
 					local tab = origTab(self, cfg)
+					pcall(function()
+						if type(cfg) == "table" and cfg.Title then M.__curTabName = cfg.Title end
+					end)
 					pcall(function()
 						local origSec = tab.Section
 						if type(origSec) == "function" then
@@ -5704,6 +5709,13 @@ end
 												local cb = tcfg.Callback
 												M.FavStore[title] = cb
 												M.FavTitles[title] = true
+												pcall(function()
+													table.insert(M.SearchIndex, {
+														t = title,
+														d = tostring(tcfg.Desc or ""),
+														tab = M.__curTabName or "",
+													})
+												end)
 											end
 											return origT(__self, tcfg)
 										end)
@@ -5763,75 +5775,159 @@ end
 			g.Name = "AioveSearch"
 			g.DisplayOrder = 2147482000
 			g.ResetOnSpawn = false
+			g.IgnoreGuiInset = true
 			g.Parent = parent
+
+			local dim = Instance.new("Frame")
+			dim.Size = UDim2.fromScale(1, 1)
+			dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+			dim.BackgroundTransparency = 0.45
+			dim.BorderSizePixel = 0
+			dim.Parent = g
+
 			local box = Instance.new("Frame")
 			box.AnchorPoint = Vector2.new(0.5, 0.5)
-			box.Position = UDim2.fromScale(0.5, 0.42)
-			box.Size = UDim2.fromOffset(280, 240)
-			box.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
-			box.BackgroundTransparency = 0.05
+			box.Position = UDim2.fromScale(0.5, 0.5)
+			box.Size = UDim2.new(0.9, 0, 0.8, 0)
+			box.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+			box.BackgroundTransparency = 0.03
 			box.BorderSizePixel = 0
 			box.Parent = g
-			Instance.new("UICorner", box).CornerRadius = UDim.new(0, 12)
+			Instance.new("UICorner", box).CornerRadius = UDim.new(0, 14)
+
 			local input = Instance.new("TextBox")
-			input.Size = UDim2.new(1, -24, 0, 32)
+			input.Size = UDim2.new(1, -24, 0, 40)
 			input.Position = UDim2.fromOffset(12, 12)
-			input.BackgroundColor3 = Color3.fromRGB(32, 36, 46)
+			input.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
 			input.BorderSizePixel = 0
 			input.Font = Enum.Font.Gotham
-			input.TextSize = 12
+			input.TextSize = 13
 			input.TextColor3 = Color3.fromRGB(240, 245, 250)
-			input.PlaceholderText = "搜索功能，比如 飞行 / 透视 / 背景"
+			input.PlaceholderText = "  搜索功能，比如 速度 / 透视 / 背景"
 			input.PlaceholderColor3 = Color3.fromRGB(130, 136, 148)
 			input.Text = ""
-			input.ClearTextOnFocus = false
+			input.TextXAlignment = Enum.TextXAlignment.Left
 			input.Parent = box
-			Instance.new("UICorner", input).CornerRadius = UDim.new(0, 8)
+			Instance.new("UICorner", input).CornerRadius = UDim.new(0, 20)
+
+			local close = Instance.new("TextButton")
+			close.Size = UDim2.fromOffset(30, 30)
+			close.Position = UDim2.new(1, -40, 0, 17)
+			close.BackgroundTransparency = 1
+			close.Font = Enum.Font.GothamBold
+			close.TextSize = 18
+			close.TextColor3 = Color3.fromRGB(200, 205, 215)
+			close.Text = "×"
+			close.Parent = box
+			close.MouseButton1Click:Connect(function() g:Destroy() end)
+
 			local list = Instance.new("ScrollingFrame")
-			list.Size = UDim2.new(1, -24, 1, -98)
-			list.Position = UDim2.fromOffset(12, 52)
+			list.Size = UDim2.new(1, -24, 1, -70)
+			list.Position = UDim2.fromOffset(12, 60)
 			list.BackgroundTransparency = 1
 			list.BorderSizePixel = 0
-			list.ScrollBarThickness = 3
+			list.ScrollBarThickness = 4
 			list.CanvasSize = UDim2.new(0, 0, 0, 0)
 			list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 			list.Parent = box
-			Instance.new("UIListLayout", list).Padding = UDim.new(0, 4)
+			Instance.new("UIListLayout", list).Padding = UDim.new(0, 6)
+
+			local function makeRow(icon, title, desc, page)
+				local row = Instance.new("TextButton")
+				row.Size = UDim2.new(1, -6, 0, 52)
+				row.BackgroundColor3 = Color3.fromRGB(22, 25, 33)
+				row.BorderSizePixel = 0
+				row.Text = ""
+				row.AutoButtonColor = true
+				row.Parent = list
+				Instance.new("UICorner", row).CornerRadius = UDim.new(0, 10)
+				local ic = Instance.new("TextLabel")
+				ic.Size = UDim2.fromOffset(26, 26)
+				ic.Position = UDim2.new(0, 12, 0.5, -13)
+				ic.BackgroundTransparency = 1
+				ic.Font = Enum.Font.GothamBold
+				ic.TextSize = 15
+				ic.TextColor3 = Color3.fromRGB(140, 200, 240)
+				ic.Text = icon
+				ic.Parent = row
+				local tt = Instance.new("TextLabel")
+				tt.Size = UDim2.new(1, -60, 0, 18)
+				tt.Position = UDim2.fromOffset(44, 8)
+				tt.BackgroundTransparency = 1
+				tt.Font = Enum.Font.GothamBold
+				tt.TextSize = 12
+				tt.TextXAlignment = Enum.TextXAlignment.Left
+				tt.TextColor3 = Color3.fromRGB(235, 240, 246)
+				tt.Text = title
+				tt.Parent = row
+				local dd = Instance.new("TextLabel")
+				dd.Size = UDim2.new(1, -60, 0, 18)
+				dd.Position = UDim2.fromOffset(44, 26)
+				dd.BackgroundTransparency = 1
+				dd.Font = Enum.Font.Gotham
+				dd.TextSize = 10
+				dd.TextXAlignment = Enum.TextXAlignment.Left
+				dd.TextTruncate = Enum.TextTruncate.AtEnd
+				dd.TextColor3 = Color3.fromRGB(150, 158, 170)
+				dd.Text = desc ~= "" and desc or ("在「" .. page .. "」页")
+				dd.Parent = row
+				return row
+			end
+
 			local function render(kw)
 				for _, c in ipairs(list:GetChildren()) do
 					if c:IsA("TextButton") then c:Destroy() end
 				end
+				kw = tostring(kw or "")
 				local n = 0
-				for _, item in ipairs(M.SEARCH_MAP) do
-					if kw == "" or string.find(string.lower(item.k), string.lower(kw), 1, true)
-						or string.find(item.t, kw, 1, true) then
-						local b = Instance.new("TextButton")
-						b.Size = UDim2.new(1, -4, 0, 30)
-						b.BackgroundColor3 = Color3.fromRGB(28, 32, 40)
-						b.BorderSizePixel = 0
-						b.Font = Enum.Font.Gotham
-						b.TextSize = 11
-						b.TextColor3 = Color3.fromRGB(225, 232, 240)
-						b.TextXAlignment = Enum.TextXAlignment.Left
-						b.Text = "  " .. item.k .. "   →  " .. item.t
-						b.Parent = list
-						Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-						b.MouseButton1Click:Connect(function()
-							pcall(function()
-								for i, name in ipairs(M.TabNames or {}) do
-									if name == item.t then M.mainWindow:SelectTab(i) end
-								end
+				local seen = {}
+				-- 先搜真实控件索引
+				for _, item in ipairs(M.SearchIndex or {}) do
+					if kw == "" or string.find(item.t, kw, 1, true) or string.find(item.d or "", kw, 1, true) then
+						local key = item.tab .. "|" .. item.t
+						if not seen[key] then
+							seen[key] = true
+							local row = makeRow("T", item.t, item.d or "", item.tab or "")
+							row.MouseButton1Click:Connect(function()
+								pcall(function()
+									for i, name in ipairs(M.TabNames or {}) do
+										if name == item.tab then M.mainWindow:SelectTab(i) end
+									end
+								end)
+								g:Destroy()
 							end)
-							g:Destroy()
-						end)
-						n = n + 1
-						if n >= 30 then break end
+							n = n + 1
+						end
+					end
+					if n >= 40 then break end
+				end
+				-- 再补静态关键词
+				for _, item in ipairs(M.SEARCH_MAP or {}) do
+					if kw ~= "" and (string.find(item.k, kw, 1, true) or string.find(item.t, kw, 1, true)) then
+						local key = "map|" .. item.k
+						if not seen[key] then
+							seen[key] = true
+							local row = makeRow("≡", "跳到「" .. item.t .. "」", "关键词：" .. item.k, item.t)
+							row.MouseButton1Click:Connect(function()
+								pcall(function()
+									for i, name in ipairs(M.TabNames or {}) do
+										if name == item.t then M.mainWindow:SelectTab(i) end
+									end
+								end)
+								g:Destroy()
+							end)
+							n = n + 1
+						end
 					end
 				end
+				if n == 0 then
+					local row = makeRow("?", "没找到", "换个词试试，比如 速度 / 透视 / 背景", "")
+					row.BackgroundTransparency = 0.5
+				end
 			end
+
 			input:GetPropertyChangedSignal("Text"):Connect(function() render(input.Text) end)
 			render("")
-			task.delay(12, function() pcall(function() g:Destroy() end) end)
 			M.SearchGui = g
 		end)
 	end
@@ -6330,6 +6426,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:27", Title = "搜索升级", Desc = "搜索改成整屏面板，按真实控件索引，显示标题+描述，点了直接跳页", Image = "search", ImageSize = 24 },
+
     { Time = "12-05 01:24", Title = "栏位归位", Desc = "中间一组固定为 飞车/原地复活/飞行/移动/FPS，FPS后面加线，投稿反馈在最后", Image = "sliders-horizontal", ImageSize = 24 },
 
     { Time = "12-05 01:21", Title = "踏空能跳", Desc = "踏空时自己接管跳跃输入，每跳一层抬8格", Image = "move", ImageSize = 24 },
