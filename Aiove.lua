@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.69"
+M.VERSION = "v.LFG.0.1.70"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:30", Title = "背景能看见了", Desc = "图片先下到本地再转成资源地址，Roblox 才肯显示；不支持就退回渐变", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:20", Title = "缩放修好", Desc = "界面缩放改70~115，不会拉满占屏，另加数字输入和还原按钮", Image = "settings", ImageSize = 24 },
     { Time = "12-04 23:10", Title = "引导先出来", Desc = "先看到加载卡片，window 才开始加载", Image = "clock", ImageSize = 24 },
     { Time = "12-04 23:08", Title = "开关全登记", Desc = "不管哪个功能，开了都会在右上角出现", Image = "activity", ImageSize = 24 },
@@ -7521,16 +7522,63 @@ local announcements = {
 	})
 
 	-- ===== 背景切换（点一下立即生效）=====
+	-- Roblox 的 Image 只认 rbxassetid，外链 http 图一律不显示。
+	-- 所以先用 HttpGet 下到本地，再交给执行器转成 asset 地址。
+	function M.bgLocalAsset(index)
+		local item = M.BG_LIST and M.BG_LIST[index]
+		if not item then return nil end
+		local fname = "AioveBg" .. tostring(index) .. ".jpg"
+		local got = false
+		pcall(function()
+			if isfile and isfile(fname) then got = true end
+		end)
+		if not got then
+			local ok, body = pcall(function()
+				return game:HttpGet(M.backgroundImages[index])
+			end)
+			if not ok or type(body) ~= "string" or #body < 1000 then return nil end
+			pcall(function() writefile(fname, body) end)
+		end
+		local uri
+		pcall(function()
+			if getcustomasset then uri = getcustomasset(fname) end
+		end)
+		return uri
+	end
 	function M.applyBg(index)
 		if not M.BG_LIST or not M.BG_LIST[index] then
 			pcall(function() M.mainWindow:SetBackgroundImage("") end)
 			return
 		end
 		M.settings.bgIndex = index
-		pcall(function()
-			M.mainWindow:SetBackgroundImage(M.backgroundImages[index])
-			M.mainWindow:SetBackgroundImageTransparency((tonumber(M.settings.windowTransparency) or 15) / 100)
-		end)
+		local applied = false
+		local uri = M.bgLocalAsset(index)
+		if uri then
+			applied = pcall(function()
+				M.mainWindow:SetBackgroundImage(uri)
+				M.mainWindow:SetBackgroundImageTransparency((tonumber(M.settings.windowTransparency) or 15) / 100)
+			end)
+		end
+		if not applied then
+			-- 没有 getcustomasset 的执行器：退回纯色渐变，至少不是空窗
+			pcall(function()
+				local mf = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+				mf = mf and mf.Main
+				if not mf then return end
+				local bg = mf:FindFirstChild("Background") or mf
+				pcall(function() bg.BackgroundImage = "" end)
+				local old = bg:FindFirstChild("AioveFallbackGrad")
+				if old then old:Destroy() end
+				local grad = Instance.new("UIGradient")
+				grad.Name = "AioveFallbackGrad"
+				grad.Color = ColorSequence.new(Color3.fromRGB(24, 30, 44), Color3.fromRGB(52, 64, 92))
+				grad.Rotation = 90
+				grad.Parent = bg
+			end)
+			pcall(function()
+				M.WindUI:Notify({Title = "背景", Content = "这个执行器不支持外链图片，先用渐变代替", Duration = 4})
+			end)
+		end
 		M.saveProfile()
 	end
 
