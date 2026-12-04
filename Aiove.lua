@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.72"
+M.VERSION = "v.LFG.0.1.73"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5685,8 +5685,8 @@ end
 	-- 应用上次保存的背景
 	pcall(function()
 		if M.settings.bgEnabled == nil then M.settings.bgEnabled = true end
-		if M.settings.bgEnabled and M.applyBg and (tonumber(M.settings.bgIndex) or 0) > 0 then
-			M.applyBg(tonumber(M.settings.bgIndex))
+		if M.settings.bgEnabled ~= false and M.applyGrad then
+			M.applyGrad(tonumber(M.settings.bgGrad) or tonumber(M.settings.bgIndex) or 1)
 		end
 	end)
 	-- 主窗口出现了，关掉兼容面板（否则它会盖住下面的按钮，而且拖不动）
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:05", Title = "背景改渐变", Desc = "图片执行器加载不了，改成纯代码渐变，六种颜色点一下立刻变", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:45", Title = "背景直连", Desc = "不走库的接口了，直接找背景那层 ImageLabel 设图", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:30", Title = "背景能看见了", Desc = "图片先下到本地再转成资源地址，Roblox 才肯显示；不支持就退回渐变", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:20", Title = "缩放修好", Desc = "界面缩放改70~115，不会拉满占屏，另加数字输入和还原按钮", Image = "settings", ImageSize = 24 },
@@ -7578,6 +7579,40 @@ local announcements = {
 	end
 
 	-- 自建覆盖层：不依赖 WindUI 内部结构，保证一定看得见
+	-- 渐变背景（纯代码绘制，任何执行器都能显示）
+	M.BG_GRADS = {
+		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
+		{ name = "暗紫月色", a = Color3.fromRGB(30, 20, 44),  b = Color3.fromRGB(70, 45, 105) },
+		{ name = "樱粉",     a = Color3.fromRGB(48, 24, 34),  b = Color3.fromRGB(120, 60, 82) },
+		{ name = "青霜",     a = Color3.fromRGB(14, 32, 38),  b = Color3.fromRGB(46, 96, 104) },
+		{ name = "暗金",     a = Color3.fromRGB(34, 28, 14),  b = Color3.fromRGB(96, 78, 34) },
+		{ name = "石墨黑",   a = Color3.fromRGB(16, 16, 18),  b = Color3.fromRGB(44, 46, 52) },
+	}
+	function M.applyGrad(i)
+		i = tonumber(i) or 1
+		local g = M.BG_GRADS[i] or M.BG_GRADS[1]
+		M.settings.bgGrad = i
+		pcall(function()
+			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+			if not main then return end
+			local old = main:FindFirstChild("AioveBgOverlay")
+			if old then old:Destroy() end
+			local holder = Instance.new("Frame")
+			holder.Name = "AioveBgOverlay"
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.BackgroundColor3 = g.a
+			holder.BorderSizePixel = 0
+			holder.ZIndex = 1
+			holder.Parent = main
+			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 12)
+			local grad = Instance.new("UIGradient")
+			grad.Color = ColorSequence.new(g.a, g.b)
+			grad.Rotation = 115
+			grad.Parent = holder
+		end)
+		M.saveProfile()
+	end
+
 	function M.bgOverlayShow(uri, transparency)
 		pcall(function()
 			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
@@ -9816,22 +9851,16 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 		local ExtraSection = ExtraTab:Section({Title = "扩展", Icon = "plus", Opened = true})
 		ExtraSection:Dropdown({
 			Title = "背景（点一下立即生效）",
-			Desc = "7 张内置图，选中立刻切换，走本项目镜像加载",
+			Desc = "纯代码渐变，不用联网也不用执行器支持，选中马上变",
 			Values = (function()
-				local t = { "关闭背景" }
-				for _, v in ipairs(M.BG_LIST or {}) do table.insert(t, v.name) end
+				local t = {}
+				for _, g in ipairs(M.BG_GRADS or {}) do table.insert(t, g.name) end
 				return t
 			end)(),
-			Value = (M.BG_LIST[M.settings.bgIndex or 0] and M.BG_LIST[M.settings.bgIndex].name) or "关闭背景",
+			Value = (M.BG_GRADS[tonumber(M.settings.bgGrad) or 1] and M.BG_GRADS[tonumber(M.settings.bgGrad) or 1].name) or "深夜蓝",
 			Callback = function(v)
-				if v == "关闭背景" then
-					M.settings.bgIndex = 0
-					pcall(function() M.mainWindow:SetBackgroundImage("") end)
-					M.saveProfile()
-					return
-				end
-				for i, item in ipairs(M.BG_LIST or {}) do
-					if item.name == v then M.applyBg(i) end
+				for i, g in ipairs(M.BG_GRADS or {}) do
+					if g.name == v then M.applyGrad(i) end
 				end
 			end
 		})
