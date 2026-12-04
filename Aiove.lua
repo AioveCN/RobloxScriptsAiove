@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.106"
+M.VERSION = "v.LFG.0.1.107"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6307,6 +6307,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:01", Title = "飞行独立页", Desc = "飞行与移动从通用里拆出来，排在UI设置和通用之间", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 00:59", Title = "收藏功能", Desc = "新增收藏页：常用功能收藏后下次执行直接点一下就开", Image = "star", ImageSize = 24 },
 
     { Time = "12-05 00:53", Title = "中文不再问号", Desc = "功能名按字节截断把汉字切一半变?，改成按字符截断", Image = "type", ImageSize = 24 },
@@ -7397,12 +7399,14 @@ local announcements = {
 	end
 
 	local function __buildGeneral()
+		-- 飞行与移动单独成页（排在 UI设置 与 通用 之间）
+		local FlightTab = M.mainWindow:Tab({Title = "飞行移动", Icon = "move", Locked = false})
 		local GeneralTab = M.mainWindow:Tab({
 			Title = "通用",
 			Icon = "sliders-horizontal",
 			Locked = false
 		})
-		local Movement = GeneralTab:Section({Title = "飞行与移动", Icon = "move", Opened = false})
+		local Movement = FlightTab:Section({Title = "飞行与移动", Icon = "move", Opened = true})
 		local antiFlyToggle
 		Movement:Toggle({
 			Title = "飞行",
