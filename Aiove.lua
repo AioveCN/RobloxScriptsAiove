@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.85"
+M.VERSION = "v.LFG.0.1.86"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5843,6 +5843,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:56", Title = "右上角logo", Desc = "最右上角加了AH圆标和彩虹Aiove HUB，一直变色", Image = "sparkles", ImageSize = 24 },
+
     { Time = "12-04 22:35", Title = "发版脚本", Desc = "以后一条命令就更新版本和公告", Image = "zap", ImageSize = 24 },
 
 
@@ -10494,6 +10496,52 @@ end)
 			lbl.TextWrapped = true
 			lbl.Text = ""
 			lbl.Parent = holder
+			-- 最右上角：logo + 脚本名（彩虹渐变）
+			local brand = Instance.new("Frame")
+			brand.AnchorPoint = Vector2.new(1, 0)
+			brand.Position = UDim2.new(1, -6, 0, 8)
+			brand.Size = UDim2.fromOffset(96, 22)
+			brand.BackgroundTransparency = 1
+			brand.Parent = g
+			local logo = Instance.new("Frame")
+			logo.Size = UDim2.fromOffset(18, 18)
+			logo.Position = UDim2.new(0, 0, 0.5, -9)
+			logo.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+			logo.BorderSizePixel = 0
+			logo.Parent = brand
+			Instance.new("UICorner", logo).CornerRadius = UDim.new(1, 0)
+			local lt = Instance.new("TextLabel")
+			lt.Size = UDim2.fromScale(1, 1)
+			lt.BackgroundTransparency = 1
+			lt.Font = Enum.Font.GothamBlack
+			lt.TextSize = 9
+			lt.TextColor3 = Color3.fromRGB(12, 14, 20)
+			lt.Text = "AH"
+			lt.Parent = logo
+			local name = Instance.new("TextLabel")
+			name.Size = UDim2.fromOffset(74, 18)
+			name.Position = UDim2.fromOffset(21, 1)
+			name.BackgroundTransparency = 1
+			name.Font = Enum.Font.GothamBold
+			name.TextSize = 12
+			name.TextXAlignment = Enum.TextXAlignment.Right
+			name.TextColor3 = Color3.fromRGB(120, 255, 160)
+			name.TextStrokeTransparency = 0.5
+			name.Text = "Aiove HUB"
+			name.Parent = brand
+			task.spawn(function()
+				local hue = 0
+				while brand.Parent do
+					hue = (hue + 0.012) % 1
+					local c = Color3.fromHSV(hue, 0.85, 1)
+					pcall(function()
+						name.TextColor3 = c
+						logo.BackgroundColor3 = c
+					end)
+					task.wait(0.06)
+				end
+			end)
+
 			M.TopRight.gui, M.TopRight.list, M.TopRight.label = g, holder, lbl
 
 			task.spawn(function()
