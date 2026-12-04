@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.117"
+M.VERSION = "v.LFG.0.1.118"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5721,7 +5721,7 @@ end
 										end)
 									end
 									-- 其它控件也进搜索索引（滑条 / 下拉 / 按钮 / 输入框 / 段落）
-									for _, name in ipairs({ "Slider", "Dropdown", "Button", "Input", "Paragraph" }) do
+									for _, name in ipairs({ "Slider", "Dropdown", "Button", "Input" }) do
 										local origM = sec[name]
 										if type(origM) == "function" then
 											rawset(sec, name, function(__self, mcfg)
@@ -5955,8 +5955,10 @@ end
 				for _, item in ipairs(M.SearchIndex or {}) do
 					local t = string.lower(item.t or "")
 					local d = string.lower(item.d or "")
-					if kw == "" or string.find(t, kw, 1, true) or string.find(d, kw, 1, true) then
+					if (kw == "" or string.find(t, kw, 1, true) or string.find(d, kw, 1, true))
+						and not (item.tab == "个人信息" or item.tab == "信息") then
 						local page = item.tab ~= "" and item.tab or "其他"
+						local readonly = (page == "个人信息" or page == "信息")
 						if not groups[page] then groups[page] = {}; table.insert(order, page) end
 						local dup = false
 						for _, ex in ipairs(groups[page]) do
@@ -6492,6 +6494,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:37", Title = "搜索只留可调", Desc = "搜索不再出现个人信息/只读项，只搜开关滑条下拉按钮", Image = "search", ImageSize = 24 },
+
     { Time = "12-05 01:36", Title = "搜索按图重做", Desc = "整屏搜索：放大镜+Search输入+分组标题+每行标题描述，和参考图一致", Image = "search", ImageSize = 24 },
 
     { Time = "12-05 01:35", Title = "投稿置底", Desc = "投稿反馈挪到所有标签之后，真正在最下面", Image = "message-circle", ImageSize = 24 },
