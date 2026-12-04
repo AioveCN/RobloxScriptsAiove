@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.103"
+M.VERSION = "v.LFG.0.1.104"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6187,6 +6187,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:52", Title = "背景不再消失", Desc = "切换后不再自动退渐变，旧图保留到新图加载完", Image = "image", ImageSize = 24 },
+
     { Time = "12-05 00:47", Title = "背景容器", Desc = "UIElements.Main可能是包装表，改为逐层取真实Instance并写日志", Image = "image", ImageSize = 24 },
 
     { Time = "12-05 00:45", Title = "背景ID输入", Desc = "外链图执行器不认，新增 rbxassetid 输入框", Image = "image", ImageSize = 24 },
@@ -7977,7 +7979,6 @@ local announcements = {
 			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
 			if not main then return end
 			local old = main:FindFirstChild("AioveBgOverlay")
-			if old then old:Destroy() end
 			local holder = Instance.new("Frame")
 			holder.Name = "AioveBgOverlay"
 			holder.Size = UDim2.fromScale(1, 1)
@@ -8020,7 +8021,6 @@ local announcements = {
 			if M.bootLog then M.bootLog("背景容器: " .. tostring(main and main.ClassName or "nil")) end
 			if not main then return false end
 			local old = main:FindFirstChild("AioveBgOverlay")
-			if old then old:Destroy() end
 			local holder = Instance.new("Frame")
 			holder.Name = "AioveBgOverlay"
 			holder.Size = UDim2.fromScale(1, 1)
@@ -8046,6 +8046,7 @@ local announcements = {
 				g.Rotation = 90
 				g.Parent = holder
 			end
+			if old then pcall(function() old:Destroy() end) end
 			return true
 		end)
 		return false
@@ -8107,15 +8108,15 @@ local announcements = {
 		local url = M.backgroundImages[index]
 		M.settings.bgKind = "image"
 		local okShow = M.bgOverlayShow(url, tr)
-		-- 8 秒还没加载出来就退回渐变（说明执行器不放行 http 图片）
-		task.delay(8, function()
+		-- 不再自动退回渐变：图慢就慢慢等，切换后不会自己消失
+		task.delay(3, function()
 			pcall(function()
 				if M.settings.bgIndex ~= index then return end
 				local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
 				local holder = main and main:FindFirstChild("AioveBgOverlay")
 				local img = holder and holder:FindFirstChild("Img")
-				if img and not img.IsLoaded then
-					M.applyGrad(tonumber(M.settings.bgGrad) or 1)
+				if img then
+					img.ImageTransparency = math.clamp(tr, 0, 1)
 				end
 			end)
 		end)
@@ -8129,7 +8130,13 @@ local announcements = {
 			end
 		end
 		if not applied then
-			-- 没有 getcustomasset 的执行器：退回纯色渐变，至少不是空窗
+			-- 切换失败：保留原背景，只提示一次，不再覆盖成渐变
+			pcall(function()
+				M.WindUI:Notify({Title = "背景", Content = "这次没切成功，原来的还在（再点一次试试）", Duration = 3})
+			end)
+			return
+		end
+		if false then
 			pcall(function()
 				local mf = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
 				mf = mf and mf.Main
