@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.56"
+M.VERSION = "v.LFG.0.1.57"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5263,6 +5263,13 @@ end
 		BackgroundImageTransparency = 0.56,
 	})
 	M.isWindowOpen = true
+	-- 应用上次保存的背景
+	pcall(function()
+		if M.settings.bgEnabled == nil then M.settings.bgEnabled = true end
+		if M.settings.bgEnabled and M.applyBg and (tonumber(M.settings.bgIndex) or 0) > 0 then
+			M.applyBg(tonumber(M.settings.bgIndex))
+		end
+	end)
 	-- 主窗口出现了，关掉兼容面板（否则它会盖住下面的按钮，而且拖不动）
 	pcall(function()
 		if M.fallbackGui then
@@ -5583,6 +5590,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 21:20", Title = "背景能记住", Desc = "UI设置里点一下秒换，下次执行还是这张", Image = "palette", ImageSize = 24 },
+    { Time = "12-04 21:18", Title = "加了NPC透视", Desc = "NPC高亮 名字血量 方框，还有自动攻击和一点互动", Image = "scan", ImageSize = 24 },
     { Time = "12-04 21:10", Title = "启动快了点", Desc = "界面库我改成提前偷偷下了，进游戏不用干等", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:05", Title = "性能模式", Desc = "信息 UI设置里有，卡的话打开它，能多几帧", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:00", Title = "换了背景", Desc = "七张图，扩展页里点就行，选完马上变", Image = "palette", ImageSize = 24 },
@@ -6011,6 +6020,48 @@ local announcements = {
 	SettingsSection:Paragraph({
 		Title = "保存位置",
 		Desc = "优先 /sdcard/Aivoe脚本/配置.json，失败才退回执行器目录；每 3 秒自动存一次。"
+	})
+	SettingsSection:Toggle({
+		Title = "背景图开关",
+		Desc = "关掉就是纯色背景，省显存",
+		Default = (M.settings.bgEnabled ~= false),
+		Callback = function(v)
+			M.settings.bgEnabled = v and true or false
+			if v then
+				pcall(function() M.applyBg(tonumber(M.settings.bgIndex) or 1) end)
+			else
+				pcall(function() M.mainWindow:SetBackgroundImage("") end)
+			end
+			M.saveProfile()
+		end
+	})
+	SettingsSection:Dropdown({
+		Title = "背景图（点一下秒换）",
+		Desc = "选中立刻换，下次执行还是这张",
+		Values = (function()
+			local t = {}
+			for _, v in ipairs(M.BG_LIST or {}) do table.insert(t, v.name) end
+			return t
+		end)(),
+		Value = (M.BG_LIST [tonumber(M.settings.bgIndex) or 1] and M.BG_LIST[tonumber(M.settings.bgIndex) or 1].name) or "彩虹线条少女",
+		Callback = function(v)
+			for i, item in ipairs(M.BG_LIST or {}) do
+				if item.name == v then
+					M.settings.bgEnabled = true
+					M.applyBg(i)
+				end
+			end
+		end
+	})
+	SettingsSection:Slider({
+		Title = "背景透明度",
+		Value = {Min = 0, Max = 1, Default = (tonumber(M.settings.windowTransparency) or 15) / 100},
+		Step = 0.05,
+		Callback = function(v)
+			M.settings.windowTransparency = math.floor(v * 100)
+			pcall(function() M.mainWindow:SetBackgroundImageTransparency(v) end)
+			M.saveProfile()
+		end
 	})
 	SettingsSection:Toggle({
 		Title = "极速启动（跳过 WindUI）",
@@ -6881,6 +6932,149 @@ local announcements = {
 				end)
 			end
 		})
+
+	-- ===== NPC 透视 =====
+	local NpcSection = GeneralTab:Section({Title = "NPC 透视", Icon = "scan", Opened = false})
+	M.NpcESP = { enabled = false, name = true, health = true, glow = true, box = false, conn = nil }
+	function M.npcApply(model)
+		if not model or not model:FindFirstChildOfClass("Humanoid") then return end
+		if M.Players:GetPlayerFromCharacter(model) then return end
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		local head = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart")
+		if not head then return end
+		if not M.NpcESP.enabled then
+			local hl = model:FindFirstChild("AioveNpcHl"); if hl then hl:Destroy() end
+			local bb = head:FindFirstChild("AioveNpcBb"); if bb then bb:Destroy() end
+			local bx = head:FindFirstChild("AioveNpcBox"); if bx then bx:Destroy() end
+			return
+		end
+		if M.NpcESP.glow and not model:FindFirstChild("AioveNpcHl") then
+			local hl = Instance.new("Highlight")
+			hl.Name = "AioveNpcHl"
+			hl.FillColor = Color3.fromRGB(255, 90, 90)
+			hl.FillTransparency = 0.7
+			hl.OutlineColor = Color3.fromRGB(255, 120, 120)
+			hl.Parent = model
+		end
+		if (M.NpcESP.name or M.NpcESP.health) and not head:FindFirstChild("AioveNpcBb") then
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "AioveNpcBb"
+			bb.Size = UDim2.fromOffset(120, 34)
+			bb.StudsOffset = Vector3.new(0, 2.2, 0)
+			bb.AlwaysOnTop = true
+			local tl = Instance.new("TextLabel")
+			tl.Size = UDim2.fromScale(1, 1)
+			tl.BackgroundTransparency = 1
+			tl.Font = Enum.Font.GothamBold
+			tl.TextSize = 12
+			tl.TextColor3 = Color3.fromRGB(255, 140, 140)
+			tl.TextStrokeTransparency = 0.4
+			tl.Parent = bb
+			bb.Parent = head
+		end
+		if M.NpcESP.box and not head:FindFirstChild("AioveNpcBox") then
+			local bx = Instance.new("BoxHandleAdornment")
+			bx.Name = "AioveNpcBox"
+			bx.Size = Vector3.new(4, 5, 4)
+			bx.AlwaysOnTop = true
+			bx.ZIndex = 5
+			bx.Color3 = Color3.fromRGB(255, 90, 90)
+			bx.Adornee = head
+			bx.Parent = head
+		end
+	end
+	function M.npcRefresh()
+		for _, m in ipairs(workspace:GetDescendants()) do
+			if m:IsA("Model") and m:FindFirstChildOfClass("Humanoid") then
+				pcall(M.npcApply, m)
+			end
+		end
+	end
+	NpcSection:Toggle({
+		Title = "NPC 透视总开关",
+		Default = false,
+		Callback = function(v)
+			M.NpcESP.enabled = v and true or false
+			if v then
+				M.npcRefresh()
+				if not M.NpcESP.conn then
+					M.NpcESP.conn = task.spawn(function()
+						while M.NpcESP.enabled do
+							task.wait(1.5)
+							pcall(M.npcRefresh)
+						end
+					end)
+				end
+			else
+				pcall(M.npcRefresh)
+				M.NpcESP.conn = nil
+			end
+		end
+	})
+	NpcSection:Toggle({Title = "NPC 高亮", Default = true, Callback = function(v) M.NpcESP.glow = v; pcall(M.npcRefresh) end})
+	NpcSection:Toggle({Title = "NPC 名字 / 血量", Default = true, Callback = function(v) M.NpcESP.name = v; M.NpcESP.health = v; pcall(M.npcRefresh) end})
+	NpcSection:Toggle({Title = "NPC 方框", Default = false, Callback = function(v) M.NpcESP.box = v; pcall(M.npcRefresh) end})
+
+	-- ===== 自动攻击 =====
+	local AutoAtk = GeneralTab:Section({Title = "自动攻击", Icon = "crosshair", Opened = false})
+	M.AutoAtk = { enabled = false, range = 12 }
+	AutoAtk:Toggle({
+		Title = "自动挥击最近目标",
+		Default = false,
+		Callback = function(v)
+			M.AutoAtk.enabled = v and true or false
+			if v and not M.__atkConn then
+				M.__atkConn = M.RunService.Heartbeat:Connect(function()
+					if not M.AutoAtk.enabled then return end
+					local ch = M.LocalPlayer.Character
+					local _, hum, root = M.GetCharacter(M.LocalPlayer)
+					if not hum or not root then return end
+					local tool = ch and ch:FindFirstChildOfClass("Tool")
+					if not tool then return end
+					local best, bd
+					for _, pl in ipairs(M.Players:GetPlayers()) do
+						if pl ~= M.LocalPlayer and pl.Character then
+							local hr = pl.Character:FindFirstChild("HumanoidRootPart")
+							local hh = pl.Character:FindFirstChildOfClass("Humanoid")
+							if hr and hh and hh.Health > 0 then
+								local d = (hr.Position - root.Position).Magnitude
+								if d <= M.AutoAtk.range and (not bd or d < bd) then best, bd = hr, d end
+							end
+						end
+					end
+					if best then
+						pcall(function() root.CFrame = CFrame.lookAt(root.Position, Vector3.new(best.Position.X, root.Position.Y, best.Position.Z)) end)
+						pcall(function() tool:Activate() end)
+					end
+				end)
+			end
+		end
+	})
+	M.makeNumberRow(AutoAtk, "攻击距离", 4, 40, 12, 1, function(v) M.AutoAtk.range = v end, 40)
+
+	-- ===== 一键互动 =====
+	local Interact = GeneralTab:Section({Title = "一键互动", Icon = "hand", Opened = false})
+	Interact:Button({
+		Title = "触发附近所有交互",
+		Icon = "zap",
+		Callback = function()
+			local _, _, root = M.GetCharacter(M.LocalPlayer)
+			if not root then return end
+			local n = 0
+			for _, d in ipairs(workspace:GetDescendants()) do
+				if d:IsA("ProximityPrompt") and d.Enabled then
+					local part = d.Parent
+					local pos = part and part:IsA("BasePart") and part.Position
+					if pos and (pos - root.Position).Magnitude <= 30 then
+						pcall(function() d.HoldDuration = 0 end)
+						pcall(function() fireproximityprompt(d) end)
+						n = n + 1
+					end
+				end
+			end
+			pcall(function() M.WindUI:Notify({Title="互动", Content="触发了 "..n.." 个", Duration=3}) end)
+		end
+	})
 
 	-- ===== 背景切换（点一下立即生效）=====
 	function M.applyBg(index)
