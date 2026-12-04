@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.118"
+M.VERSION = "v.LFG.0.1.115"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5799,192 +5799,148 @@ end
 			local dim = Instance.new("Frame")
 			dim.Size = UDim2.fromScale(1, 1)
 			dim.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-			dim.BackgroundTransparency = 0.55
+			dim.BackgroundTransparency = 0.45
 			dim.BorderSizePixel = 0
 			dim.Parent = g
 
 			local box = Instance.new("Frame")
 			box.AnchorPoint = Vector2.new(0.5, 0.5)
 			box.Position = UDim2.fromScale(0.5, 0.5)
-			box.Size = UDim2.new(0.92, 0, 0.82, 0)
-			box.BackgroundColor3 = Color3.fromRGB(16, 17, 21)
+			box.Size = UDim2.new(0.9, 0, 0.8, 0)
+			box.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+			box.BackgroundTransparency = 0.03
 			box.BorderSizePixel = 0
-			box.ClipsDescendants = true
 			box.Parent = g
-			Instance.new("UICorner", box).CornerRadius = UDim.new(0, 16)
+			Instance.new("UICorner", box).CornerRadius = UDim.new(0, 14)
 
-			-- 顶部：放大镜 + 输入 + 关闭
-			local bar = Instance.new("Frame")
-			bar.Size = UDim2.new(1, 0, 0, 54)
-			bar.BackgroundTransparency = 1
-			bar.Parent = box
-			local mag = Instance.new("TextLabel")
-			mag.Size = UDim2.fromOffset(28, 28)
-			mag.Position = UDim2.fromOffset(14, 13)
-			mag.BackgroundTransparency = 1
-			mag.Font = Enum.Font.GothamBold
-			mag.TextSize = 16
-			mag.TextColor3 = Color3.fromRGB(190, 195, 205)
-			mag.Text = "⌕"
-			mag.Parent = bar
 			local input = Instance.new("TextBox")
-			input.Size = UDim2.new(1, -110, 0, 30)
-			input.Position = UDim2.fromOffset(46, 12)
-			input.BackgroundTransparency = 1
+			input.Size = UDim2.new(1, -24, 0, 40)
+			input.Position = UDim2.fromOffset(12, 12)
+			input.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+			input.BorderSizePixel = 0
 			input.Font = Enum.Font.Gotham
-			input.TextSize = 14
-			input.TextColor3 = Color3.fromRGB(238, 242, 248)
-			input.PlaceholderText = "Search..."
-			input.PlaceholderColor3 = Color3.fromRGB(120, 126, 138)
-			input.TextXAlignment = Enum.TextXAlignment.Left
+			input.TextSize = 13
+			input.TextColor3 = Color3.fromRGB(240, 245, 250)
+			input.PlaceholderText = "  搜索功能，比如 速度 / 透视 / 背景"
+			input.PlaceholderColor3 = Color3.fromRGB(130, 136, 148)
 			input.Text = ""
-			input.Parent = bar
+			input.TextXAlignment = Enum.TextXAlignment.Left
+			input.Parent = box
+			Instance.new("UICorner", input).CornerRadius = UDim.new(0, 20)
+
 			local close = Instance.new("TextButton")
-			close.Size = UDim2.fromOffset(34, 34)
-			close.Position = UDim2.new(1, -46, 0, 10)
+			close.Size = UDim2.fromOffset(30, 30)
+			close.Position = UDim2.new(1, -40, 0, 17)
 			close.BackgroundTransparency = 1
-			close.Font = Enum.Font.Gotham
-			close.TextSize = 16
-			close.TextColor3 = Color3.fromRGB(170, 176, 188)
-			close.Text = "✕"
-			close.Parent = bar
+			close.Font = Enum.Font.GothamBold
+			close.TextSize = 18
+			close.TextColor3 = Color3.fromRGB(200, 205, 215)
+			close.Text = "×"
+			close.Parent = box
 			close.MouseButton1Click:Connect(function() g:Destroy() end)
 
-			local line = Instance.new("Frame")
-			line.Size = UDim2.new(1, -24, 0, 1)
-			line.Position = UDim2.fromOffset(12, 53)
-			line.BackgroundColor3 = Color3.fromRGB(40, 43, 52)
-			line.BorderSizePixel = 0
-			line.Parent = box
-
 			local list = Instance.new("ScrollingFrame")
-			list.Size = UDim2.new(1, -20, 1, -66)
-			list.Position = UDim2.fromOffset(10, 60)
+			list.Size = UDim2.new(1, -24, 1, -70)
+			list.Position = UDim2.fromOffset(12, 60)
 			list.BackgroundTransparency = 1
 			list.BorderSizePixel = 0
-			list.ScrollBarThickness = 3
-			list.ScrollBarImageColor3 = Color3.fromRGB(90, 96, 110)
+			list.ScrollBarThickness = 4
 			list.CanvasSize = UDim2.new(0, 0, 0, 0)
 			list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 			list.Parent = box
-			Instance.new("UIListLayout", list).Padding = UDim.new(0, 2)
+			Instance.new("UIListLayout", list).Padding = UDim.new(0, 6)
 
-			local function header(text)
-				local h = Instance.new("Frame")
-				h.Size = UDim2.new(1, -8, 0, 30)
-				h.BackgroundTransparency = 1
-				h.Parent = list
+			local function makeRow(icon, title, desc, page)
+				local row = Instance.new("TextButton")
+				row.Size = UDim2.new(1, -6, 0, 52)
+				row.BackgroundColor3 = Color3.fromRGB(22, 25, 33)
+				row.BorderSizePixel = 0
+				row.Text = ""
+				row.AutoButtonColor = true
+				row.Parent = list
+				Instance.new("UICorner", row).CornerRadius = UDim.new(0, 10)
 				local ic = Instance.new("TextLabel")
-				ic.Size = UDim2.fromOffset(18, 18)
-				ic.Position = UDim2.new(0, 6, 0.5, -9)
+				ic.Size = UDim2.fromOffset(26, 26)
+				ic.Position = UDim2.new(0, 12, 0.5, -13)
 				ic.BackgroundTransparency = 1
 				ic.Font = Enum.Font.GothamBold
-				ic.TextSize = 13
-				ic.TextColor3 = Color3.fromRGB(150, 155, 168)
-				ic.Text = "≡"
-				ic.Parent = h
-				local tt = Instance.new("TextLabel")
-				tt.Size = UDim2.new(1, -40, 1, 0)
-				tt.Position = UDim2.fromOffset(30, 0)
-				tt.BackgroundTransparency = 1
-				tt.Font = Enum.Font.GothamBold
-				tt.TextSize = 12
-				tt.TextXAlignment = Enum.TextXAlignment.Left
-				tt.TextColor3 = Color3.fromRGB(170, 176, 188)
-				tt.Text = text
-				tt.Parent = h
-				return h
-			end
-
-			local function row(title, desc, onClick)
-				local b = Instance.new("TextButton")
-				b.Size = UDim2.new(1, -8, 0, 46)
-				b.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
-				b.BackgroundTransparency = 1
-				b.BorderSizePixel = 0
-				b.Text = ""
-				b.AutoButtonColor = false
-				b.Parent = list
-				Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
-				local ic = Instance.new("TextLabel")
-				ic.Size = UDim2.fromOffset(20, 20)
-				ic.Position = UDim2.new(0, 10, 0.5, -10)
-				ic.BackgroundTransparency = 1
-				ic.Font = Enum.Font.GothamBold
-				ic.TextSize = 13
-				ic.TextColor3 = Color3.fromRGB(200, 205, 215)
-				ic.Text = "◉"
-				ic.Parent = b
+				ic.TextSize = 15
+				ic.TextColor3 = Color3.fromRGB(140, 200, 240)
+				ic.Text = icon
+				ic.Parent = row
 				local tt = Instance.new("TextLabel")
 				tt.Size = UDim2.new(1, -60, 0, 18)
-				tt.Position = UDim2.fromOffset(34, 6)
+				tt.Position = UDim2.fromOffset(44, 8)
 				tt.BackgroundTransparency = 1
 				tt.Font = Enum.Font.GothamBold
 				tt.TextSize = 12
 				tt.TextXAlignment = Enum.TextXAlignment.Left
-				tt.TextColor3 = Color3.fromRGB(238, 242, 248)
+				tt.TextColor3 = Color3.fromRGB(235, 240, 246)
 				tt.Text = title
-				tt.Parent = b
+				tt.Parent = row
 				local dd = Instance.new("TextLabel")
-				dd.Size = UDim2.new(1, -60, 0, 16)
-				dd.Position = UDim2.fromOffset(34, 24)
+				dd.Size = UDim2.new(1, -60, 0, 18)
+				dd.Position = UDim2.fromOffset(44, 26)
 				dd.BackgroundTransparency = 1
 				dd.Font = Enum.Font.Gotham
 				dd.TextSize = 10
 				dd.TextXAlignment = Enum.TextXAlignment.Left
 				dd.TextTruncate = Enum.TextTruncate.AtEnd
-				dd.TextColor3 = Color3.fromRGB(130, 136, 148)
-				dd.Text = desc
-				dd.Parent = b
-				b.MouseEnter:Connect(function()
-					pcall(function() b.BackgroundTransparency = 0.6 end)
-				end)
-				b.MouseLeave:Connect(function()
-					pcall(function() b.BackgroundTransparency = 1 end)
-				end)
-				b.MouseButton1Click:Connect(function() pcall(onClick) end)
-				return b
+				dd.TextColor3 = Color3.fromRGB(150, 158, 170)
+				dd.Text = desc ~= "" and desc or ("在「" .. page .. "」页")
+				dd.Parent = row
+				return row
 			end
 
 			local function render(kw)
 				for _, c in ipairs(list:GetChildren()) do
-					if c:IsA("Frame") or c:IsA("TextButton") then c:Destroy() end
+					if c:IsA("TextButton") then c:Destroy() end
 				end
-				kw = tostring(kw or ""):lower()
-				local groups, order = {}, {}
+				kw = tostring(kw or "")
+				local n = 0
+				local seen = {}
+				-- 先搜真实控件索引
 				for _, item in ipairs(M.SearchIndex or {}) do
-					local t = string.lower(item.t or "")
-					local d = string.lower(item.d or "")
-					if (kw == "" or string.find(t, kw, 1, true) or string.find(d, kw, 1, true))
-						and not (item.tab == "个人信息" or item.tab == "信息") then
-						local page = item.tab ~= "" and item.tab or "其他"
-						local readonly = (page == "个人信息" or page == "信息")
-						if not groups[page] then groups[page] = {}; table.insert(order, page) end
-						local dup = false
-						for _, ex in ipairs(groups[page]) do
-							if ex.t == item.t then dup = true end
+					if kw == "" or string.find(item.t, kw, 1, true) or string.find(item.d or "", kw, 1, true) then
+						local key = item.tab .. "|" .. item.t
+						if not seen[key] then
+							seen[key] = true
+							local row = makeRow("T", item.t, item.d or "", item.tab or "")
+							row.MouseButton1Click:Connect(function()
+								pcall(function()
+									for i, name in ipairs(M.TabNames or {}) do
+										if name == item.tab then M.mainWindow:SelectTab(i) end
+									end
+								end)
+								g:Destroy()
+							end)
+							n = n + 1
 						end
-						if not dup then table.insert(groups[page], item) end
+					end
+					if n >= 40 then break end
+				end
+				-- 再补静态关键词
+				for _, item in ipairs(M.SEARCH_MAP or {}) do
+					if kw ~= "" and (string.find(item.k, kw, 1, true) or string.find(item.t, kw, 1, true)) then
+						local key = "map|" .. item.k
+						if not seen[key] then
+							seen[key] = true
+							local row = makeRow("≡", "跳到「" .. item.t .. "」", "关键词：" .. item.k, item.t)
+							row.MouseButton1Click:Connect(function()
+								pcall(function()
+									for i, name in ipairs(M.TabNames or {}) do
+										if name == item.t then M.mainWindow:SelectTab(i) end
+									end
+								end)
+								g:Destroy()
+							end)
+							n = n + 1
+						end
 					end
 				end
-				local total = 0
-				for _, page in ipairs(order) do
-					header(page)
-					for _, item in ipairs(groups[page]) do
-						row(item.t, item.d ~= "" and item.d or ("在「" .. page .. "」页"), function()
-							for i, name in ipairs(M.TabNames or {}) do
-								if name == page then M.mainWindow:SelectTab(i) end
-							end
-							g:Destroy()
-						end)
-						total = total + 1
-						if total >= 60 then break end
-					end
-					if total >= 60 then break end
-				end
-				if total == 0 then
-					header("没有结果")
-					row("换个词试试", "例如 速度 / 透视 / 背景 / 复活", function() end)
+				if n == 0 then
+					local row = makeRow("?", "没找到", "换个词试试，比如 速度 / 透视 / 背景", "")
+					row.BackgroundTransparency = 0.5
 				end
 			end
 
@@ -6316,7 +6272,7 @@ end
 	-- 成立纪念标签（皇冠）
 	pcall(function()
 		M.mainWindow:Tag({
-			Title = "25.10.4 成立",
+			Title = "26.10.4 成立",
 			Icon = "crown",
 			Color = Color3.fromHex("#FFD966"),
 			Border = true
@@ -6482,25 +6438,13 @@ end
 
 	-- ===== 绕过反作弊（放在公告上面）=====
 	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = true})
-	InfoTopSection:Button({
-		Title = "搜索功能",
-		Desc = "输关键词直接跳到对应页面（滑条/下拉/按钮都能搜到）",
-		Icon = "search",
-		Callback = function() pcall(M.searchOpen) end
-	})
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 	-- 【维护约定】每次更新脚本后，必须在这里追加一条公告：
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
-    { Time = "12-05 01:37", Title = "搜索只留可调", Desc = "搜索不再出现个人信息/只读项，只搜开关滑条下拉按钮", Image = "search", ImageSize = 24 },
-
-    { Time = "12-05 01:36", Title = "搜索按图重做", Desc = "整屏搜索：放大镜+Search输入+分组标题+每行标题描述，和参考图一致", Image = "search", ImageSize = 24 },
-
-    { Time = "12-05 01:35", Title = "投稿置底", Desc = "投稿反馈挪到所有标签之后，真正在最下面", Image = "message-circle", ImageSize = 24 },
-
-    { Time = "12-05 01:32", Title = "搜索按钮补回", Desc = "搜索入口在信息页顶部第一格，之前被改没了", Image = "search", ImageSize = 24 },
+    { Time = "12-05 01:40", Title = "年份与搜索", Desc = "成立年份改为26.10.4；搜索只索引可调的开关滑条下拉按钮", Image = "crown", ImageSize = 24 },
 
     { Time = "12-05 01:29", Title = "搜索全量", Desc = "滑条/下拉/按钮/输入框/段落 全部进搜索索引", Image = "search", ImageSize = 24 },
 
@@ -10828,6 +10772,13 @@ local announcements = {
 				end
 			})
 	
+	end
+	task.spawn(function()
+		task.wait(0.2)
+		local ok, err = pcall(__buildRestTabs)
+		if not ok and M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
+	end)
+
 		-- ===== 投稿反馈 =====
 		local FeedbackTab = M.mainWindow:Tab({
 			Title = "投稿反馈",
@@ -10916,14 +10867,6 @@ local announcements = {
 		})
 
 		pcall(function() M.mainWindow:Divider() end)
-
-
-	end
-	task.spawn(function()
-		task.wait(0.2)
-		local ok, err = pcall(__buildRestTabs)
-		if not ok and M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
-	end)
 
 	M.mainWindow:OnDestroy(function()
 		M.stopTeleportLoop()
