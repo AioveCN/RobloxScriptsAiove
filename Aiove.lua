@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.78"
+M.VERSION = "v.LFG.0.1.79"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5327,7 +5327,11 @@ end
 	function M.splashShow()
 		pcall(function()
 			if M.Splash.gui and M.Splash.gui.Parent then return end
-			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+			-- 父级多路兜底：PlayerGui → M.UI_PARENT → gethui → CoreGui
+			local parent = M.UI_PARENT
+			if not parent then pcall(function() parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
+			if not parent then pcall(function() parent = gethui and gethui() end) end
+			if not parent then pcall(function() parent = game:GetService("CoreGui") end) end
 			if not parent then return end
 			local g = Instance.new("ScreenGui")
 			g.Name = "AioveSplash"
@@ -6009,6 +6013,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:15", Title = "引导真能先出来", Desc = "之前父级拿不到就静默失败，现在多路兜底，并写日志", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:00", Title = "音乐能响了", Desc = "之前那几个函数被我误删了，补回来了；外链音频先下本地再播", Image = "music", ImageSize = 24 },
     { Time = "12-05 00:50", Title = "扩展合并", Desc = "之前有两个都叫扩展的页，现在合成一个，工具都在里面", Image = "plus", ImageSize = 24 },
     { Time = "12-05 00:40", Title = "界面项归位", Desc = "扩展页不再放UI设置，背景都去左边UI设置那格", Image = "settings", ImageSize = 24 },
@@ -10573,6 +10578,7 @@ end)
 -- 引导页先出来，用户看到"正在加载"之后，才开始加载 window
 pcall(M.splashShow)
 task.wait(0.12)          -- 让引导页真正画一帧
+if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
 pcall(M.splashStep, 12, "正在准备…")
 
 local windOK = false
