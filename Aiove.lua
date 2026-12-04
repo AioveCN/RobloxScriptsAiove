@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.66"
+M.VERSION = "v.LFG.0.1.67"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5949,6 +5949,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 23:00", Title = "都等窗口出来", Desc = "引导页延迟1.2秒才冒，右上角等 WindUI 出来才挂", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:50", Title = "能放歌了", Desc = "扩展页加了音乐：搜网易云的歌直接播，也能贴直链、调音量", Image = "music", ImageSize = 24 },
     { Time = "12-04 22:40", Title = "右上角晚点出", Desc = "等 WindUI 窗口画完才挂上去，不会先冒一个字", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:30", Title = "右上角跟开关走", Desc = "只有主界面里关掉功能，右上角那行才会消失，没有叉", Image = "activity", ImageSize = 24 },
@@ -10213,11 +10214,11 @@ pcall(function()
 end)
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
-pcall(M.splashShow)
--- 先让引导页真正画出来，避免"黑屏卡住几秒"的观感
-task.wait(0.15)
+-- 引导页延后 1.2 秒出现：加载快的话根本看不见，慢的时候才顶上来
+task.delay(1.2, function()
+	if not M.Splash.done then pcall(M.splashShow) end
+end)
 pcall(M.splashStep, 12, "正在准备…")
-task.wait(0.05)
 
 local windOK = false
 local skipWind = M.settings and M.settings.skipWindUI
@@ -10247,7 +10248,7 @@ if windOK then
 			for _ = 1, 40 do
 				pcall(function()
 					local mf = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-					if mf and mf.Parent and mf.Visible ~= false then ok = true end
+					if mf and mf.Parent and mf.Visible ~= false and M.isWindowOpen then ok = true end
 				end)
 				if ok then break end
 				task.wait(0.15)
