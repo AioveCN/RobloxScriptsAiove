@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.96"
+M.VERSION = "v.LFG.0.1.97"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -433,7 +433,16 @@ end
 			av.Position = UDim2.new(0, 5, 0.5, -14)
 			av.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
 			av.BorderSizePixel = 0
-			av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(M.LocalPlayer.UserId) .. "&w=150&h=150"
+			local uid = tostring(M.LocalPlayer.UserId)
+			av.Image = "rbxthumb://type=AvatarHeadShot&id=" .. uid .. "&w=150&h=150&format=Png"
+			-- 3 秒还没加载出来就换官方缩略图接口
+			task.delay(3, function()
+				pcall(function()
+					if av and av.Parent and not av.IsLoaded then
+						av.Image = "https://www.roblox.com/headshot-thumbnail/image?userId=" .. uid .. "&width=150&height=150&format=png"
+					end
+				end)
+			end)
 			av.Parent = card
 			Instance.new("UICorner", av).CornerRadius = UDim.new(1, 0)
 			local nm = Instance.new("TextLabel")
@@ -6152,6 +6161,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:10", Title = "头像兜底", Desc = "rbxthumb加format=Png，3秒没加载就换roblox缩略图接口", Image = "user", ImageSize = 24 },
+
     { Time = "12-05 00:06", Title = "悬浮窗总开关", Desc = "UI设置加关闭/恢复所有悬浮窗，只留主界面", Image = "eye-off", ImageSize = 24 },
 
     { Time = "12-05 00:04", Title = "账号卡补上", Desc = "accountCard 定义写在窗口里面，调用是空的；已提到顶层", Image = "user", ImageSize = 24 },
