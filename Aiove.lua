@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.82"
+M.VERSION = "v.LFG.0.1.83"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5664,6 +5664,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:55", Title = "引导挂最上层", Desc = "改到 CoreGui/gethui，优先显示，不被界面盖住", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:45", Title = "先把界面给你", Desc = "信息/UI设置/通用 先建，其余标签后台慢慢补，不用干等十几秒", Image = "zap", ImageSize = 24 },
     { Time = "12-05 01:35", Title = "引导真先出来", Desc = "之前引导函数写在窗口里面，等于没有；现在挪到最前面", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:25", Title = "关窗干脆了", Desc = "关 UI 时背景层和右上角一起销毁，不再拖一两秒", Image = "x", ImageSize = 24 },
@@ -10242,12 +10243,26 @@ end)
 	function M.splashShow()
 		pcall(function()
 			if M.Splash.gui and M.Splash.gui.Parent then return end
-			-- 父级多路兜底：PlayerGui → M.UI_PARENT → gethui → CoreGui
-			local parent = M.UI_PARENT
-			if not parent then pcall(function() parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
-			if not parent then pcall(function() parent = gethui and gethui() end) end
-			if not parent then pcall(function() parent = game:GetService("CoreGui") end) end
-			if not parent then return end
+			-- 父级多路兜底，最多等 2 秒：PlayerGui → M.UI_PARENT → gethui → CoreGui
+			local function resolveParent()
+				local p
+				-- 优先放到最上层（CoreGui/gethui），保证不被别的东西盖住
+				pcall(function() p = gethui and gethui() end)
+				if not p then pcall(function() p = game:GetService("CoreGui") end) end
+				if not p then pcall(function() p = M.LocalPlayer and M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
+				if not p then pcall(function() p = M.UI_PARENT end) end
+				return p
+			end
+			local parent
+			for i = 1, 40 do
+				parent = resolveParent()
+				if parent then break end
+				task.wait(0.05)
+			end
+			if not parent then
+				if M.bootLog then M.bootLog("引导页: 没有可用父级") end
+				return
+			end
 			local g = Instance.new("ScreenGui")
 			g.Name = "AioveSplash"
 			g.DisplayOrder = 2147483000
