@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.110"
+M.VERSION = "v.LFG.0.1.111"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1507,6 +1507,10 @@ function M.stopAirWalk()
 		pcall(function() M.AirWalk.conn:Disconnect() end)
 		M.AirWalk.conn = nil
 	end
+	if M.AirWalk.jumpConn then
+		pcall(function() M.AirWalk.jumpConn:Disconnect() end)
+		M.AirWalk.jumpConn = nil
+	end
 	M.AirWalk.floorY = nil
 end
 
@@ -1518,6 +1522,24 @@ function M.startAirWalk()
 	M.AirWalk.enabled = true
 	M.AirWalk.floorY = root.Position.Y
 
+	-- 踏空状态下没有真实地面，Humanoid 的跳跃会被拦；自己接管"跳一下抬一层"
+	M.AirWalk.jumpConn = M.UserInputService.InputBegan:Connect(function(input, processed)
+		if not M.AirWalk.enabled then return end
+		if processed then return end
+		local isJump = input.KeyCode == Enum.KeyCode.Space
+			or input.UserInputType == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonA
+		if isJump then
+			M.AirWalk.floorY = (M.AirWalk.floorY or 0) + 8   -- 每次跳抬高 8 格
+			local _, _, r = M.GetCharacter(M.LocalPlayer)
+			if r then
+				pcall(function()
+					r.AssemblyLinearVelocity = Vector3.new(0, 30, 0)
+				end)
+			end
+		end
+	end)
+
 	M.AirWalk.conn = M.RunService.Heartbeat:Connect(function()
 		if not M.AirWalk.enabled then return end
 		local _, h, r = M.GetCharacter(M.LocalPlayer)
@@ -1526,7 +1548,7 @@ function M.startAirWalk()
 		local vel = r.AssemblyLinearVelocity
 		local state = h:GetState()
 
-		-- 起跳上升时把"空气地面"抬到新的最高点：一跳上一层
+		-- 上升时把"空气地面"抬到新的最高点：一跳上一层
 		if vel.Y > 0.5 and (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall) then
 			if not M.AirWalk.floorY or r.Position.Y > M.AirWalk.floorY then
 				M.AirWalk.floorY = r.Position.Y
@@ -6307,6 +6329,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:21", Title = "踏空能跳", Desc = "踏空时自己接管跳跃输入，每跳一层抬8格", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 01:19", Title = "飞行移动拆分", Desc = "飞行/移动分成两页，投稿反馈移到最后", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 01:12", Title = "复活功能扩展", Desc = "原地复活页加了立即复活/自动复活/延迟/存点/回点/死后回点", Image = "heart-pulse", ImageSize = 24 },
