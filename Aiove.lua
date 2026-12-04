@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.107"
+M.VERSION = "v.LFG.0.1.108"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6307,6 +6307,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:09", Title = "四个独立页", Desc = "飞车/原地复活/FPS/飞行移动 全部独立成页放在通用下面，执行其它脚本前加分隔线", Image = "sliders-horizontal", ImageSize = 24 },
+
     { Time = "12-05 01:01", Title = "飞行独立页", Desc = "飞行与移动从通用里拆出来，排在UI设置和通用之间", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 00:59", Title = "收藏功能", Desc = "新增收藏页：常用功能收藏后下次执行直接点一下就开", Image = "star", ImageSize = 24 },
@@ -7399,133 +7401,12 @@ local announcements = {
 	end
 
 	local function __buildGeneral()
-		-- 飞行与移动单独成页（排在 UI设置 与 通用 之间）
-		local FlightTab = M.mainWindow:Tab({Title = "飞行移动", Icon = "move", Locked = false})
 		local GeneralTab = M.mainWindow:Tab({
 			Title = "通用",
 			Icon = "sliders-horizontal",
 			Locked = false
 		})
-		local Movement = FlightTab:Section({Title = "飞行与移动", Icon = "move", Opened = true})
-		local antiFlyToggle
-		Movement:Toggle({
-			Title = "飞行",
-			Default = M.PlayerConfig.flyEnabled,
-			Callback = function(v)
-				M.PlayerConfig.flyEnabled = v
-				if v then M.startPlayerFly() else M.stopPlayerFly() end
-				if antiFlyToggle and type(antiFlyToggle.SetState) == "function" then
-					pcall(function() antiFlyToggle:SetState(M.PlayerConfig.flyAntiEnabled) end)
-				end
-			end
-		})
-		Movement:Toggle({
-			Title = "低速平滑飞行（防拉回）",
-			Desc = "把速度压到 120 以内并做平滑插值，服务器看到的是连续小步移动，不容易被拉回",
-			Default = M.PlayerConfig.flySmooth,
-			Callback = function(v) M.PlayerConfig.flySmooth = v end
-		})
-		Movement:Toggle({
-			Title = "按镜头方向飞（自定义控制兼容）",
-			Desc = "游戏换了控制模块、摇杆读不到时打开，抬头就往前飞",
-			Default = M.PlayerConfig.flyByCamera,
-			Callback = function(v) M.PlayerConfig.flyByCamera = v end
-		})
-		Movement:Toggle({
-			Title = "统一悬浮窗（V1/V2/V3/防回拉）",
-			Desc = "一个面板切换四种模式，含开始停止/加减速/输入速度",
-			Default = M.UniPanel.shown,
-			Callback = function(v)
-				M.UniPanel.shown = v and true or false
-				if v then M.createUniPanel() else M.destroyUniPanel() end
-			end
-		})
-		Movement:Toggle({
-			Title = "防回拉悬浮窗（旧）",
-			Desc = "上升 / 停止 / 下降 / 加减速 / 关闭",
-			Default = M.AntiFlyPanel.shown,
-			Callback = function(v)
-				M.AntiFlyPanel.shown = v
-				if v then M.createAntiFlyPanel() else M.destroyAntiFlyPanel() end
-			end
-		})
-		antiFlyToggle = Movement:Toggle({
-			Title = "飞行（防回拉）",
-			Default = M.PlayerConfig.flyAntiEnabled,
-			Callback = function(v)
-				if v then
-					M.startAntiFly()
-				else
-					M.stopAntiFly()
-				end
-			end
-		})
-		Movement:Slider({
-			Title = "飞行速度",
-			Value = {Min = 10, Max = 1000, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 1000)},
-			Step = 1,
-			Callback = function(v)
-				M.PlayerConfig.flySpeed = math.clamp(v, 10, 1000)
-				M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
-			end
-		})
-		Movement:Input({
-			Title = "飞行速度 · 手动输入",
-			Desc = "输入范围 10 ~ 10000",
-			Placeholder = tostring(M.PlayerConfig.flySpeed),
-			Value = "",
-			Callback = function(text)
-				local n = tonumber(text)
-				if n then
-					M.PlayerConfig.flySpeed = math.clamp(n, 10, 10000)
-					M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
-				end
-			end
-		})
-		Movement:Dropdown({
-			Title = "飞行版本",
-			Values = {"飞行 V1", "飞行 V2", "飞行 V3（兼容）"},
-			Value = M.PlayerConfig.flyVersion,
-			Callback = function(v)
-				local wasFlying = M.PlayerConfig.flyEnabled
-				M.stopPlayerFly()
-				M.PlayerConfig.flyVersion = v
-				if v == "飞行 V2" then
-					M.destroyPlayerQuick()
-					if M.playerV2QuickShown then M.createPlayerV2Quick() end
-				elseif M.playerQuickShown then
-					M.destroyPlayerV2Quick()
-					M.createPlayerQuick()
-				else
-					M.destroyPlayerV2Quick()
-				end
-				if wasFlying then
-					M.startPlayerFly()
-				end
-			end
-		})
-		Movement:Toggle({
-			Title = "V1 控制面板",
-			Default = M.playerQuickShown,
-			Callback = function(v)
-				M.playerQuickShown = v
-				if M.PlayerConfig.flyVersion == "飞行 V1" then M.createPlayerQuick() end
-			end
-		})
-		Movement:Toggle({
-			Title = "V2 悬浮窗",
-			Default = M.playerV2QuickShown,
-			Callback = function(v)
-				M.playerV2QuickShown = v
-				if M.PlayerConfig.flyVersion == "飞行 V2" then
-					if v then M.createPlayerV2Quick() else M.destroyPlayerV2Quick() end
-				end
-			end
-		})
-		Movement:Paragraph({
-			Title = "飞行版本说明",
-			Desc = "V1：摇杆控制方向＋悬浮面板控制上升/下降。\nV2：完全使用手机摇杆，镜头俯仰控制上升/下降；可选飞行 V2 悬浮窗。"
-		})
+
 		local BodySection = GeneralTab:Section({Title = "人物与视角", Icon = "user", Opened = false})
 		BodySection:Slider({
 			Title = "人物隐身（本地）",
@@ -8286,7 +8167,8 @@ local announcements = {
 		M.saveProfile()
 	end
 
-		local VehicleSection = GeneralTab:Section({Title = "飞车", Icon = "car", Opened = false})
+		local VehicleTab = M.mainWindow:Tab({Title = "飞车", Icon = "car", Locked = false})
+		local VehicleSection = VehicleTab:Section({Title = "飞车", Icon = "car", Opened = true})
 		VehicleSection:Dropdown({
 			Title = "飞车版本",
 			Values = {"飞车 V1", "飞车 V2", "飞车 V3"},
@@ -8678,12 +8560,14 @@ local announcements = {
 			Callback = function(v) M.TeleportPlayerConfig.loopInterval = math.clamp(tonumber(v) or 0.35, 0.01, 3) end
 		})
 
-		local PlayerTools = GeneralTab:Section({Title = "玩家功能", Icon = "user", Opened = false})
-		PlayerTools:Toggle({
+		local ReviveTab = M.mainWindow:Tab({Title = "原地复活", Icon = "heart-pulse", Locked = false})
+		local ReviveSec = ReviveTab:Section({Title = "原地复活", Icon = "heart-pulse", Opened = true})
+		ReviveSec:Toggle({
 			Title = "原地复活",
 			Default = false,
 			Callback = function(v) M.setLocalRespawn(v) end
 		})
+		local PlayerTools = GeneralTab:Section({Title = "玩家功能", Icon = "user", Opened = false})
 		PlayerTools:Button({
 		Title = "甩人 (加载外部全部甩飞)",
 		Icon = "download",
@@ -8740,6 +8624,129 @@ local announcements = {
 
 	-- 除信息/UI设置/通用外的标签延后建，先把界面亮出来
 	local function __buildRestTabs()
+		-- 飞行与移动：独立页，排在 FPS 之后
+		local FlightTab = M.mainWindow:Tab({Title = "飞行移动", Icon = "move", Locked = false})
+		local antiFlyToggle
+		local Movement = FlightTab:Section({Title = "飞行与移动", Icon = "move", Opened = true})
+		Movement:Toggle({
+			Title = "飞行",
+			Default = M.PlayerConfig.flyEnabled,
+			Callback = function(v)
+				M.PlayerConfig.flyEnabled = v
+				if v then M.startPlayerFly() else M.stopPlayerFly() end
+				if antiFlyToggle and type(antiFlyToggle.SetState) == "function" then
+					pcall(function() antiFlyToggle:SetState(M.PlayerConfig.flyAntiEnabled) end)
+				end
+			end
+		})
+		Movement:Toggle({
+			Title = "低速平滑飞行（防拉回）",
+			Desc = "把速度压到 120 以内并做平滑插值，服务器看到的是连续小步移动，不容易被拉回",
+			Default = M.PlayerConfig.flySmooth,
+			Callback = function(v) M.PlayerConfig.flySmooth = v end
+		})
+		Movement:Toggle({
+			Title = "按镜头方向飞（自定义控制兼容）",
+			Desc = "游戏换了控制模块、摇杆读不到时打开，抬头就往前飞",
+			Default = M.PlayerConfig.flyByCamera,
+			Callback = function(v) M.PlayerConfig.flyByCamera = v end
+		})
+		Movement:Toggle({
+			Title = "统一悬浮窗（V1/V2/V3/防回拉）",
+			Desc = "一个面板切换四种模式，含开始停止/加减速/输入速度",
+			Default = M.UniPanel.shown,
+			Callback = function(v)
+				M.UniPanel.shown = v and true or false
+				if v then M.createUniPanel() else M.destroyUniPanel() end
+			end
+		})
+		Movement:Toggle({
+			Title = "防回拉悬浮窗（旧）",
+			Desc = "上升 / 停止 / 下降 / 加减速 / 关闭",
+			Default = M.AntiFlyPanel.shown,
+			Callback = function(v)
+				M.AntiFlyPanel.shown = v
+				if v then M.createAntiFlyPanel() else M.destroyAntiFlyPanel() end
+			end
+		})
+		antiFlyToggle = Movement:Toggle({
+			Title = "飞行（防回拉）",
+			Default = M.PlayerConfig.flyAntiEnabled,
+			Callback = function(v)
+				if v then
+					M.startAntiFly()
+				else
+					M.stopAntiFly()
+				end
+			end
+		})
+		Movement:Slider({
+			Title = "飞行速度",
+			Value = {Min = 10, Max = 1000, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 1000)},
+			Step = 1,
+			Callback = function(v)
+				M.PlayerConfig.flySpeed = math.clamp(v, 10, 1000)
+				M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
+			end
+		})
+		Movement:Input({
+			Title = "飞行速度 · 手动输入",
+			Desc = "输入范围 10 ~ 10000",
+			Placeholder = tostring(M.PlayerConfig.flySpeed),
+			Value = "",
+			Callback = function(text)
+				local n = tonumber(text)
+				if n then
+					M.PlayerConfig.flySpeed = math.clamp(n, 10, 10000)
+					M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
+				end
+			end
+		})
+		Movement:Dropdown({
+			Title = "飞行版本",
+			Values = {"飞行 V1", "飞行 V2", "飞行 V3（兼容）"},
+			Value = M.PlayerConfig.flyVersion,
+			Callback = function(v)
+				local wasFlying = M.PlayerConfig.flyEnabled
+				M.stopPlayerFly()
+				M.PlayerConfig.flyVersion = v
+				if v == "飞行 V2" then
+					M.destroyPlayerQuick()
+					if M.playerV2QuickShown then M.createPlayerV2Quick() end
+				elseif M.playerQuickShown then
+					M.destroyPlayerV2Quick()
+					M.createPlayerQuick()
+				else
+					M.destroyPlayerV2Quick()
+				end
+				if wasFlying then
+					M.startPlayerFly()
+				end
+			end
+		})
+		Movement:Toggle({
+			Title = "V1 控制面板",
+			Default = M.playerQuickShown,
+			Callback = function(v)
+				M.playerQuickShown = v
+				if M.PlayerConfig.flyVersion == "飞行 V1" then M.createPlayerQuick() end
+			end
+		})
+		Movement:Toggle({
+			Title = "V2 悬浮窗",
+			Default = M.playerV2QuickShown,
+			Callback = function(v)
+				M.playerV2QuickShown = v
+				if M.PlayerConfig.flyVersion == "飞行 V2" then
+					if v then M.createPlayerV2Quick() else M.destroyPlayerV2Quick() end
+				end
+			end
+		})
+		Movement:Paragraph({
+			Title = "飞行版本说明",
+			Desc = "V1：摇杆控制方向＋悬浮面板控制上升/下降。\nV2：完全使用手机摇杆，镜头俯仰控制上升/下降；可选飞行 V2 悬浮窗。"
+		})
+
 		local FPSTab = M.mainWindow:Tab({
 			Title = "FPS",
 			Icon = "crosshair",
@@ -9188,6 +9195,7 @@ local announcements = {
 			end
 		})
 
+		pcall(function() M.mainWindow:Divider() end)
 		local ExecuteTab = M.mainWindow:Tab({
 			Title = "执行其它脚本",
 			Icon = "terminal",
