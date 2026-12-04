@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.81"
+M.VERSION = "v.LFG.0.1.82"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5664,6 +5664,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:45", Title = "先把界面给你", Desc = "信息/UI设置/通用 先建，其余标签后台慢慢补，不用干等十几秒", Image = "zap", ImageSize = 24 },
     { Time = "12-05 01:35", Title = "引导真先出来", Desc = "之前引导函数写在窗口里面，等于没有；现在挪到最前面", Image = "clock", ImageSize = 24 },
     { Time = "12-05 01:25", Title = "关窗干脆了", Desc = "关 UI 时背景层和右上角一起销毁，不再拖一两秒", Image = "x", ImageSize = 24 },
     { Time = "12-05 01:15", Title = "引导真能先出来", Desc = "之前父级拿不到就静默失败，现在多路兜底，并写日志", Image = "clock", ImageSize = 24 },
@@ -7900,1865 +7901,1874 @@ local announcements = {
 		warn("[Aiove] 通用页构建失败: " .. tostring(__gerr))
 	end
 
-	local FPSTab = M.mainWindow:Tab({
-		Title = "FPS",
-		Icon = "crosshair",
-		Locked = false
-	})
-	local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
-	Visual:Toggle({
-		Title = "ESP 总开关",
-		Default = M.ESP.enabled,
-		Callback = function(v)
-			M.ESP.enabled = v
-			if not v then for p in pairs(M.ESP.trackers) do M.removeESP(p) end else M.refreshESP() end
-		end
-	})
-	Visual:Toggle({Title = "ESP 名字", Default = M.ESP.name, Callback = function(v) M.ESP.name = v end})
-	Visual:Toggle({Title = "ESP 距离", Default = M.ESP.distance, Callback = function(v) M.ESP.distance = v end})
-	Visual:Toggle({Title = "ESP 血量", Default = M.ESP.health, Callback = function(v) M.ESP.health = v end})
-	Visual:Toggle({Title = "ESP 高亮", Default = M.ESP.highlight, Callback = function(v) M.ESP.highlight = v end})
-	Visual:Toggle({Title = "ESP 追踪线", Default = M.ESP.tracer, Callback = function(v) M.ESP.tracer = v end})
-	Visual:Slider({
-		Title = "视觉线上下位置",
-		Value = {Min = -500, Max = 200, Default = math.clamp(tonumber(M.ESP.tracerVertical) or 0, -500, 200)},
-		Step = 10,
-		Callback = function(v) M.ESP.tracerVertical = math.clamp(tonumber(v) or 0, -500, 200) end
-	})
-	Visual:Toggle({Title = "ESP 仅显示存活", Default = M.ESP.onlyAlive, Callback = function(v) M.ESP.onlyAlive = v; M.refreshESP() end})
-	Visual:Toggle({Title = "人物轮廓（描边）", Default = M.ESP.outline, Callback = function(v) M.ESP.outline = v; M.refreshESP() end})
-	Visual:Toggle({Title = "轮廓填充", Default = M.ESP.fill, Callback = function(v) M.ESP.fill = v; M.refreshESP() end})
-	Visual:Toggle({Title = "碰撞箱（方块，默认关）", Default = M.ESP.box, Callback = function(v) M.ESP.box = v; M.refreshESP() end})
-	Visual:Dropdown({Title = "轮廓颜色", Values = {"红色", "黄色", "绿色", "蓝色", "紫色", "白色", "黑色", "青色", "橙色"}, Value = M.ESP.color, Callback = function(v) M.ESP.color = v; M.refreshESP() end})
-	Visual:Toggle({Title = "只显示可见目标", Default = M.ESP.visibleOnly, Callback = function(v) M.ESP.visibleOnly = v; M.refreshESP() end})
-	Visual:Toggle({Title = "只显示敌人（非同队）", Default = M.ESP.onlyEnemies, Callback = function(v) M.ESP.onlyEnemies = v; M.refreshESP() end})
-
-	local PerfSection = FPSTab:Section({Title = "帧率", Icon = "activity", Opened = false})
-	local fpsGui, fpsLabel, fpsConn
-	local function stopFpsMeter()
-		if fpsConn then pcall(function() fpsConn:Disconnect() end); fpsConn = nil end
-		if fpsGui then pcall(function() fpsGui:Destroy() end); fpsGui = nil end
-		fpsLabel = nil
-	end
-	local function startFpsMeter()
-		stopFpsMeter()
-		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
-		if not parent then return end
-		fpsGui = Instance.new("ScreenGui")
-		fpsGui.Name = "AioveFPS"
-		fpsGui.ResetOnSpawn = false
-		fpsGui.DisplayOrder = 998
-		fpsGui.Parent = parent
-
-		local function makeLabel(y)
-			local l = Instance.new("TextLabel")
-			l.Size = UDim2.fromOffset(190, 22)
-			l.Position = UDim2.new(1, -200, 0, y)
-			l.BackgroundTransparency = 1
-			l.Font = Enum.Font.GothamBold
-			l.TextSize = 13
-			l.TextColor3 = Color3.fromRGB(120, 255, 160)
-			l.TextStrokeTransparency = 0.2
-			l.TextXAlignment = Enum.TextXAlignment.Center
-			l.Text = ""
-			l.Parent = fpsGui
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0, 6)
-			c.Parent = l
-			return l
-		end
-
-		fpsLabel = makeLabel(8)
-		local pingLabel = makeLabel(28)
-		local posLabel = makeLabel(48)
-		fpsLabel.Text = "FPS --"
-
-		local frames, elapsed = 0, 0
-		fpsConn = M.RunService.Heartbeat:Connect(function(dt)
-			frames = frames + 1
-			elapsed = elapsed + dt
-			if elapsed >= 0.5 then
-				local fps = math.floor(frames / elapsed + 0.5)
-				frames, elapsed = 0, 0
-				if fpsLabel then
-					fpsLabel.Text = string.format("FPS %d", fps)
-					if fps >= 50 then
-						fpsLabel.TextColor3 = Color3.fromRGB(120, 255, 160)
-					elseif fps >= 30 then
-						fpsLabel.TextColor3 = Color3.fromRGB(255, 210, 90)
-					else
-						fpsLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
-					end
-				end
-				-- 网络延迟
-				if pingLabel then
-					local ping = nil
-					pcall(function()
-						local stats = game:GetService("Stats")
-						ping = stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-					end)
-					if ping and tonumber(ping) then
-						local pv = math.floor(math.clamp(tonumber(ping), 0, 999))
-						pingLabel.Text = string.format("PING %d ms", pv)
-						if pv < 80 then
-							pingLabel.TextColor3 = Color3.fromRGB(120, 255, 160)
-						elseif pv < 180 then
-							pingLabel.TextColor3 = Color3.fromRGB(255, 210, 90)
-						else
-							pingLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
-						end
-					else
-						pingLabel.Text = "PING --"
-					end
-				end
-				-- 当前坐标
-				if posLabel then
-					local _, _, root = M.GetCharacter(M.LocalPlayer)
-					if root then
-						local p = root.Position
-						posLabel.Text = string.format("X%d Y%d Z%d", math.floor(p.X), math.floor(p.Y), math.floor(p.Z))
-					else
-						posLabel.Text = "X-- Y-- Z--"
-					end
-				end
+	-- 除信息/UI设置/通用外的标签延后建，先把界面亮出来
+	local function __buildRestTabs()
+		local FPSTab = M.mainWindow:Tab({
+			Title = "FPS",
+			Icon = "crosshair",
+			Locked = false
+		})
+		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
+		Visual:Toggle({
+			Title = "ESP 总开关",
+			Default = M.ESP.enabled,
+			Callback = function(v)
+				M.ESP.enabled = v
+				if not v then for p in pairs(M.ESP.trackers) do M.removeESP(p) end else M.refreshESP() end
 			end
-		end)
-	end
-	PerfSection:Toggle({Title = "显示 FPS", Default = true, Callback = function(v)
-		if v then startFpsMeter() else stopFpsMeter() end
-	end})
-	pcall(startFpsMeter)
-	PerfSection:Paragraph({Title = "说明", Desc = "显示在屏幕右上角，颜色随帧率变化：绿 ≥50 / 黄 ≥30 / 红 <30。"})
+		})
+		Visual:Toggle({Title = "ESP 名字", Default = M.ESP.name, Callback = function(v) M.ESP.name = v end})
+		Visual:Toggle({Title = "ESP 距离", Default = M.ESP.distance, Callback = function(v) M.ESP.distance = v end})
+		Visual:Toggle({Title = "ESP 血量", Default = M.ESP.health, Callback = function(v) M.ESP.health = v end})
+		Visual:Toggle({Title = "ESP 高亮", Default = M.ESP.highlight, Callback = function(v) M.ESP.highlight = v end})
+		Visual:Toggle({Title = "ESP 追踪线", Default = M.ESP.tracer, Callback = function(v) M.ESP.tracer = v end})
+		Visual:Slider({
+			Title = "视觉线上下位置",
+			Value = {Min = -500, Max = 200, Default = math.clamp(tonumber(M.ESP.tracerVertical) or 0, -500, 200)},
+			Step = 10,
+			Callback = function(v) M.ESP.tracerVertical = math.clamp(tonumber(v) or 0, -500, 200) end
+		})
+		Visual:Toggle({Title = "ESP 仅显示存活", Default = M.ESP.onlyAlive, Callback = function(v) M.ESP.onlyAlive = v; M.refreshESP() end})
+		Visual:Toggle({Title = "人物轮廓（描边）", Default = M.ESP.outline, Callback = function(v) M.ESP.outline = v; M.refreshESP() end})
+		Visual:Toggle({Title = "轮廓填充", Default = M.ESP.fill, Callback = function(v) M.ESP.fill = v; M.refreshESP() end})
+		Visual:Toggle({Title = "碰撞箱（方块，默认关）", Default = M.ESP.box, Callback = function(v) M.ESP.box = v; M.refreshESP() end})
+		Visual:Dropdown({Title = "轮廓颜色", Values = {"红色", "黄色", "绿色", "蓝色", "紫色", "白色", "黑色", "青色", "橙色"}, Value = M.ESP.color, Callback = function(v) M.ESP.color = v; M.refreshESP() end})
+		Visual:Toggle({Title = "只显示可见目标", Default = M.ESP.visibleOnly, Callback = function(v) M.ESP.visibleOnly = v; M.refreshESP() end})
+		Visual:Toggle({Title = "只显示敌人（非同队）", Default = M.ESP.onlyEnemies, Callback = function(v) M.ESP.onlyEnemies = v; M.refreshESP() end})
 
-	local RangeSection = FPSTab:Section({Title = "范围", Icon = "scan", Opened = true})
-	local function applyRange(v)
-		v = tonumber(v) or 0
-		M.ESP.maxDistance = math.clamp(v, 0, 20000)
-		if M.refreshESP then pcall(M.refreshESP) end
-		M.saveProfile()
-	end
-	RangeSection:Toggle({
-		Title = "全图显示（不限制距离）",
-		Desc = "开启后不管多远都能看到；关掉后按下面的距离显示",
-		Default = (tonumber(M.ESP.maxDistance) or 0) <= 0,
-		Callback = function(v)
-			if v then applyRange(0) else applyRange(M.ESP.lastRange or 800) end
+		local PerfSection = FPSTab:Section({Title = "帧率", Icon = "activity", Opened = false})
+		local fpsGui, fpsLabel, fpsConn
+		local function stopFpsMeter()
+			if fpsConn then pcall(function() fpsConn:Disconnect() end); fpsConn = nil end
+			if fpsGui then pcall(function() fpsGui:Destroy() end); fpsGui = nil end
+			fpsLabel = nil
 		end
-	})
-	RangeSection:Slider({
-		Title = "显示距离（格）",
-		Value = {Min = 50, Max = 5000, Default = math.clamp(tonumber(M.ESP.maxDistance) or 800, 50, 5000)},
-		Step = 50,
-		Callback = function(v)
-			M.ESP.lastRange = v
-			applyRange(v)
+		local function startFpsMeter()
+			stopFpsMeter()
+			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+			if not parent then return end
+			fpsGui = Instance.new("ScreenGui")
+			fpsGui.Name = "AioveFPS"
+			fpsGui.ResetOnSpawn = false
+			fpsGui.DisplayOrder = 998
+			fpsGui.Parent = parent
+
+			local function makeLabel(y)
+				local l = Instance.new("TextLabel")
+				l.Size = UDim2.fromOffset(190, 22)
+				l.Position = UDim2.new(1, -200, 0, y)
+				l.BackgroundTransparency = 1
+				l.Font = Enum.Font.GothamBold
+				l.TextSize = 13
+				l.TextColor3 = Color3.fromRGB(120, 255, 160)
+				l.TextStrokeTransparency = 0.2
+				l.TextXAlignment = Enum.TextXAlignment.Center
+				l.Text = ""
+				l.Parent = fpsGui
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0, 6)
+				c.Parent = l
+				return l
+			end
+
+			fpsLabel = makeLabel(8)
+			local pingLabel = makeLabel(28)
+			local posLabel = makeLabel(48)
+			fpsLabel.Text = "FPS --"
+
+			local frames, elapsed = 0, 0
+			fpsConn = M.RunService.Heartbeat:Connect(function(dt)
+				frames = frames + 1
+				elapsed = elapsed + dt
+				if elapsed >= 0.5 then
+					local fps = math.floor(frames / elapsed + 0.5)
+					frames, elapsed = 0, 0
+					if fpsLabel then
+						fpsLabel.Text = string.format("FPS %d", fps)
+						if fps >= 50 then
+							fpsLabel.TextColor3 = Color3.fromRGB(120, 255, 160)
+						elseif fps >= 30 then
+							fpsLabel.TextColor3 = Color3.fromRGB(255, 210, 90)
+						else
+							fpsLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
+						end
+					end
+					-- 网络延迟
+					if pingLabel then
+						local ping = nil
+						pcall(function()
+							local stats = game:GetService("Stats")
+							ping = stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+						end)
+						if ping and tonumber(ping) then
+							local pv = math.floor(math.clamp(tonumber(ping), 0, 999))
+							pingLabel.Text = string.format("PING %d ms", pv)
+							if pv < 80 then
+								pingLabel.TextColor3 = Color3.fromRGB(120, 255, 160)
+							elseif pv < 180 then
+								pingLabel.TextColor3 = Color3.fromRGB(255, 210, 90)
+							else
+								pingLabel.TextColor3 = Color3.fromRGB(255, 110, 110)
+							end
+						else
+							pingLabel.Text = "PING --"
+						end
+					end
+					-- 当前坐标
+					if posLabel then
+						local _, _, root = M.GetCharacter(M.LocalPlayer)
+						if root then
+							local p = root.Position
+							posLabel.Text = string.format("X%d Y%d Z%d", math.floor(p.X), math.floor(p.Y), math.floor(p.Z))
+						else
+							posLabel.Text = "X-- Y-- Z--"
+						end
+					end
+				end
+			end)
 		end
-	})
-	M.makeNumberRow(RangeSection, "精确距离", 0, 20000, math.clamp(tonumber(M.ESP.maxDistance) or 0, 0, 20000), 100, function(v)
-		M.ESP.lastRange = (v > 0) and v or M.ESP.lastRange
-		applyRange(v)
-	end, 20000)
-	RangeSection:Paragraph({
-		Title = "当前生效",
-		Desc = "0 = 全图 · 其余为距离（格）。改完立即生效，不需要重开开关。"
-	})
+		PerfSection:Toggle({Title = "显示 FPS", Default = true, Callback = function(v)
+			if v then startFpsMeter() else stopFpsMeter() end
+		end})
+		pcall(startFpsMeter)
+		PerfSection:Paragraph({Title = "说明", Desc = "显示在屏幕右上角，颜色随帧率变化：绿 ≥50 / 黄 ≥30 / 红 <30。"})
 
-
-	local HitBoxSection = FPSTab:Section({Title = "攻击范围（碰撞箱）", Icon = "crosshair", Opened = true})
-	local function hbRefresh()
-		if M.refreshHitboxes then pcall(M.refreshHitboxes) end
-	end
-	HitBoxSection:Toggle({
-		Title = "启用碰撞箱放大",
-		Desc = "把对方所有肢体放大，让近战/射线类攻击打得到",
-		Default = M.HitboxConfig.active and true or false,
-		Callback = function(v)
-			M.HitboxConfig.active = v and true or false
+		local RangeSection = FPSTab:Section({Title = "范围", Icon = "scan", Opened = true})
+		local function applyRange(v)
+			v = tonumber(v) or 0
+			M.ESP.maxDistance = math.clamp(v, 0, 20000)
+			if M.refreshESP then pcall(M.refreshESP) end
 			M.saveProfile()
-			hbRefresh()
 		end
-	})
-	HitBoxSection:Slider({
-		Title = "碰撞箱大小",
-		Value = {Min = 2, Max = 40, Default = math.clamp(M.HitboxConfig.size, 2, 40)},
-		Step = 1,
-		Callback = function(v)
+		RangeSection:Toggle({
+			Title = "全图显示（不限制距离）",
+			Desc = "开启后不管多远都能看到；关掉后按下面的距离显示",
+			Default = (tonumber(M.ESP.maxDistance) or 0) <= 0,
+			Callback = function(v)
+				if v then applyRange(0) else applyRange(M.ESP.lastRange or 800) end
+			end
+		})
+		RangeSection:Slider({
+			Title = "显示距离（格）",
+			Value = {Min = 50, Max = 5000, Default = math.clamp(tonumber(M.ESP.maxDistance) or 800, 50, 5000)},
+			Step = 50,
+			Callback = function(v)
+				M.ESP.lastRange = v
+				applyRange(v)
+			end
+		})
+		M.makeNumberRow(RangeSection, "精确距离", 0, 20000, math.clamp(tonumber(M.ESP.maxDistance) or 0, 0, 20000), 100, function(v)
+			M.ESP.lastRange = (v > 0) and v or M.ESP.lastRange
+			applyRange(v)
+		end, 20000)
+		RangeSection:Paragraph({
+			Title = "当前生效",
+			Desc = "0 = 全图 · 其余为距离（格）。改完立即生效，不需要重开开关。"
+		})
+
+
+		local HitBoxSection = FPSTab:Section({Title = "攻击范围（碰撞箱）", Icon = "crosshair", Opened = true})
+		local function hbRefresh()
+			if M.refreshHitboxes then pcall(M.refreshHitboxes) end
+		end
+		HitBoxSection:Toggle({
+			Title = "启用碰撞箱放大",
+			Desc = "把对方所有肢体放大，让近战/射线类攻击打得到",
+			Default = M.HitboxConfig.active and true or false,
+			Callback = function(v)
+				M.HitboxConfig.active = v and true or false
+				M.saveProfile()
+				hbRefresh()
+			end
+		})
+		HitBoxSection:Slider({
+			Title = "碰撞箱大小",
+			Value = {Min = 2, Max = 40, Default = math.clamp(M.HitboxConfig.size, 2, 40)},
+			Step = 1,
+			Callback = function(v)
+				M.HitboxConfig.size = v
+				M.saveProfile()
+				hbRefresh()
+			end
+		})
+		M.makeNumberRow(HitBoxSection, "精确大小", 2, 80, math.clamp(M.HitboxConfig.size, 2, 80), 1, function(v)
 			M.HitboxConfig.size = v
 			M.saveProfile()
 			hbRefresh()
-		end
-	})
-	M.makeNumberRow(HitBoxSection, "精确大小", 2, 80, math.clamp(M.HitboxConfig.size, 2, 80), 1, function(v)
-		M.HitboxConfig.size = v
-		M.saveProfile()
-		hbRefresh()
-	end, 80)
-	HitBoxSection:Slider({
-		Title = "碰撞箱透明度",
-		Value = {Min = 0, Max = 1, Default = M.HitboxConfig.transparency},
-		Step = 0.05,
-		Callback = function(v) M.HitboxConfig.transparency = v; hbRefresh() end
-	})
-	HitBoxSection:Toggle({
-		Title = "队伍检测（不打自己队）",
-		Default = M.HitboxConfig.teamCheck and true or false,
-		Callback = function(v) M.HitboxConfig.teamCheck = v; hbRefresh() end
-	})
-	HitBoxSection:Toggle({
-		Title = "也作用于 NPC",
-		Default = M.HitboxConfig.affectNPC and true or false,
-		Callback = function(v) M.HitboxConfig.affectNPC = v; hbRefresh() end
-	})
-	HitBoxSection:Toggle({
-		Title = "只放大活人",
-		Default = M.HitboxConfig.checkCorpses and true or false,
-		Callback = function(v) M.HitboxConfig.checkCorpses = v; hbRefresh() end
-	})
-	HitBoxSection:Button({
-		Title = "刀战 / 决斗 一键预设",
-		Desc = "碰撞箱 7 格 + 命中距离钳制 12 格 + 关飞行/穿墙，专治刀战类游戏",
-		Icon = "crosshair",
-		Callback = function()
-			M.HitboxConfig.active = true
-			M.HitboxConfig.size = 7
-			M.HitboxConfig.transparency = 0.6
-			M.HitboxConfig.checkCorpses = true
-			M.HitboxConfig.teamCheck = false
-			if M.refreshHitboxes then pcall(M.refreshHitboxes) end
-
-			M.SwordGuard.enabled = true
-			M.SwordGuard.maxRange = 12
-			M.SwordGuard.Start()
-
-			-- 刀战图里飞行/穿墙最容易触发速度与穿墙检测，先关掉
-			M.PlayerConfig.flyEnabled = false
-			M.PlayerConfig.noclip = false
-			M.PlayerConfig.walkSpeed = 16
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({Title="刀战预设", Content="碰撞箱 7 格 · 命中钳制 12 格 · 已关飞行/穿墙", Duration=4})
-			end)
-		end
-	})
-	M.makeNumberRow(HitBoxSection, "命中距离上限（格）", 3, 60, 12, 1, function(v)
-		M.SwordGuard.maxRange = v
-		M.SwordGuard.enabled = true
-		M.SwordGuard.Start()
-	end, 60)
-	HitBoxSection:Paragraph({
-		Title = "刀战判定说明",
-		Desc = "刀战类游戏的命中流程一般是：客户端挥刀 → 远程上报『打到谁 + 命中坐标』→ 服务器验距离。\n所以「命中距离上限」是把上报坐标压回合法距离，服务器怎么算都不会超距。"
-	})
-	HitBoxSection:Paragraph({
-		Title = "说明",
-		Desc = "放大的是「对方」的判定体积（本地视角）。服务器按自己那套判定，所以能不能打中取决于游戏是否信任客户端 —— 近战/Touched/射线类通常有效，纯服务器命中判定无效。"
-	})
-
-	local CombatQuick = FPSTab:Section({Title = "战斗辅助", Icon = "crosshair", Opened = false})
-	CombatQuick:Toggle({Title = "自瞄", Default = M.AimConfig.enabled, Callback = function(v) M.AimConfig.enabled = v end})
-	CombatQuick:Toggle({Title = "自瞄 FOV", Default = M.AimConfig.showFov, Callback = function(v) M.AimConfig.showFov = v end})
-	CombatQuick:Toggle({Title = "队伍检测", Default = M.AimConfig.teamCheck, Callback = function(v) M.AimConfig.teamCheck = v end})
-	CombatQuick:Toggle({Title = "好友检测", Default = M.AimConfig.friendCheck, Callback = function(v) M.AimConfig.friendCheck = v end})
-	CombatQuick:Toggle({Title = "墙壁检测", Default = M.AimConfig.wallCheck, Callback = function(v) M.AimConfig.wallCheck = v end})
-	CombatQuick:Dropdown({Title = "瞄准部位", Values = {"头","胸","左手","右手","左腿","右腿"}, Value = M.AimConfig.targetPart, Callback = function(v) M.AimConfig.targetPart = v end})
-	M.makeNumberRow(CombatQuick, "FOV大小", 1, 500, M.AimConfig.fov, 1, function(v) M.AimConfig.fov = v end)
-	CombatQuick:Slider({Title = "平滑度", Value = {Min = 1, Max = 10, Default = math.floor(M.AimConfig.smoothness * 10)}, Step = 1, Callback = function(v) M.AimConfig.smoothness = v / 10 end})
-	CombatQuick:Dropdown({Title = "目标模式", Values = {"准心最近", "距离最近", "血量最低"}, Value = M.AimConfig.targetMode, Callback = function(v) M.AimConfig.targetMode = v end})
-	M.makeNumberRow(CombatQuick, "锁定距离", 10, 2000, M.AimConfig.maxDistance, 10, function(v) M.AimConfig.maxDistance = v end)
-	CombatQuick:Dropdown({Title = "FOV 颜色", Values = {"红色", "黄色", "绿色", "蓝色", "紫色", "白色", "黑色", "青色", "橙色"}, Value = M.AimConfig.color, Callback = function(v) M.AimConfig.color = v end})
-	CombatQuick:Slider({Title = "FOV 线宽", Value = {Min = 1, Max = 8, Default = M.AimConfig.fovThickness}, Step = 1, Callback = function(v) M.AimConfig.fovThickness = v end})
-	CombatQuick:Toggle({Title = "显示准心", Default = M.AimConfig.showCrosshair, Callback = function(v) M.AimConfig.showCrosshair = v end})
-	CombatQuick:Toggle({Title = "显示追踪线", Default = M.AimConfig.showTracer, Callback = function(v) M.AimConfig.showTracer = v end})
-	CombatQuick:Toggle({Title = "预判", Default = M.AimConfig.prediction, Callback = function(v) M.AimConfig.prediction = v end})
-	CombatQuick:Toggle({Title = "忽略死亡目标", Default = M.AimConfig.ignoreDead, Callback = function(v) M.AimConfig.ignoreDead = v end})
-
-
-	local OtherTab = M.mainWindow:Tab({
-		Title = "其他服务器脚本",
-		Icon = "gamepad-2",
-		Locked = false
-	})
-	local OtherSection = OtherTab:Section({
-		Title = "其他服务器脚本",
-		Opened = true
-	})
-
-	local function addOtherServerScript(parent, fileName, displayName)
-		parent:Button({
-			Title = displayName,
-			Desc = "Aiove · 独立源码：" .. fileName,
-			Icon = "play",
+		end, 80)
+		HitBoxSection:Slider({
+			Title = "碰撞箱透明度",
+			Value = {Min = 0, Max = 1, Default = M.HitboxConfig.transparency},
+			Step = 0.05,
+			Callback = function(v) M.HitboxConfig.transparency = v; hbRefresh() end
+		})
+		HitBoxSection:Toggle({
+			Title = "队伍检测（不打自己队）",
+			Default = M.HitboxConfig.teamCheck and true or false,
+			Callback = function(v) M.HitboxConfig.teamCheck = v; hbRefresh() end
+		})
+		HitBoxSection:Toggle({
+			Title = "也作用于 NPC",
+			Default = M.HitboxConfig.affectNPC and true or false,
+			Callback = function(v) M.HitboxConfig.affectNPC = v; hbRefresh() end
+		})
+		HitBoxSection:Toggle({
+			Title = "只放大活人",
+			Default = M.HitboxConfig.checkCorpses and true or false,
+			Callback = function(v) M.HitboxConfig.checkCorpses = v; hbRefresh() end
+		})
+		HitBoxSection:Button({
+			Title = "刀战 / 决斗 一键预设",
+			Desc = "碰撞箱 7 格 + 命中距离钳制 12 格 + 关飞行/穿墙，专治刀战类游戏",
+			Icon = "crosshair",
 			Callback = function()
-				runAioveModule(fileName, displayName)
-			end
-		})
-	end
+				M.HitboxConfig.active = true
+				M.HitboxConfig.size = 7
+				M.HitboxConfig.transparency = 0.6
+				M.HitboxConfig.checkCorpses = true
+				M.HitboxConfig.teamCheck = false
+				if M.refreshHitboxes then pcall(M.refreshHitboxes) end
 
-	addOtherServerScript(OtherSection, "01_Aiove_DOORS.lua", "封了 别怪我DOORS")
-	addOtherServerScript(OtherSection, "02_Aiove_GB.lua", "GB封了 别怪我")
-	addOtherServerScript(OtherSection, "03_Aiove_七日生存.lua", "七日生存")
-	addOtherServerScript(OtherSection, "04_Aiove_不要离开圈子.lua", "不要离开圈子")
-	addOtherServerScript(OtherSection, "05_Aiove_中国人能飞.lua", "中国人能飞")
-	addOtherServerScript(OtherSection, "06_Aiove_亡命速递.lua", "亡命速递")
-	addOtherServerScript(OtherSection, "07_Aiove_伐木大亨2.lua", "伐木大亨2")
-	addOtherServerScript(OtherSection, "08_Aiove_俄亥俄州.lua", "俄亥俄州")
-	addOtherServerScript(OtherSection, "09_Aiove_偷一个蛋.lua", "偷一个蛋")
-	addOtherServerScript(OtherSection, "10_Aiove_决斗场.lua", "决斗场")
-	addOtherServerScript(OtherSection, "11_Aiove_出售柠檬.lua", "出售柠檬")
-	addOtherServerScript(OtherSection, "12_Aiove_力量传奇.lua", "力量传奇")
-	addOtherServerScript(OtherSection, "13_Aiove_动物医院.lua", "动物医院")
-	addOtherServerScript(OtherSection, "14_Aiove_南极探险队.lua", "南极探险队")
-	addOtherServerScript(OtherSection, "15_Aiove_变形升级.lua", "变形升级")
-	addOtherServerScript(OtherSection, "16_Aiove_变身躲猫猫.lua", "变身躲猫猫")
-	addOtherServerScript(OtherSection, "17_Aiove_吃吃世界.lua", "吃吃世界")
-	addOtherServerScript(OtherSection, "18_Aiove_吃掉其他人来成长.lua", "吃掉其他人来成长")
-	addOtherServerScript(OtherSection, "19_Aiove_合成一个核弹.lua", "合成一个核弹")
-	addOtherServerScript(OtherSection, "20_Aiove_国人电梯.lua", "国人电梯")
-	addOtherServerScript(OtherSection, "21_Aiove_圣地亚哥边境.lua", "圣地亚哥边境")
-	addOtherServerScript(OtherSection, "22_Aiove_在末日中生存.lua", "在末日中生存")
-	addOtherServerScript(OtherSection, "23_Aiove_在超市生活一周.lua", "在超市生活一周")
-	addOtherServerScript(OtherSection, "24_Aiove_地铁冲浪.lua", "地铁冲浪")
-	addOtherServerScript(OtherSection, "25_Aiove_墨水游戏.lua", "墨水游戏")
-	addOtherServerScript(OtherSection, "26_Aiove_巨剑骑士.lua", "巨剑骑士")
-	addOtherServerScript(OtherSection, "27_Aiove_忍者传奇.lua", "忍者传奇")
-	addOtherServerScript(OtherSection, "28_Aiove_恶魔学.lua", "恶魔学")
-	addOtherServerScript(OtherSection, "29_Aiove_戒网瘾中心.lua", "戒网瘾中心")
-	addOtherServerScript(OtherSection, "30_Aiove_战斗砖块.lua", "战斗砖块")
-	addOtherServerScript(OtherSection, "31_Aiove_手枪竞技场.lua", "手枪竞技场")
-	addOtherServerScript(OtherSection, "32_Aiove_找出谁打了一巴掌.lua", "找出谁打了一巴掌")
-	addOtherServerScript(OtherSection, "33_Aiove_找到按钮.lua", "找到按钮")
-	addOtherServerScript(OtherSection, "34_Aiove_找到菜鸟的变形形态.lua", "找到菜鸟的变形形态")
-	addOtherServerScript(OtherSection, "35_Aiove_捕捉并驯服吧.lua", "捕捉并驯服吧")
-	addOtherServerScript(OtherSection, "36_Aiove_最强战场.lua", "最强战场")
-	addOtherServerScript(OtherSection, "37_Aiove_最终战场.lua", "最终战场")
-	addOtherServerScript(OtherSection, "38_Aiove_木筏101天生存.lua", "木筏101天生存")
-	addOtherServerScript(OtherSection, "39_Aiove_极速传奇.lua", "极速传奇")
-	addOtherServerScript(OtherSection, "40_Aiove_森林中的99夜.lua", "森林中的99夜")
-	addOtherServerScript(OtherSection, "41_Aiove_模仿者.lua", "模仿者")
-	addOtherServerScript(OtherSection, "42_Aiove_死亡避难所.lua", "死亡避难所")
-	addOtherServerScript(OtherSection, "43_Aiove_死铁轨.lua", "死铁轨")
-	addOtherServerScript(OtherSection, "44_Aiove_沉默的刺客.lua", "沉默的刺客")
-	addOtherServerScript(OtherSection, "45_Aiove_泰坦钓鱼.lua", "泰坦钓鱼")
-	addOtherServerScript(OtherSection, "46_Aiove_烤或死.lua", "烤或死")
-	addOtherServerScript(OtherSection, "47_Aiove_生存与杀手.lua", "生存与杀手")
-	addOtherServerScript(OtherSection, "48_Aiove_画我.lua", "画我")
-	addOtherServerScript(OtherSection, "49_Aiove_疯狂电梯.lua", "疯狂电梯")
-	addOtherServerScript(OtherSection, "50_Aiove_盲射.lua", "盲射")
-	addOtherServerScript(OtherSection, "51_Aiove_破坏者谜团2.lua", "破坏者谜团2")
-	addOtherServerScript(OtherSection, "52_Aiove_种植花园.lua", "种植花园")
-	addOtherServerScript(OtherSection, "53_Aiove_种植花园2.lua", "种植花园2")
-	addOtherServerScript(OtherSection, "54_Aiove_紧急汉堡.lua", "紧急汉堡")
-	addOtherServerScript(OtherSection, "55_Aiove_能量爆炸幸运方块.lua", "能量爆炸幸运方块")
-	addOtherServerScript(OtherSection, "56_Aiove_自然灾害.lua", "自然灾害")
-	addOtherServerScript(OtherSection, "57_Aiove_血腥的游乐场.lua", "血腥的游乐场")
-	addOtherServerScript(OtherSection, "58_Aiove_被遗弃.lua", "被遗弃")
-	addOtherServerScript(OtherSection, "59_Aiove_踢出幸运方块.lua", "踢出幸运方块")
-	addOtherServerScript(OtherSection, "60_Aiove_通用血布娃娃战斗.lua", "通用血布娃娃战斗")
-	addOtherServerScript(OtherSection, "61_Aiove_通缉.lua", "封了 别怪我 通缉")
-	addOtherServerScript(OtherSection, "62_Aiove_造船寻宝.lua", "造船寻宝")
-	addOtherServerScript(OtherSection, "63_Aiove_键盘速度逃脱.lua", "键盘速度逃脱")
-	addOtherServerScript(OtherSection, "64_Aiove_闪光.lua", "闪光")
-	addOtherServerScript(OtherSection, "65_Aiove_鲨口求生.lua", "鲨口求生")
+				M.SwordGuard.enabled = true
+				M.SwordGuard.maxRange = 12
+				M.SwordGuard.Start()
 
-
-	-- ===== 投稿反馈 =====
-	local FeedbackTab = M.mainWindow:Tab({
-		Title = "投稿反馈",
-		Icon = "message-circle",
-		Locked = false
-	})
-	local FeedbackSection = FeedbackTab:Section({Title = "投稿 / 反馈", Icon = "message-circle", Opened = true})
-	FeedbackSection:Paragraph({
-		Title = "说明",
-		Desc = "写下建议 / BUG / 想投稿的脚本名。点提交会保存到本地 AioveHUB_Feedback.txt 并复制到剪贴板，直接发给作者即可。"
-	})
-	local fbType = "反馈"
-	FeedbackSection:Dropdown({
-		Title = "类型",
-		Values = {"反馈", "投稿", "BUG", "建议"},
-		Value = "反馈",
-		Callback = function(v) fbType = tostring(v or "反馈") end
-	})
-	local fbContent = ""
-	FeedbackSection:Input({
-		Title = "内容",
-		Placeholder = "想说的话…",
-		Value = "",
-		Callback = function(t) fbContent = tostring(t or "") end
-	})
-	local fbContact = ""
-	FeedbackSection:Input({
-		Title = "联系方式（可选）",
-		Placeholder = "QQ / 群号",
-		Value = "",
-		Callback = function(t) fbContact = tostring(t or "") end
-	})
-	local fbEmail = tostring(M.settings.feedbackEmail or "")
-	FeedbackSection:Input({
-		Title = "收件邮箱（填了就自动发送）",
-		Desc = "走 formsubmit.co 免费转发，第一次需要去邮箱点一次确认",
-		Placeholder = "yourname@qq.com",
-		Value = fbEmail,
-		Callback = function(t)
-			fbEmail = tostring(t or ""):gsub("%s", "")
-			M.settings.feedbackEmail = fbEmail
-		end
-	})
-	FeedbackSection:Button({
-		Title = "提交",
-		Icon = "send",
-		Callback = function()
-			local body = string.format("【Aiove HUB %s】%s\n时间：%s\n联系方式：%s",
-				fbType, fbContent ~= "" and fbContent or "（空）",
-				os.date("%Y-%m-%d %H:%M:%S"),
-				fbContact ~= "" and fbContact or "未填写")
-			local saved = pcall(function()
-				local old = ""
-				pcall(function() old = readfile("AioveHUB_Feedback.txt") or "" end)
-				writefile("AioveHUB_Feedback.txt", old .. "\n" .. body .. "\n")
-			end)
-			if type(setclipboard) == "function" then pcall(setclipboard, body) end
-
-			local mailInfo = ""
-			if fbEmail and fbEmail ~= "" and string.find(fbEmail, "@", 1, true) then
-				local payload = M.HttpService:JSONEncode({
-					_subject = "Aiove HUB " .. fbType,
-					message = body,
-					_captcha = "false",
-					_template = "table",
-				})
-				local okSend = M.httpPost("https://formsubmit.co/ajax/" .. fbEmail, payload)
-				mailInfo = okSend and "，已自动发送到邮箱" or "，邮箱发送失败（见下）"
-			end
-
-			pcall(function()
-				M.WindUI:Notify({
-					Title = "投稿反馈",
-					Content = (saved and "已保存并复制到剪贴板" or "已复制到剪贴板") .. mailInfo,
-					Duration = 4,
-				})
-			end)
-		end
-	})
-	FeedbackSection:Button({
-		Title = "作者联系方式",
-		Icon = "user",
-		Callback = function()
-			pcall(function() M.WindUI:Notify({Title="作者", Content="QQ 3593722551", Duration=4}) end)
-		end
-	})
-
-	local ExecuteTab = M.mainWindow:Tab({
-		Title = "执行其它脚本",
-		Icon = "terminal",
-		Locked = false
-	})
-
-	-- ===== 绕过反作弊（独立页，放在「执行其它脚本」下面）=====
-	local BypassTab = M.mainWindow:Tab({
-		Title = "绕过反作弊",
-		Icon = "shield",
-		Locked = false
-	})
-	local AcSection = BypassTab:Section({Title = "绕过反作弊", Icon = "shield", Opened = true})
-	AcSection:Paragraph({
-		Title = "［基础七项］常开 · 不可关闭",
-		Desc = "① 过滤可疑远程上报（anticheat / flag / detect / report…）\n② 关停本地反作弊 LocalScript\n③ GUI 隐身（悬浮窗收进 gethui，主面板保留）\n④ 自建实例随机命名（物理体 / ESP / 标点）\n⑤ 启动不创建多余 GUI（哨兵按需）\n⑥ 关闭时自动清理自建对象\n⑦ 游戏保护（只禁用不销毁对方脚本、退出还原数值、限制瞬移频率）\n⑧ 防护 data 检查（定期清除 ac/flag/detect 标记）\n⑨ 防踢 / 防封（拦截本地踢人调用与带 kick/ban 字样的远程）"
-	})
-	AcSection:Button({
-		Title = "［FPS预设］一键低风险",
-		Desc = "零痕迹 + gethui + 不做全图扫描（不延迟，启动不受影响）",
-		Icon = "crosshair",
-		Callback = function()
-			M.settings.safeMode = true
-			M.settings.stealthStart = false
-			M.settings.stealthDelay = 0
-			M.settings.stealthGethui = true
-			M.settings.stealthScan = false
-			M.AC.extra = false
-			for k in pairs(M.AC.flags) do M.AC.flags[k] = false end
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({Title="FPS 预设", Content="已应用：零痕迹 + gethui，启动速度不受影响", Duration=4})
-			end)
-		end
-	})
-	AcSection:Toggle({
-		Title = "［全局保护］推荐开启",
-		Desc = "任何功能生效时都自动：抢网络所有权 / 限速 / 清掉游戏挂你身上的标记",
-		Default = (M.settings.guardOn == nil) and true or (M.settings.guardOn and true or false),
-		Callback = function(v)
-			M.settings.guardOn = v and true or false
-			M.Guard.enabled = M.settings.guardOn
-			if v then M.Guard.Start() else M.Guard.Stop() end
-			M.saveProfile()
-		end
-	})
-	M.makeNumberRow(AcSection, "移动速度上限", 1, 1000, tonumber(M.settings.guardWalk) or 300, 10, function(v)
-		M.settings.guardWalk = v
-		M.Guard.maxWalkSpeed = v
-		M.saveProfile()
-	end)
-	M.makeNumberRow(AcSection, "飞行速度上限", 10, 2500, tonumber(M.settings.guardFly) or 600, 10, function(v)
-		M.settings.guardFly = v
-		M.Guard.maxFlySpeed = v
-		M.saveProfile()
-	end)
-	AcSection:Toggle({
-		Title = "［零痕迹］推荐",
-		Desc = "不 hook __namecall、不扫描/销毁别的脚本、不动 GUI 归属。关掉才会启用基础三项的主动行为",
-		Default = M.AC.IsSafeMode(),
-		Callback = function(v)
-			M.settings.safeMode = (not v)
-			M.saveProfile()
-			if v then
-				M.AC.enabled = true
-			else
-				M.AC.Enable(true)
-			end
-			pcall(function()
-				M.WindUI:Notify({
-					Title = "绕过反作弊",
-					Content = v and "已切到零痕迹：只保留被动功能" or "已启用主动拦截（特征更明显）",
-					Duration = 3,
-				})
-			end)
-		end
-	})
-	AcSection:Toggle({
-		Title = "［隐身］延迟出界面",
-		Desc = "执行后先不出任何 UI，等到设定时间再显示，避开刚注入就被扫",
-		Default = M.settings.stealthStart and true or false,
-		Callback = function(v)
-			M.settings.stealthStart = v and true or false
-			if v and not (tonumber(M.settings.stealthDelay) or 0) > 0 then
-				M.settings.stealthDelay = 5
-			end
-			M.saveProfile()
-		end
-	})
-	AcSection:Slider({
-		Title = "［隐身］延迟秒数",
-		Value = {Min = 0, Max = 60, Default = math.clamp(tonumber(M.settings.stealthDelay) or 0, 0, 60)},
-		Step = 1,
-		Callback = function(v)
-			M.settings.stealthDelay = math.clamp(tonumber(v) or 0, 0, 60)
-			M.saveProfile()
-		end
-	})
-	AcSection:Toggle({
-		Title = "［GUI］放进 gethui",
-		Desc = "面板不再出现在 PlayerGui，降低被遍历发现概率",
-		Default = M.settings.stealthGethui and true or false,
-		Callback = function(v)
-			M.settings.stealthGethui = v and true or false
-			M.saveProfile()
-			if M.createFallbackUI then
-				if M.fallbackGui then pcall(function() M.fallbackGui:Destroy() end); M.fallbackGui = nil end
-				M.createFallbackUI()
-			end
-		end
-	})
-	AcSection:Toggle({
-		Title = "［扫描］关停检测脚本",
-		Desc = "遍历整个 game，禁用名字含 anticheat/guard/detect/protect 的脚本",
-		Default = M.settings.stealthScan and true or false,
-		Callback = function(v)
-			M.settings.stealthScan = v and true or false
-			M.saveProfile()
-			if v then pcall(M.AC.DisableLocalChecks) end
-		end
-	})
-	AcSection:Toggle({
-		Title = "［总防回拉］速度+传送+所有权",
-		Desc = "一键开启三项回拉保护，关掉则全部关闭",
-		Default = (M.AC.flags.speedFix and M.AC.flags.teleportFix and M.AC.flags.keepOwner) and true or false,
-		Callback = function(v) M.AC.SetMasterRubberband(v) end
-	})
-	AcSection:Toggle({
-		Title = "［终极］防拉回（飞行被拉回 / 半路暴毙）",
-		Desc = "飞行期间不插手，只在落地移动被拉回时纠正（0.6 秒冷却）；非飞行掉血可抢救一次",
-		Default = (M.settings.ultra == true),
-		Callback = function(v)
-			M.settings.ultra = v and true or false
-			M.Ultra.enabled = v and true or false
-			if v then M.Ultra.Start() else M.Ultra.Stop() end
-			M.saveProfile()
-		end
-	})
-	AcSection:Paragraph({
-		Title = "［终极］统计",
-		Desc = "已纠正拉回 " .. tostring(M.Ultra.corrections or 0) .. " 次 · 掉血抢救 " .. tostring(M.Ultra.saves or 0) .. " 次"
-	})
-	AcSection:Toggle({
-		Title = "［锁血］不死（血量顶满 + 禁死亡状态）",
-		Desc = "客户端结算伤害的游戏里完全锁死；纯服务器判定的游戏只能保本地视角。开启后本地血量显示为天文数字属正常",
-		Default = (M.settings.godMode == true),
-		Callback = function(v)
-			M.settings.godMode = v and true or false
-			M.God.enabled = v and true or false
-			if v then M.God.Start() else M.God.Stop() end
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({Title="锁血", Content = v and "已开启（切角色后自动续上）" or "已关闭", Duration = 3})
-			end)
-		end
-	})
-	AcSection:Paragraph({
-		Title = "［刀战］统计",
-		Desc = "已拦截踢人调用 " .. tostring(M.KickGuard.blocked or 0) .. " 次 · 清除 data 标记 " .. tostring(M.DataGuard.cleaned or 0) .. " 个"
-	})
-	AcSection:Toggle({
-		Title = "［额外］总开关（默认关）",
-		Default = M.AC.extra,
-		Callback = function(v) M.AC.SetExtra(v) end
-	})
-	local ExtraFlagList = {
-		{ key = "speedProtect", title = "［速度］跳跃保护", desc = "被游戏改回就锁回去" },
-		{ key = "speedFix", title = "［防回拉］速度", desc = "记住自己的移速/跳跃力，服务器改掉立刻写回" },
-		{ key = "loopDisable", title = "［清理］反作弊脚本", desc = "每 2 秒重新扫描并禁用" },
-		{ key = "hideGuis", title = "［隐身］悬浮窗", desc = "自建 GUI 全部收进 gethui" },
-		{ key = "teleportFix", title = "［回拉］位置纠正", desc = "被服务器拉回时补回原位" },
-		{ key = "stripMarks", title = "［标记］清理身上", desc = "销毁游戏挂在你角色上的高亮/标签" },
-		{ key = "keepOwner", title = "［所有权］保持", desc = "每帧抢回角色物理控制权" },
-		{ key = "muteTelemetry", title = "［遥测］屏蔽上报", desc = "拦截 log/stats/telemetry 类远程" },
-		{ key = "antiKick", title = "［踢人］拦截远程", desc = "名字/参数里带 kick、ban 的远程直接丢弃" },
-		{ key = "hideCharacter", title = "［名称］角色随机", desc = "把自己的角色模型改名，降低被脚本检索概率" },
-	}
-	for _, item in ipairs(ExtraFlagList) do
-		AcSection:Toggle({
-			Title = item.title,
-			Desc = item.desc,
-			Default = M.AC.flags[item.key] and true or false,
-			Callback = function(v) M.AC.SetFlag(item.key, v) end
-		})
-	end
-	AcSection:Button({
-		Title = "［全开］额外绕过",
-		Icon = "check",
-		Callback = function()
-			M.AC.SetAllExtra(true)
-			pcall(function() M.WindUI:Notify({Title="绕过反作弊", Content="额外项已全部开启", Duration=2}) end)
-		end
-	})
-	AcSection:Button({
-		Title = "［全关］额外绕过",
-		Icon = "x",
-		Callback = function()
-			M.AC.SetAllExtra(false)
-			pcall(function() M.WindUI:Notify({Title="绕过反作弊", Content="额外项已全部关闭", Duration=2}) end)
-		end
-	})
-
-	-- ===== 恶魔😈（左栏独立页，排在「绕过反作弊」下面）=====
-	local DemonTab = M.mainWindow:Tab({
-		Title = "恶魔😈",
-		Icon = "flame",
-		Locked = false
-	})
-	local DemonSection = DemonTab:Section({Title = "恶魔😈", Icon = "flame", Opened = true})
-	DemonSection:Paragraph({
-		Title = "恶魔模式",
-		Desc = "把所有绕过项一次性拉满，并每 3 秒强制重新应用。效果最强，但特征也最明显，容易被判定。仅在其它方式都无效时使用。"
-	})
-	DemonSection:Toggle({
-		Title = "关闭游戏保护（激进）",
-		Desc = "关掉后：对方反作弊脚本会被直接销毁、不再还原数值、不再限制瞬移频率",
-		Default = (M.GameGuard.enabled == false),
-		Callback = function(v)
-			M.settings.aggressive = v and true or false
-			M.GameGuard.enabled = not v
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({
-					Title = "恶魔😈",
-					Content = v and "已关闭游戏保护：会直接销毁对方脚本" or "已恢复游戏保护：只禁用不销毁",
-					Duration = 3,
-				})
-			end)
-		end
-	})
-	DemonSection:Toggle({
-		Title = "恶魔模式（全开 · 高检测风险）",
-		Default = M.settings.demonMode and true or false,
-		Callback = function(v) M.AC.SetDemon(v) end
-	})
-	DemonSection:Button({
-		Title = "立即强制生效一次",
-		Icon = "zap",
-		Callback = function()
-			for k in pairs(M.AC.flags) do M.AC.flags[k] = true end
-			M.AC.extra = true
-			M.AC.Enable(true)
-			pcall(M.AC.DisableLocalChecks)
-			M.AC.Refresh()
-			pcall(function()
-				M.WindUI:Notify({Title="恶魔😈", Content="已强制应用全部绕过项", Duration=3})
-			end)
-		end
-	})
-	DemonSection:Paragraph({
-		Title = "影响他人",
-		Desc = "目标沿用「通用 → 传送」里选中的玩家。多数游戏由服务器掌管物理，只有能抢到网络所有权时才真正生效。"
-	})
-	DemonSection:Button({
-		Title = "甩飞目标",
-		Icon = "wind",
-		Callback = function()
-			local ok, msg = M.Grief.fling()
-			pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
-		end
-	})
-	DemonSection:Button({
-		Title = "冻结目标",
-		Icon = "snowflake",
-		Callback = function()
-			local ok, msg = M.Grief.freeze()
-			pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
-		end
-	})
-	DemonSection:Button({
-		Title = "解除冻结",
-		Icon = "sun",
-		Callback = function()
-			M.Grief.unfreeze()
-			pcall(function() M.WindUI:Notify({Title="恶魔😈", Content="已解除冻结", Duration=2}) end)
-		end
-	})
-	DemonSection:Button({
-		Title = "把目标拉到手边",
-		Icon = "magnet",
-		Callback = function()
-			local ok, msg = M.Grief.pull()
-			pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
-		end
-	})
-	DemonSection:Button({
-		Title = "隐藏 / 显示目标",
-		Icon = "eye-off",
-		Callback = function()
-			M.Grief._hidden = not M.Grief._hidden
-			local ok, msg = M.Grief.vanish(M.Grief._hidden)
-			pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
-		end
-	})
-	DemonSection:Paragraph({
-		Title = "当前统计",
-		Desc = "拦截可疑远程：" .. tostring(M.AC.blocked) .. " 次"
-	})
-	-- ============================================================
-	-- ===== 扩展包 A 档（全部纯客户端，不新增逐帧循环）=====
-	-- ============================================================
-	M.Ext = M.Ext or {}
-	M.Ext.version = "1.0"
-	M.Ext.logs = {}
-	M.Ext.logCap = 300
-	M.Ext.white = M.Ext.white or {}
-	M.Ext.friends = M.Ext.friends or {}
-	M.Ext.cool = {}
-	M.Ext.coolDefault = 350
-	M.Ext.lastHealth = nil
-	M.Ext.healthWarn = false
-	M.Ext.sessionStart = os.clock()
-	M.Ext.tickCount = 0
-	M.Ext.presets = M.Ext.presets or {}
-	M.Ext.selfCheckCache = nil
-	M.Ext.uiScale = tonumber(M.settings.extUiScale) or 1
-
-	function M.Ext.log(tag, msg)
-		pcall(function()
-			local line = string.format("[%s] %s  %s", os.date("%H:%M:%S"), tostring(tag), tostring(msg))
-			table.insert(M.Ext.logs, 1, line)
-			while #M.Ext.logs > M.Ext.logCap do
-				table.remove(M.Ext.logs)
-			end
-		end)
-	end
-
-	function M.Ext.notify(title, content)
-		pcall(function()
-			M.WindUI:Notify({ Title = tostring(title), Content = tostring(content), Duration = 3 })
-		end)
-	end
-
-	-- 参数钳制：任何拿来当数字用的值都过这一层，杜绝 NaN / inf / 越界
-	function M.Ext.clamp(v, min, max, def)
-		local n = tonumber(v)
-		if not n or n ~= n then
-			return def or min
-		end
-		if n == math.huge then return max end
-		if n == -math.huge then return min end
-		if n < min then n = min end
-		if n > max then n = max end
-		return n
-	end
-
-	-- 冷却防抖：同名调用在 ms 毫秒内直接丢弃，防止远程刷太猛被踢
-	function M.Ext.coolOk(name, ms)
-		local now = os.clock() * 1000
-		local last = M.Ext.cool[name]
-		local gap = tonumber(ms) or M.Ext.coolDefault
-		if last and (now - last) < gap then
-			return false
-		end
-		M.Ext.cool[name] = now
-		return true
-	end
-
-	-- 白名单 / 好友
-	function M.Ext.isWhite(name)
-		local n = tostring(name or "")
-		for _, v in pairs(M.Ext.white) do
-			if v == n then return true end
-		end
-		return false
-	end
-
-	function M.Ext.toggleWhite(name)
-		local n = tostring(name or "")
-		if n == "" then return false end
-		if M.Ext.isWhite(n) then
-			for i = #M.Ext.white, 1, -1 do
-				if M.Ext.white[i] == n then table.remove(M.Ext.white, i) end
-			end
-			return false
-		end
-		table.insert(M.Ext.white, n)
-		return true
-	end
-
-	function M.Ext.isFriend(player)
-		if not player then return false end
-		pcall(function()
-			if M.Ext.friends[tostring(player.UserId)] then return end
-		end)
-		return M.Ext.friends[tostring(player.UserId)] == true
-	end
-
-	-- 自检报告
-	function M.Ext.selfCheck()
-		local rows = {}
-		local function add(name, ok, note)
-			table.insert(rows, { name = name, ok = ok and true or false, note = note or "" })
-		end
-		add("WindUI 界面库", M.WindUI ~= nil, M.WindUI and "已就绪" or "未加载（走兼容面板）")
-		add("PlayerGui", M.LocalPlayer ~= nil and M.LocalPlayer:FindFirstChildOfClass("PlayerGui") ~= nil, "界面父级")
-		add("HttpService", type(M.HttpService) == "userdata", "JSON 编解码")
-		add("反作弊模块", type(M.AC) == "table", "绕过反作弊")
-		add("飞行模块", type(M.Ultra) == "table", "飞行 V1/V2")
-		add("ESP 模块", type(M.ESP) == "table", "透视")
-		add("配置保存", type(M.saveProfile) == "function", "自动存盘")
-		add("文件写入", type(writefile) == "function", "日志/配置")
-		add("剪贴板", type(setclipboard) == "function", "导出配置")
-		M.Ext.selfCheckCache = rows
-		return rows
-	end
-
-	-- 异常恢复标记：启动写、正常关闭删，下次启动有残留就提示
-	function M.Ext.markBoot()
-		pcall(function()
-			if type(writefile) == "function" then
-				writefile("AioveRunning.flag", tostring(os.time()))
-			end
-		end)
-	end
-
-	function M.Ext.clearBoot()
-		pcall(function()
-			if type(delfile) == "function" then
-				delfile("AioveRunning.flag")
-			end
-		end)
-	end
-
-	function M.Ext.checkCrash()
-		local left = nil
-		pcall(function()
-			if type(isfile) == "function" and isfile("AioveRunning.flag") then
-				left = true
-			end
-		end)
-		return left
-	end
-
-	-- 配置导出 / 导入
-	function M.Ext.exportConfig()
-		local ok, text = pcall(function()
-			local snap = {
-				settings = M.settings,
-				esp = M.ESP,
-				ext = { white = M.Ext.white, uiScale = M.Ext.uiScale },
-			}
-			return M.HttpService:JSONEncode(snap)
-		end)
-		if ok then return text end
-		return ""
-	end
-
-	function M.Ext.importConfig(text)
-		local ok, snap = pcall(function()
-			return M.HttpService:JSONDecode(tostring(text or ""))
-		end)
-		if not ok or type(snap) ~= "table" then
-			return false, "内容不是合法 JSON"
-		end
-		pcall(function()
-			if type(snap.settings) == "table" then
-				for k, v in pairs(snap.settings) do
-					if type(v) ~= "table" then M.settings[k] = v end
-				end
-			end
-			if type(snap.esp) == "table" and type(M.ESP) == "table" then
-				for k, v in pairs(snap.esp) do
-					if type(v) ~= "table" then M.ESP[k] = v end
-				end
-			end
-			if type(snap.ext) == "table" then
-				if type(snap.ext.white) == "table" then M.Ext.white = snap.ext.white end
-				M.Ext.uiScale = M.Ext.clamp(snap.ext.uiScale, 0.6, 1.6, 1)
-			end
-			if type(M.saveProfile) == "function" then M.saveProfile() end
-		end)
-		return true
-	end
-
-	-- 安全模式：把所有高危项拉回默认
-	function M.Ext.safeMode()
-		local done = {}
-		pcall(function()
-			if type(M.stopAntiFly) == "function" then M.stopAntiFly(); table.insert(done, "防回拉飞行") end
-		end)
-		pcall(function()
-			if type(M.Ultra) == "table" and type(M.Ultra.Stop) == "function" then M.Ultra.Stop() end
-		end)
-		pcall(function()
-			if type(M.God) == "table" and type(M.God.Stop) == "function" then M.God.Stop() end
-		end)
-		pcall(function()
-			if type(M.AC) == "table" and type(M.AC.SetDemon) == "function" then M.AC.SetDemon(false) end
-		end)
-		pcall(function()
-			if M.PlayerConfig then
+				-- 刀战图里飞行/穿墙最容易触发速度与穿墙检测，先关掉
+				M.PlayerConfig.flyEnabled = false
 				M.PlayerConfig.noclip = false
-				M.PlayerConfig.flyAntiEnabled = false
-			end
-		end)
-		pcall(function()
-			local hum = M.LocalPlayer and M.LocalPlayer.Character and M.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-			if hum then hum.WalkSpeed = 16; hum.JumpPower = 50 end
-		end)
-		pcall(function()
-			if type(M.saveProfile) == "function" then M.saveProfile() end
-		end)
-		return done
-	end
-
-	-- 预设分组（按 PlaceId）
-	function M.Ext.placeKey()
-		local ok, id = pcall(function() return tostring(game.PlaceId) end)
-		if ok and id and id ~= "" then return id end
-		return "unknown"
-	end
-
-	function M.Ext.savePreset()
-		local key = M.Ext.placeKey()
-		local ok, snap = pcall(function()
-			local t = { settings = {} }
-			for k, v in pairs(M.settings) do
-				if type(v) ~= "table" then t.settings[k] = v end
-			end
-			return t
-		end)
-		if ok then
-			M.Ext.presets[key] = snap
-			M.Ext.notify("预设", "已保存当前配置到地图 " .. key)
-		else
-			M.Ext.notify("预设", "保存失败")
-		end
-	end
-
-	function M.Ext.loadPreset()
-		local key = M.Ext.placeKey()
-		local snap = M.Ext.presets[key]
-		if not snap then
-			M.Ext.notify("预设", "地图 " .. key .. " 还没有保存过配置")
-			return
-		end
-		pcall(function()
-			if type(snap.settings) == "table" then
-				for k, v in pairs(snap.settings) do
-					if type(v) ~= "table" then M.settings[k] = v end
-				end
-			end
-			if type(M.saveProfile) == "function" then M.saveProfile() end
-		end)
-		M.Ext.notify("预设", "已加载地图 " .. key .. " 的配置（部分项需重开面板生效）")
-	end
-
-	-- 功能索引（搜索 / 依赖检查共用）
-	M.Ext.index = {
-		{ key = "飞行", page = "通用 · 飞行与移动" },
-		{ key = "飞车", page = "通用 · 飞车" },
-		{ key = "穿墙", page = "通用 · 飞行与移动" },
-		{ key = "传送", page = "通用 · 传送" },
-		{ key = "标点", page = "通用 · 标点传送" },
-		{ key = "玩家功能", page = "通用 · 玩家功能" },
-		{ key = "网络", page = "通用 · 网络 / 服务器" },
-		{ key = "透视", page = "FPS · 视觉" },
-		{ key = "ESP", page = "FPS · 视觉" },
-		{ key = "范围", page = "FPS · 范围" },
-		{ key = "碰撞箱", page = "FPS · 攻击范围（碰撞箱）" },
-		{ key = "帧率", page = "FPS · 帧率" },
-		{ key = "锁血", page = "绕过反作弊" },
-		{ key = "防踢", page = "绕过反作弊" },
-		{ key = "数据防护", page = "绕过反作弊" },
-		{ key = "恶魔", page = "恶魔😈" },
-		{ key = "甩飞", page = "恶魔😈" },
-		{ key = "冻结", page = "恶魔😈" },
-		{ key = "配置", page = "信息 · 设置" },
-		{ key = "公告", page = "信息" },
-	}
-
-	function M.Ext.search(word)
-		local w = tostring(word or ""):lower()
-		if w == "" then return "输入关键词" end
-		local hit = {}
-		for _, item in ipairs(M.Ext.index) do
-			if string.find(string.lower(item.key), w, 1, true) then
-				table.insert(hit, item.key .. " → " .. item.page)
-			end
-		end
-		if #hit == 0 then return "没有匹配项" end
-		return table.concat(hit, " ｜ ")
-	end
-
-	-- 依赖检查：前置没开就提示
-	M.Ext.deps = {
-		{ name = "飞行", need = "防回拉", check = function() return M.PlayerConfig and M.PlayerConfig.flyAntiEnabled end },
-		{ name = "碰撞箱", need = "ESP 打开", check = function() return M.ESP and M.ESP.enabled end },
-		{ name = "恶魔模式", need = "绕过反作弊", check = function() return M.AC ~= nil end },
-	}
-
-	function M.Ext.checkDeps()
-		local miss = {}
-		for _, d in ipairs(M.Ext.deps) do
-			local ok = false
-			pcall(function() ok = d.check() end)
-			if not ok then table.insert(miss, d.name .. " 需要先开 " .. d.need) end
-		end
-		if #miss == 0 then return "全部前置已满足" end
-		return table.concat(miss, " ｜ ")
-	end
-
-	-- 使用统计
-	function M.Ext.statsText()
-		local sec = math.floor(os.clock() - M.Ext.sessionStart)
-		local mm = math.floor(sec / 60)
-		local ss = sec % 60
-		local players = 0
-		pcall(function() players = #M.Players:GetPlayers() end)
-		return string.format("本次 %02d:%02d ｜ 在线 %d ｜ 日志 %d 条 ｜ 冷却拦截 %d 次",
-			mm, ss, players, #M.Ext.logs, M.Ext.coolHits or 0)
-	end
-
-	-- 1 秒轻量循环（只做字符串比较和一次 ping 读取）
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			M.Ext.tickCount = M.Ext.tickCount + 1
-			-- 血量突变告警
-			pcall(function()
-				local ch = M.LocalPlayer and M.LocalPlayer.Character
-				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-				if hum then
-					local hp = hum.Health
-					local last = M.Ext.lastHealth
-					if last and hp < last - 10 and not M.Ext.healthWarn then
-						M.Ext.healthWarn = true
-						M.Ext.notify("血量告警", string.format("%d → %d", math.floor(last), math.floor(hp)))
-						task.delay(3, function() M.Ext.healthWarn = false end)
-					end
-					M.Ext.lastHealth = hp
-				end
-			end)
-			-- 延迟自适应（每 5 秒一次）
-			if M.Ext.latencyAuto and M.Ext.tickCount % 5 == 0 then
-				pcall(function()
-					local ping = tonumber(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
-					if ping and M.ESP then
-						if ping > 200 then
-							M.ESP.maxDistance = 150
-						else
-							M.ESP.maxDistance = 1000
-						end
-					end
-				end)
-			end
-			-- ===== B 档：全部受开关控制，关闭时只做一次布尔判断 =====
-			pcall(function()
-				-- 玩家轨迹
-				if M.Ext.track then
-					M.Ext.trackBuf = M.Ext.trackBuf or {}
-					for _, p in ipairs(M.Players:GetPlayers()) do
-						if p ~= M.LocalPlayer and p.Character then
-							local hrp = p.Character:FindFirstChild("HumanoidRootPart")
-							if hrp then
-								local pos = hrp.Position
-								table.insert(M.Ext.trackBuf, string.format("%s %d,%d,%d", p.Name, math.floor(pos.X), math.floor(pos.Y), math.floor(pos.Z)))
-								while #M.Ext.trackBuf > 400 do table.remove(M.Ext.trackBuf, 1) end
-							end
-						end
-					end
-				end
-				-- 反挂机微动
-				if M.Ext.antiIdle and M.Ext.tickCount % 20 == 0 then
-					if M.Ext.coolOk("idle", 15000) then
-						local ch = M.LocalPlayer.Character
-						local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-						if hrp then
-							hrp.CFrame = hrp.CFrame * CFrame.new(math.random(-2, 2) * 0.05, 0, math.random(-2, 2) * 0.05)
-						end
-					end
-				end
-				-- 附近物品提示
-				if M.Ext.nearby and M.Ext.tickCount % 3 == 0 then
-					local ch = M.LocalPlayer.Character
-					local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-					if hrp then
-						local n = 0
-						for _, obj in ipairs(workspace:GetDescendants()) do
-							if n >= 8 then break end
-							if obj:IsA("Tool") then
-								local handle = obj:FindFirstChild("Handle")
-								if handle and (handle.Position - hrp.Position).Magnitude < 60 then
-									M.Ext.log("附近", obj.Name)
-									n = n + 1
-								end
-							end
-						end
-					end
-				end
-				-- 命中预测（只算提示，不开火）
-				if M.Ext.hitPredict and M.Ext.tickCount % 2 == 0 then
-					local cam = workspace.CurrentCamera
-					local target = M.SelectedPlayer
-					if cam and target and target.Character then
-						local hrp = target.Character:FindFirstChild("HumanoidRootPart")
-						if hrp then
-							local dist = (hrp.Position - cam.CFrame.Position).Magnitude
-							local ping = 0
-							pcall(function()
-								ping = tonumber(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()) or 0
-							end)
-							local lead = dist / 300 * (ping / 1000)
-							if lead > 0.5 then
-								M.Ext.log("预判", string.format("%s 距离 %.0f 建议提前 %.2f 秒", target.Name, dist, lead))
-							end
-						end
-					end
-				end
-			end)
-			if M.Ext.tickCount % 30 == 0 then
-				M.Ext.log("tick", M.Ext.statsText())
-			end
-		end
-	end)
-
-	-- ===== 扩展页 UI =====
-	function M.buildExtTab(ExtTab)
-		local EX = M.Ext
-
-		local sec1 = ExtTab:Section({ Title = "快捷与安全", Icon = "shield", Opened = true })
-		sec1:Paragraph({
-			Title = "扩展包 v" .. EX.version,
-			Desc = "全部为纯客户端功能，不新增逐帧循环，不影响帧率。"
-		})
-		sec1:Button({
-			Title = "一键安全模式（拉回默认值）",
-			Icon = "power",
-			Callback = function()
-				local done = EX.safeMode()
-				EX.log("安全模式", "已执行")
-				EX.notify("安全模式", "已恢复：" .. (#done > 0 and table.concat(done, "、") or "基础数值"))
-			end
-		})
-		sec1:Button({
-			Title = "运行启动自检",
-			Icon = "activity",
-			Callback = function()
-				local rows = EX.selfCheck()
-				local bad = 0
-				for _, r in ipairs(rows) do if not r.ok then bad = bad + 1 end end
-				EX.notify("自检", string.format("%d 项检查，%d 项异常", #rows, bad))
-				for _, r in ipairs(rows) do
-					EX.log("自检", r.name .. (r.ok and " ✓ " or " ✗ ") .. r.note)
-				end
-			end
-		})
-		sec1:Button({
-			Title = "检查功能前置依赖",
-			Icon = "link",
-			Callback = function()
-				EX.notify("依赖检查", EX.checkDeps())
-			end
-		})
-		sec1:Toggle({
-			Title = "延迟自适应（ping > 200 自动降 ESP 范围）",
-			Desc = "高延迟时减少绘制，避免掉帧与误判",
-			Default = EX.latencyAuto and true or false,
-			Callback = function(v)
-				EX.latencyAuto = v and true or false
-				EX.log("延迟自适应", tostring(EX.latencyAuto))
-			end
-		})
-
-		local sec2 = ExtTab:Section({ Title = "配置预设 / 导入导出", Icon = "save", Opened = false })
-		sec2:Paragraph({
-			Title = "当前地图",
-			Desc = "PlaceId " .. EX.placeKey() .. "（每张地图可存一套独立配置）"
-		})
-		sec2:Button({
-			Title = "保存本图预设",
-			Icon = "bookmark",
-			Callback = function() EX.savePreset() end
-		})
-		sec2:Button({
-			Title = "加载本图预设",
-			Icon = "download",
-			Callback = function() EX.loadPreset() end
-		})
-		sec2:Button({
-			Title = "导出配置到剪贴板",
-			Icon = "copy",
-			Callback = function()
-				local text = EX.exportConfig()
-				if text == "" then
-					EX.notify("导出", "生成失败")
-					return
-				end
-				if type(setclipboard) == "function" then
-					pcall(function() setclipboard(text) end)
-					EX.notify("导出", "已复制 " .. tostring(#text) .. " 字符")
-				else
-					EX.log("导出", text)
-					EX.notify("导出", "无剪贴板，已写入日志")
-				end
-			end
-		})
-		sec2:Input({
-			Title = "导入配置（粘贴 JSON 后回车）",
-			Desc = "会覆盖同名设置项，导入后自动保存",
-			Placeholder = '{"settings":{...}}',
-			Value = "",
-			Callback = function(text)
-				local ok, err = EX.importConfig(text)
-				EX.notify("导入", ok and "成功" or ("失败：" .. tostring(err)))
-			end
-		})
-
-		local sec3 = ExtTab:Section({ Title = "搜索 / 日志 / 统计", Icon = "search", Opened = false })
-		sec3:Input({
-			Title = "功能搜索",
-			Desc = "输入关键词，告诉你在哪个页面",
-			Placeholder = "例如：飞行 / 碰撞箱 / 传送",
-			Value = "",
-			Callback = function(text)
-				EX.notify("搜索", EX.search(text))
-			end
-		})
-		sec3:Button({
-			Title = "查看日志（最近 10 条）",
-			Icon = "file-text",
-			Callback = function()
-				local n = math.min(10, #EX.logs)
-				if n == 0 then
-					EX.notify("日志", "还没有记录")
-					return
-				end
-				for i = n, 1, -1 do
-					EX.log("查看", EX.logs[i])
-				end
-				EX.notify("日志", "最新：" .. tostring(EX.logs[1]))
-			end
-		})
-		sec3:Button({
-			Title = "打印使用统计",
-			Icon = "bar-chart",
-			Callback = function()
-				EX.notify("统计", EX.statsText())
-				EX.log("统计", EX.statsText())
-			end
-		})
-		sec3:Button({
-			Title = "清空日志",
-			Icon = "trash",
-			Callback = function()
-				EX.logs = {}
-				EX.notify("日志", "已清空")
-			end
-		})
-
-		local sec4 = ExtTab:Section({ Title = "ESP 白名单 / 好友", Icon = "users", Opened = false })
-		sec4:Input({
-			Title = "加入白名单（玩家名）",
-			Desc = "白名单内玩家不会被 ESP 绘制 / 不会被恶魔页选中",
-			Placeholder = "玩家显示名",
-			Value = "",
-			Callback = function(text)
-				local n = tostring(text or ""):gsub("%s+$", "")
-				if n == "" then return end
-				local added = EX.toggleWhite(n)
-				EX.notify("白名单", (added and "已加入 " or "已移出 ") .. n)
-			end
-		})
-		sec4:Button({
-			Title = "清空白名单",
-			Icon = "x",
-			Callback = function()
-				EX.white = {}
-				EX.notify("白名单", "已清空")
-			end
-		})
-		sec4:Button({
-			Title = "把当前目标加为好友",
-			Icon = "heart",
-			Callback = function()
-				local t = M.SelectedPlayer
-				if not t and type(M.Target) == "function" then
-					pcall(function() t = M.Target() end)
-				end
-				if not t then
-					EX.notify("好友", "没有选中玩家")
-					return
-				end
-				pcall(function()
-					EX.friends[tostring(t.UserId)] = true
-				end)
-				EX.notify("好友", "已标记 " .. tostring(t.Name))
-			end
-		})
-		sec4:Button({
-			Title = "清空好友标记",
-			Icon = "x",
-			Callback = function()
-				EX.friends = {}
-				EX.notify("好友", "已清空")
-			end
-		})
-
-		local secB = ExtTab:Section({ Title = "进阶（默认关闭）", Icon = "alert-triangle", Opened = false })
-		secB:Paragraph({
-			Title = "说明",
-			Desc = "以下功能默认全部关闭，只有你手动打开才会运行。都加了冷却与限流，但涉及移动/远程的操作仍有被判定异常的可能，自行取舍。"
-		})
-
-		-- 21. 传送点管理
-		EX.points = EX.points or {}
-		secB:Input({
-			Title = "保存传送点（输入名字后回车）",
-			Desc = "记录当前位置，之后可一键回去",
-			Placeholder = "例如：出生点 / B点",
-			Value = "",
-			Callback = function(text)
-				local n = tostring(text or ""):gsub("%s+$", "")
-				if n == "" then return end
-				pcall(function()
-					local ch = M.LocalPlayer.Character
-					if not ch then return end
-					local hrp = ch:FindFirstChild("HumanoidRootPart")
-					if not hrp then return end
-					EX.points[n] = hrp.CFrame
-					EX.notify("传送点", "已保存 " .. n)
-				end)
-			end
-		})
-		secB:Input({
-			Title = "传送到传送点（输入名字）",
-			Desc = "两次传送间隔至少 1.5 秒，避免连续瞬移被判定",
-			Placeholder = "已保存的名字",
-			Value = "",
-			Callback = function(text)
-				local n = tostring(text or ""):gsub("%s+$", "")
-				local cf = EX.points[n]
-				if not cf then
-					EX.notify("传送点", "没有叫 " .. n .. " 的点")
-					return
-				end
-				if not EX.coolOk("tp", 1500) then
-					EX.coolHits = (EX.coolHits or 0) + 1
-					EX.notify("传送点", "冷却中，稍等")
-					return
-				end
-				pcall(function()
-					local hrp = M.LocalPlayer.Character and M.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-					if hrp then hrp.CFrame = cf end
-				end)
-				EX.notify("传送点", "已传送 " .. n)
-			end
-		})
-		secB:Button({
-			Title = "清空所有传送点",
-			Icon = "trash",
-			Callback = function()
-				EX.points = {}
-				EX.notify("传送点", "已清空")
-			end
-		})
-
-		-- 22 / 24 / 26 / 27 / 28 开关
-		secB:Toggle({
-			Title = "玩家轨迹记录",
-			Desc = "每秒记录其他玩家位置，最多 400 条，仅本地内存",
-			Default = false,
-			Callback = function(v)
-				EX.track = v and true or false
-				EX.trackBuf = EX.trackBuf or {}
-				EX.notify("轨迹", v and "开始记录" or "已停止")
-			end
-		})
-		secB:Button({
-			Title = "导出轨迹到日志",
-			Icon = "file-text",
-			Callback = function()
-				local n = 0
-				for _, row in ipairs(EX.trackBuf or {}) do
-					EX.log("轨迹", row)
-					n = n + 1
-				end
-				EX.notify("轨迹", "导出 " .. n .. " 条")
-			end
-		})
-		secB:Input({
-			Title = "观战（输入玩家名，留空取消）",
-			Desc = "把镜头锁到目标身上；取消时恢复自己的角色",
-			Placeholder = "玩家显示名",
-			Value = "",
-			Callback = function(text)
-				local n = tostring(text or ""):gsub("%s+$", "")
-				pcall(function()
-					local cam = workspace.CurrentCamera
-					if n == "" then
-						if M.LocalPlayer.Character then cam.CameraSubject = M.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") end
-						EX.notify("观战", "已取消")
-						return
-					end
-					for _, p in ipairs(M.Players:GetPlayers()) do
-						if p.Name == n or p.DisplayName == n then
-							local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-							if hum then
-								cam.CameraSubject = hum
-								EX.notify("观战", "锁定 " .. p.Name)
-								return
-							end
-						end
-					end
-					EX.notify("观战", "找不到该玩家")
-				end)
-			end
-		})
-		secB:Toggle({
-			Title = "反挂机微动",
-			Desc = "每 20 秒做一次极小幅度位移抖动，避免长时间静止被踢",
-			Default = false,
-			Callback = function(v)
-				EX.antiIdle = v and true or false
-				EX.notify("反挂机", v and "已开启（20 秒一次）" or "已关闭")
-			end
-		})
-		secB:Toggle({
-			Title = "命中预测提示",
-			Desc = "只计算并提示预判落点，不自动开火",
-			Default = false,
-			Callback = function(v)
-				EX.hitPredict = v and true or false
-				EX.notify("命中预测", v and "已开启" or "已关闭")
-			end
-		})
-		secB:Toggle({
-			Title = "远程监听日志",
-			Desc = "记录游戏发给你的 Remote 名称与频率，只读不改；每秒最多 20 条",
-			Default = false,
-			Callback = function(v)
-				EX.remoteLog = v and true or false
-				if v then
-					EX.installRemoteLog()
-				end
-				EX.notify("远程监听", v and "已开启" or "已关闭")
-			end
-		})
-		secB:Toggle({
-			Title = "附近物品提示",
-			Desc = "每 3 秒列出周边 60 格内的 Tool/模型，不自动拾取",
-			Default = false,
-			Callback = function(v)
-				EX.nearby = v and true or false
-				EX.notify("附近物品", v and "已开启" or "已关闭")
-			end
-		})
-		secB:Toggle({
-			Title = "截图/录屏检测告警",
-			Desc = "只检测游戏是否在尝试截图，弹提示；不做任何反制",
-			Default = false,
-			Callback = function(v)
-				EX.shotWarn = v and true or false
-				EX.notify("截图告警", v and "已开启" or "已关闭")
-			end
-		})
-		secB:Paragraph({
-			Title = "统计",
-			Desc = "冷却拦截：" .. tostring(EX.coolHits or 0) .. " 次 ｜ 轨迹缓冲：" .. tostring(#(EX.trackBuf or {})) .. " 条"
-		})
-
-		-- 远程监听实现（只追加监听，不替换原逻辑）
-		function M.Ext.installRemoteLog()
-			if M.Ext.remoteInstalled then return end
-			M.Ext.remoteInstalled = true
-			M.Ext.remoteCount = 0
-			M.Ext.remoteWindow = 0
-			pcall(function()
-				for _, obj in ipairs(M.ReplicatedStorage:GetDescendants()) do
-					if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
-						local name = obj.Name
-						if obj:IsA("RemoteEvent") then
-							pcall(function()
-								obj.OnClientEvent:Connect(function()
-									if not M.Ext.remoteLog then return end
-									local now = math.floor(os.clock())
-									if now ~= M.Ext.remoteWindow then
-										M.Ext.remoteWindow = now
-										M.Ext.remoteCount = 0
-									end
-									M.Ext.remoteCount = M.Ext.remoteCount + 1
-									if M.Ext.remoteCount <= 20 then
-										M.Ext.log("远程", name)
-									end
-								end)
-							end)
-						end
-					end
-				end
-			end)
-		end
-
-		EX.log("扩展包", "已加载 v" .. EX.version)
-		if EX.checkCrash() then
-			EX.notify("恢复", "上次未正常退出，建议先跑一次自检")
-		end
-	end
-
-	pcall(function()
-		local okTab, extTab = pcall(function()
-			return M.mainWindow:Tab({
-				Title = "扩展",
-				Icon = "sparkles",
-				Locked = false
-			})
-		end)
-		if okTab and extTab then
-			M.ExtTabRef = extTab
-			M.buildExtTab(extTab)
-		else
-			M.Ext.log("扩展包", "扩展页创建失败，已跳过（不影响其它页）")
-		end
-	end)
-
-	local ExecuteSection = ExecuteTab:Section({Title = "独立脚本", Icon = "play", Opened = true})
-
-	local function addExternalScript(parent, displayName, code)
-		local source = tostring(code)
-		parent:Button({
-			Title = displayName .. " · 执行",
-			Icon = "play",
-			Callback = function()
-				local fn, compileErr = loadstring(source)
-				if type(fn) ~= "function" then
-					pcall(function() M.WindUI:Notify({Title="执行失败", Content=displayName .. "：" .. tostring(compileErr), Duration=4}) end)
-					return
-				end
-				local ok, err = pcall(fn)
-				pcall(function() M.WindUI:Notify({Title=displayName, Content=ok and "独立脚本已执行" or ("执行失败：" .. tostring(err)), Duration=3}) end)
-			end
-		})
-		parent:Button({
-			Title = displayName .. " · 复制",
-			Icon = "copy",
-			Callback = function()
-				if type(setclipboard) ~= "function" then
-					pcall(function() M.WindUI:Notify({Title="复制失败", Content="当前环境没有 setclipboard", Duration=3}) end)
-					return
-				end
-				local ok, err = pcall(function() setclipboard(source) end)
-				pcall(function() M.WindUI:Notify({Title=displayName, Content=ok and "完整代码已复制" or ("复制失败：" .. tostring(err)), Duration=2.5}) end)
-			end
-		})
-	end
-
-	addExternalScript(ExecuteSection, "Bs脚本", [[BS="\104\116\116\112\115\58\47\47\103\105\116\101\101\46\99\111\109\47\66\83\95\115\99\114\105\112\116\47\115\99\114\105\112\116\47\114\97\119\47\109\97\115\116\101\114\47\66\83\95\83\99\114\105\112\116\46\76\117\97\117"
-loadstring(game:HttpGet(BS))()]])
-	addExternalScript(ExecuteSection, "Bs黑洞中心", [[loadstring(utf8.char((function() return table.unpack({108,111,97,100,115,116,114,105,110,103,40,103,97,109,101,58,72,116,116,112,71,101,116,40,34,104,116,116,112,115,58,47,47,114,97,119,46,103,105,116,104,117,115,101,114,99,111,110,116,101,110,116,46,99,111,109,47,67,104,105,110,97,81,89,47,45,47,109,97,105,110,47,37,69,54,37,56,51,37,56,53,37,69,52,37,66,65,37,57,49,34,41,41,40,41})end)()))() ]])
-	addExternalScript(ExecuteSection, "夜脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/ylt410/roblox-Script/refs/heads/main/yejiaoben"))()]])
-	addExternalScript(ExecuteSection, "roblox沙脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/114514lzkill/ShaHUB/refs/heads/main/ShaHUB"))()]])
-	addExternalScript(ExecuteSection, "［开采一座山］", [[loadstring(game:HttpGet("https://gist.githubusercontent.com/2RanmaChan2/d85484e7ff26eadee63e20f9069d8581/raw/16e477562ae8918a8471b7dcf23700f048d045c9/Mine%2520a%2520Mountain%2520by%2520DonnieAzoff"))()]])
-	addExternalScript(ExecuteSection, "自瞄", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/自瞄"))()]])
-	addExternalScript(ExecuteSection, "［XC脚本］", [[loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\103\101\109\120\72\119\65\49"))()]])
-	addExternalScript(ExecuteSection, "Tx翻译（下面的全段都要复制）", [[TX = "TX Script"
-Script = "全自动翻译"
-loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/heads/main/Auto-language"))()]])
-	addExternalScript(ExecuteSection, "［Vape］", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/VapeVoidware/VWRewrite/main/NewMainScript.lua", true))()]])
-	addExternalScript(ExecuteSection, "［LSH］", [[loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-LuaSploit-Script-Hub-48779"))()]])
-	addExternalScript(ExecuteSection, "［皮脚本］", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/xiaopi77/xiaopi77/main/QQ1002100032-Roblox-Pi-script.lua"))()]])
-	addExternalScript(ExecuteSection, "黑白脚本", [[loadstring(game:HttpGet('https://raw.githubusercontent.com/tfcygvunbind/Apple/main/黑白脚本加载器'))()]])
-    addExternalScript(ExecuteSection, "沙脚本",[[loadstring(game:HttpGet("https://raw.githubusercontent.com/114514lzkill/ShaHUB/refs/heads/main/ShaHUB"))()]])
-	-- 打开脚本后默认显示“信息”一级分类。
-	pcall(function() M.mainWindow:SelectTab(1) end)
-
-	M.mainWindow:OnClose(function()
-		-- 只同步状态；WindUI 原生 Mac 红色按钮负责真正关闭，黄色按钮负责最小化。
-		M.isWindowOpen = false
-	end)
-	-- ===== 扩展（独立页）=====
-		-- 合并进同一个「扩展」页：不再新建第二个标签
-		local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
-	-- ===== 云端音乐（函数放前面，UI 里只是调用）=====
-	M.Music = { sound = nil, list = {}, url = "" }
-	function M.musicEnsure()
-		if M.Music.sound and M.Music.sound.Parent then return M.Music.sound end
-		local snd = Instance.new("Sound")
-		snd.Name = "AioveMusic"
-		snd.Volume = 0.5
-		snd.Looped = true
-		snd.Parent = workspace
-		M.Music.sound = snd
-		return snd
-	end
-	function M.musicPlay(url)
-		if not url or url == "" then return false, "没有地址" end
-		if url:match("^https?://") then
-			local fname = "AioveMusicTemp.mp3"
-			local okDl, body = pcall(function() return game:HttpGet(url) end)
-			if not okDl or type(body) ~= "string" or #body < 5000 then
-				return false, "下载失败（网络或被挡）"
-			end
-			pcall(function() writefile(fname, body) end)
-			local uri
-			pcall(function() if getcustomasset then uri = getcustomasset(fname) end end)
-			if not uri then return false, "执行器不支持本地音频，只能用 rbxassetid" end
-			url = uri
-		end
-		M.Music.url = url
-		local snd = M.musicEnsure()
-		local ok, err = pcall(function()
-			snd.SoundId = url
-			snd:Play()
-		end)
-		if not ok then return false, tostring(err) end
-		if not snd.IsPlaying and snd.TimeLength == 0 then
-			return false, "音频没法播放（地址无效或被限制）"
-		end
-		return true
-	end
-	function M.musicStop()
-		if M.Music.sound then pcall(function() M.Music.sound:Stop() end) end
-	end
-	function M.musicSearch(kw)
-		if not kw or kw == "" then return {} end
-		local ok, res = pcall(function()
-			local u = "https://music.163.com/api/search/get/web?type=1&limit=8&s=" .. M.HttpService:UrlEncode(kw)
-			return game:HttpGet(u)
-		end)
-		if not ok or type(res) ~= "string" then return {} end
-		local done, data = pcall(function() return M.HttpService:JSONDecode(res) end)
-		if not done or type(data) ~= "table" then return {} end
-		local songs = data.result and data.result.songs or {}
-		local out = {}
-		for _, sg in ipairs(songs) do
-			table.insert(out, {
-				id = sg.id,
-				name = tostring(sg.name),
-				artist = (sg.artists and sg.artists[1] and tostring(sg.artists[1].name)) or "",
-			})
-		end
-		M.Music.list = out
-		return out
-	end
-
-		local ExtraSection = ExtraTab:Section({Title = "工具（FOV / 书签 / 准星 / 音乐）", Icon = "wrench", Opened = true})
-		ExtraSection:Slider({
-			Title = "视野 FOV",
-			Desc = "默认 70，越大看得越广",
-			Value = {Min = 40, Max = 120, Default = math.clamp(M.settings.fovValue, 40, 120)},
-			Step = 1,
-			Callback = function(v)
-				M.settings.fovValue = v
-				pcall(function()
-					local cam = workspace.CurrentCamera
-					if cam then cam.FieldOfView = v end
-				end)
+				M.PlayerConfig.walkSpeed = 16
 				M.saveProfile()
+				pcall(function()
+					M.WindUI:Notify({Title="刀战预设", Content="碰撞箱 7 格 · 命中钳制 12 格 · 已关飞行/穿墙", Duration=4})
+				end)
 			end
 		})
-		ExtraSection:Input({
-			Title = "搜歌（网易云）",
-			Desc = "输入歌名或歌手，点下面按钮搜第一首并播放",
-			Placeholder = "例如：周杰伦 晴天",
-			Value = "",
-			Callback = function(t) M.Music.keyword = tostring(t or "") end
+		M.makeNumberRow(HitBoxSection, "命中距离上限（格）", 3, 60, 12, 1, function(v)
+			M.SwordGuard.maxRange = v
+			M.SwordGuard.enabled = true
+			M.SwordGuard.Start()
+		end, 60)
+		HitBoxSection:Paragraph({
+			Title = "刀战判定说明",
+			Desc = "刀战类游戏的命中流程一般是：客户端挥刀 → 远程上报『打到谁 + 命中坐标』→ 服务器验距离。\n所以「命中距离上限」是把上报坐标压回合法距离，服务器怎么算都不会超距。"
 		})
-		ExtraSection:Button({
-			Title = "搜索并播放第一首",
-			Icon = "music",
-			Callback = function()
-				local list = M.musicSearch(M.Music.keyword or "")
-				if #list == 0 then
-					pcall(function() M.WindUI:Notify({Title="音乐", Content="没搜到（网络或接口被挡）", Duration=3}) end)
-					return
+		HitBoxSection:Paragraph({
+			Title = "说明",
+			Desc = "放大的是「对方」的判定体积（本地视角）。服务器按自己那套判定，所以能不能打中取决于游戏是否信任客户端 —— 近战/Touched/射线类通常有效，纯服务器命中判定无效。"
+		})
+
+		local CombatQuick = FPSTab:Section({Title = "战斗辅助", Icon = "crosshair", Opened = false})
+		CombatQuick:Toggle({Title = "自瞄", Default = M.AimConfig.enabled, Callback = function(v) M.AimConfig.enabled = v end})
+		CombatQuick:Toggle({Title = "自瞄 FOV", Default = M.AimConfig.showFov, Callback = function(v) M.AimConfig.showFov = v end})
+		CombatQuick:Toggle({Title = "队伍检测", Default = M.AimConfig.teamCheck, Callback = function(v) M.AimConfig.teamCheck = v end})
+		CombatQuick:Toggle({Title = "好友检测", Default = M.AimConfig.friendCheck, Callback = function(v) M.AimConfig.friendCheck = v end})
+		CombatQuick:Toggle({Title = "墙壁检测", Default = M.AimConfig.wallCheck, Callback = function(v) M.AimConfig.wallCheck = v end})
+		CombatQuick:Dropdown({Title = "瞄准部位", Values = {"头","胸","左手","右手","左腿","右腿"}, Value = M.AimConfig.targetPart, Callback = function(v) M.AimConfig.targetPart = v end})
+		M.makeNumberRow(CombatQuick, "FOV大小", 1, 500, M.AimConfig.fov, 1, function(v) M.AimConfig.fov = v end)
+		CombatQuick:Slider({Title = "平滑度", Value = {Min = 1, Max = 10, Default = math.floor(M.AimConfig.smoothness * 10)}, Step = 1, Callback = function(v) M.AimConfig.smoothness = v / 10 end})
+		CombatQuick:Dropdown({Title = "目标模式", Values = {"准心最近", "距离最近", "血量最低"}, Value = M.AimConfig.targetMode, Callback = function(v) M.AimConfig.targetMode = v end})
+		M.makeNumberRow(CombatQuick, "锁定距离", 10, 2000, M.AimConfig.maxDistance, 10, function(v) M.AimConfig.maxDistance = v end)
+		CombatQuick:Dropdown({Title = "FOV 颜色", Values = {"红色", "黄色", "绿色", "蓝色", "紫色", "白色", "黑色", "青色", "橙色"}, Value = M.AimConfig.color, Callback = function(v) M.AimConfig.color = v end})
+		CombatQuick:Slider({Title = "FOV 线宽", Value = {Min = 1, Max = 8, Default = M.AimConfig.fovThickness}, Step = 1, Callback = function(v) M.AimConfig.fovThickness = v end})
+		CombatQuick:Toggle({Title = "显示准心", Default = M.AimConfig.showCrosshair, Callback = function(v) M.AimConfig.showCrosshair = v end})
+		CombatQuick:Toggle({Title = "显示追踪线", Default = M.AimConfig.showTracer, Callback = function(v) M.AimConfig.showTracer = v end})
+		CombatQuick:Toggle({Title = "预判", Default = M.AimConfig.prediction, Callback = function(v) M.AimConfig.prediction = v end})
+		CombatQuick:Toggle({Title = "忽略死亡目标", Default = M.AimConfig.ignoreDead, Callback = function(v) M.AimConfig.ignoreDead = v end})
+
+
+		local OtherTab = M.mainWindow:Tab({
+			Title = "其他服务器脚本",
+			Icon = "gamepad-2",
+			Locked = false
+		})
+		local OtherSection = OtherTab:Section({
+			Title = "其他服务器脚本",
+			Opened = true
+		})
+
+		local function addOtherServerScript(parent, fileName, displayName)
+			parent:Button({
+				Title = displayName,
+				Desc = "Aiove · 独立源码：" .. fileName,
+				Icon = "play",
+				Callback = function()
+					runAioveModule(fileName, displayName)
 				end
-				local song = list[1]
-				local url = "https://music.163.com/song/media/outer/url?id=" .. tostring(song.id) .. ".mp3"
-				local ok, err = M.musicPlay(url)
+			})
+		end
+
+		addOtherServerScript(OtherSection, "01_Aiove_DOORS.lua", "封了 别怪我DOORS")
+		addOtherServerScript(OtherSection, "02_Aiove_GB.lua", "GB封了 别怪我")
+		addOtherServerScript(OtherSection, "03_Aiove_七日生存.lua", "七日生存")
+		addOtherServerScript(OtherSection, "04_Aiove_不要离开圈子.lua", "不要离开圈子")
+		addOtherServerScript(OtherSection, "05_Aiove_中国人能飞.lua", "中国人能飞")
+		addOtherServerScript(OtherSection, "06_Aiove_亡命速递.lua", "亡命速递")
+		addOtherServerScript(OtherSection, "07_Aiove_伐木大亨2.lua", "伐木大亨2")
+		addOtherServerScript(OtherSection, "08_Aiove_俄亥俄州.lua", "俄亥俄州")
+		addOtherServerScript(OtherSection, "09_Aiove_偷一个蛋.lua", "偷一个蛋")
+		addOtherServerScript(OtherSection, "10_Aiove_决斗场.lua", "决斗场")
+		addOtherServerScript(OtherSection, "11_Aiove_出售柠檬.lua", "出售柠檬")
+		addOtherServerScript(OtherSection, "12_Aiove_力量传奇.lua", "力量传奇")
+		addOtherServerScript(OtherSection, "13_Aiove_动物医院.lua", "动物医院")
+		addOtherServerScript(OtherSection, "14_Aiove_南极探险队.lua", "南极探险队")
+		addOtherServerScript(OtherSection, "15_Aiove_变形升级.lua", "变形升级")
+		addOtherServerScript(OtherSection, "16_Aiove_变身躲猫猫.lua", "变身躲猫猫")
+		addOtherServerScript(OtherSection, "17_Aiove_吃吃世界.lua", "吃吃世界")
+		addOtherServerScript(OtherSection, "18_Aiove_吃掉其他人来成长.lua", "吃掉其他人来成长")
+		addOtherServerScript(OtherSection, "19_Aiove_合成一个核弹.lua", "合成一个核弹")
+		addOtherServerScript(OtherSection, "20_Aiove_国人电梯.lua", "国人电梯")
+		addOtherServerScript(OtherSection, "21_Aiove_圣地亚哥边境.lua", "圣地亚哥边境")
+		addOtherServerScript(OtherSection, "22_Aiove_在末日中生存.lua", "在末日中生存")
+		addOtherServerScript(OtherSection, "23_Aiove_在超市生活一周.lua", "在超市生活一周")
+		addOtherServerScript(OtherSection, "24_Aiove_地铁冲浪.lua", "地铁冲浪")
+		addOtherServerScript(OtherSection, "25_Aiove_墨水游戏.lua", "墨水游戏")
+		addOtherServerScript(OtherSection, "26_Aiove_巨剑骑士.lua", "巨剑骑士")
+		addOtherServerScript(OtherSection, "27_Aiove_忍者传奇.lua", "忍者传奇")
+		addOtherServerScript(OtherSection, "28_Aiove_恶魔学.lua", "恶魔学")
+		addOtherServerScript(OtherSection, "29_Aiove_戒网瘾中心.lua", "戒网瘾中心")
+		addOtherServerScript(OtherSection, "30_Aiove_战斗砖块.lua", "战斗砖块")
+		addOtherServerScript(OtherSection, "31_Aiove_手枪竞技场.lua", "手枪竞技场")
+		addOtherServerScript(OtherSection, "32_Aiove_找出谁打了一巴掌.lua", "找出谁打了一巴掌")
+		addOtherServerScript(OtherSection, "33_Aiove_找到按钮.lua", "找到按钮")
+		addOtherServerScript(OtherSection, "34_Aiove_找到菜鸟的变形形态.lua", "找到菜鸟的变形形态")
+		addOtherServerScript(OtherSection, "35_Aiove_捕捉并驯服吧.lua", "捕捉并驯服吧")
+		addOtherServerScript(OtherSection, "36_Aiove_最强战场.lua", "最强战场")
+		addOtherServerScript(OtherSection, "37_Aiove_最终战场.lua", "最终战场")
+		addOtherServerScript(OtherSection, "38_Aiove_木筏101天生存.lua", "木筏101天生存")
+		addOtherServerScript(OtherSection, "39_Aiove_极速传奇.lua", "极速传奇")
+		addOtherServerScript(OtherSection, "40_Aiove_森林中的99夜.lua", "森林中的99夜")
+		addOtherServerScript(OtherSection, "41_Aiove_模仿者.lua", "模仿者")
+		addOtherServerScript(OtherSection, "42_Aiove_死亡避难所.lua", "死亡避难所")
+		addOtherServerScript(OtherSection, "43_Aiove_死铁轨.lua", "死铁轨")
+		addOtherServerScript(OtherSection, "44_Aiove_沉默的刺客.lua", "沉默的刺客")
+		addOtherServerScript(OtherSection, "45_Aiove_泰坦钓鱼.lua", "泰坦钓鱼")
+		addOtherServerScript(OtherSection, "46_Aiove_烤或死.lua", "烤或死")
+		addOtherServerScript(OtherSection, "47_Aiove_生存与杀手.lua", "生存与杀手")
+		addOtherServerScript(OtherSection, "48_Aiove_画我.lua", "画我")
+		addOtherServerScript(OtherSection, "49_Aiove_疯狂电梯.lua", "疯狂电梯")
+		addOtherServerScript(OtherSection, "50_Aiove_盲射.lua", "盲射")
+		addOtherServerScript(OtherSection, "51_Aiove_破坏者谜团2.lua", "破坏者谜团2")
+		addOtherServerScript(OtherSection, "52_Aiove_种植花园.lua", "种植花园")
+		addOtherServerScript(OtherSection, "53_Aiove_种植花园2.lua", "种植花园2")
+		addOtherServerScript(OtherSection, "54_Aiove_紧急汉堡.lua", "紧急汉堡")
+		addOtherServerScript(OtherSection, "55_Aiove_能量爆炸幸运方块.lua", "能量爆炸幸运方块")
+		addOtherServerScript(OtherSection, "56_Aiove_自然灾害.lua", "自然灾害")
+		addOtherServerScript(OtherSection, "57_Aiove_血腥的游乐场.lua", "血腥的游乐场")
+		addOtherServerScript(OtherSection, "58_Aiove_被遗弃.lua", "被遗弃")
+		addOtherServerScript(OtherSection, "59_Aiove_踢出幸运方块.lua", "踢出幸运方块")
+		addOtherServerScript(OtherSection, "60_Aiove_通用血布娃娃战斗.lua", "通用血布娃娃战斗")
+		addOtherServerScript(OtherSection, "61_Aiove_通缉.lua", "封了 别怪我 通缉")
+		addOtherServerScript(OtherSection, "62_Aiove_造船寻宝.lua", "造船寻宝")
+		addOtherServerScript(OtherSection, "63_Aiove_键盘速度逃脱.lua", "键盘速度逃脱")
+		addOtherServerScript(OtherSection, "64_Aiove_闪光.lua", "闪光")
+		addOtherServerScript(OtherSection, "65_Aiove_鲨口求生.lua", "鲨口求生")
+
+
+		-- ===== 投稿反馈 =====
+		local FeedbackTab = M.mainWindow:Tab({
+			Title = "投稿反馈",
+			Icon = "message-circle",
+			Locked = false
+		})
+		local FeedbackSection = FeedbackTab:Section({Title = "投稿 / 反馈", Icon = "message-circle", Opened = true})
+		FeedbackSection:Paragraph({
+			Title = "说明",
+			Desc = "写下建议 / BUG / 想投稿的脚本名。点提交会保存到本地 AioveHUB_Feedback.txt 并复制到剪贴板，直接发给作者即可。"
+		})
+		local fbType = "反馈"
+		FeedbackSection:Dropdown({
+			Title = "类型",
+			Values = {"反馈", "投稿", "BUG", "建议"},
+			Value = "反馈",
+			Callback = function(v) fbType = tostring(v or "反馈") end
+		})
+		local fbContent = ""
+		FeedbackSection:Input({
+			Title = "内容",
+			Placeholder = "想说的话…",
+			Value = "",
+			Callback = function(t) fbContent = tostring(t or "") end
+		})
+		local fbContact = ""
+		FeedbackSection:Input({
+			Title = "联系方式（可选）",
+			Placeholder = "QQ / 群号",
+			Value = "",
+			Callback = function(t) fbContact = tostring(t or "") end
+		})
+		local fbEmail = tostring(M.settings.feedbackEmail or "")
+		FeedbackSection:Input({
+			Title = "收件邮箱（填了就自动发送）",
+			Desc = "走 formsubmit.co 免费转发，第一次需要去邮箱点一次确认",
+			Placeholder = "yourname@qq.com",
+			Value = fbEmail,
+			Callback = function(t)
+				fbEmail = tostring(t or ""):gsub("%s", "")
+				M.settings.feedbackEmail = fbEmail
+			end
+		})
+		FeedbackSection:Button({
+			Title = "提交",
+			Icon = "send",
+			Callback = function()
+				local body = string.format("【Aiove HUB %s】%s\n时间：%s\n联系方式：%s",
+					fbType, fbContent ~= "" and fbContent or "（空）",
+					os.date("%Y-%m-%d %H:%M:%S"),
+					fbContact ~= "" and fbContact or "未填写")
+				local saved = pcall(function()
+					local old = ""
+					pcall(function() old = readfile("AioveHUB_Feedback.txt") or "" end)
+					writefile("AioveHUB_Feedback.txt", old .. "\n" .. body .. "\n")
+				end)
+				if type(setclipboard) == "function" then pcall(setclipboard, body) end
+
+				local mailInfo = ""
+				if fbEmail and fbEmail ~= "" and string.find(fbEmail, "@", 1, true) then
+					local payload = M.HttpService:JSONEncode({
+						_subject = "Aiove HUB " .. fbType,
+						message = body,
+						_captcha = "false",
+						_template = "table",
+					})
+					local okSend = M.httpPost("https://formsubmit.co/ajax/" .. fbEmail, payload)
+					mailInfo = okSend and "，已自动发送到邮箱" or "，邮箱发送失败（见下）"
+				end
+
 				pcall(function()
 					M.WindUI:Notify({
-						Title = ok and "正在播放" or "播放失败",
-						Content = ok and (song.name .. " - " .. song.artist) or tostring(err),
+						Title = "投稿反馈",
+						Content = (saved and "已保存并复制到剪贴板" or "已复制到剪贴板") .. mailInfo,
 						Duration = 4,
 					})
 				end)
 			end
 		})
-		ExtraSection:Input({
-			Title = "直链播放",
-			Desc = "支持 http(s) 音频直链；rbxassetid:// 也行",
-			Placeholder = "https://...mp3",
-			Value = "",
-			Callback = function(t) M.Music.manual = tostring(t or "") end
-		})
-		ExtraSection:Button({
-			Title = "播放这个直链",
-			Icon = "play",
+		FeedbackSection:Button({
+			Title = "作者联系方式",
+			Icon = "user",
 			Callback = function()
-				local ok, err = M.musicPlay(M.Music.manual or "")
-				pcall(function()
-					M.WindUI:Notify({Title = ok and "播放中" or "失败", Content = ok and "已开始" or tostring(err), Duration = 3})
-				end)
+				pcall(function() M.WindUI:Notify({Title="作者", Content="QQ 3593722551", Duration=4}) end)
 			end
 		})
-		ExtraSection:Button({
-			Title = "音乐自检",
-			Icon = "help-circle",
+
+		local ExecuteTab = M.mainWindow:Tab({
+			Title = "执行其它脚本",
+			Icon = "terminal",
+			Locked = false
+		})
+
+		-- ===== 绕过反作弊（独立页，放在「执行其它脚本」下面）=====
+		local BypassTab = M.mainWindow:Tab({
+			Title = "绕过反作弊",
+			Icon = "shield",
+			Locked = false
+		})
+		local AcSection = BypassTab:Section({Title = "绕过反作弊", Icon = "shield", Opened = true})
+		AcSection:Paragraph({
+			Title = "［基础七项］常开 · 不可关闭",
+			Desc = "① 过滤可疑远程上报（anticheat / flag / detect / report…）\n② 关停本地反作弊 LocalScript\n③ GUI 隐身（悬浮窗收进 gethui，主面板保留）\n④ 自建实例随机命名（物理体 / ESP / 标点）\n⑤ 启动不创建多余 GUI（哨兵按需）\n⑥ 关闭时自动清理自建对象\n⑦ 游戏保护（只禁用不销毁对方脚本、退出还原数值、限制瞬移频率）\n⑧ 防护 data 检查（定期清除 ac/flag/detect 标记）\n⑨ 防踢 / 防封（拦截本地踢人调用与带 kick/ban 字样的远程）"
+		})
+		AcSection:Button({
+			Title = "［FPS预设］一键低风险",
+			Desc = "零痕迹 + gethui + 不做全图扫描（不延迟，启动不受影响）",
+			Icon = "crosshair",
 			Callback = function()
-				local lines = {}
-				table.insert(lines, "HttpGet: " .. tostring(type(game.HttpGet)))
-				table.insert(lines, "writefile: " .. tostring(type(writefile)))
-				table.insert(lines, "getcustomasset: " .. tostring(type(getcustomasset)))
-				pcall(function()
-					M.WindUI:Notify({Title = "音乐自检", Content = table.concat(lines, "\n"), Duration = 8})
-				end)
-			end
-		})
-		ExtraSection:Button({
-			Title = "停止播放",
-			Icon = "square",
-			Callback = function() M.musicStop() end
-		})
-		ExtraSection:Slider({
-			Title = "音量",
-			Value = {Min = 0, Max = 1, Default = 0.5},
-			Step = 0.05,
-			Callback = function(v)
-				local snd = M.musicEnsure()
-				pcall(function() snd.Volume = v end)
-			end
-		})
-		ExtraSection:Button({
-			Title = "测试背景（排查用）",
-			Icon = "help-circle",
-			Callback = function()
-				local idx = tonumber(M.settings.bgIndex) or 1
-				local info = M.bgDebug and M.bgDebug(idx) or "无调试函数"
-				M.applyBg(idx)
-				pcall(function()
-					M.WindUI:Notify({Title = "背景调试", Content = info, Duration = 8})
-				end)
-			end
-		})
-		ExtraSection:Button({
-			Title = "保存当前位置为书签",
-			Icon = "map-pin",
-			Callback = function()
-				local _, _, root = M.GetCharacter(M.LocalPlayer)
-				if not root then return end
-				M.settings.waypoints = M.settings.waypoints or {}
-				local p = root.Position
-				table.insert(M.settings.waypoints, {x = p.X, y = p.Y, z = p.Z})
+				M.settings.safeMode = true
+				M.settings.stealthStart = false
+				M.settings.stealthDelay = 0
+				M.settings.stealthGethui = true
+				M.settings.stealthScan = false
+				M.AC.extra = false
+				for k in pairs(M.AC.flags) do M.AC.flags[k] = false end
 				M.saveProfile()
 				pcall(function()
-					M.WindUI:Notify({Title = "书签", Content = "已保存第 " .. #M.settings.waypoints .. " 个位置", Duration = 3})
+					M.WindUI:Notify({Title="FPS 预设", Content="已应用：零痕迹 + gethui，启动速度不受影响", Duration=4})
 				end)
 			end
 		})
-		ExtraSection:Button({
-			Title = "传送到上一个书签",
-			Icon = "move",
-			Callback = function()
-				local list = M.settings.waypoints or {}
-				local wp = list[#list]
-				if not wp then
-					pcall(function() M.WindUI:Notify({Title = "书签", Content = "还没有书签", Duration = 2}) end)
-					return
-				end
-				local _, _, root = M.GetCharacter(M.LocalPlayer)
-				if root then
-					pcall(function() root.CFrame = CFrame.new(Vector3.new(wp.x, wp.y + 3, wp.z)) end)
-				end
-			end
-		})
-		ExtraSection:Button({
-			Title = "清空所有书签",
-			Icon = "trash-2",
-			Callback = function()
-				M.settings.waypoints = {}
+		AcSection:Toggle({
+			Title = "［全局保护］推荐开启",
+			Desc = "任何功能生效时都自动：抢网络所有权 / 限速 / 清掉游戏挂你身上的标记",
+			Default = (M.settings.guardOn == nil) and true or (M.settings.guardOn and true or false),
+			Callback = function(v)
+				M.settings.guardOn = v and true or false
+				M.Guard.enabled = M.settings.guardOn
+				if v then M.Guard.Start() else M.Guard.Stop() end
 				M.saveProfile()
 			end
 		})
-		ExtraSection:Toggle({
-			Title = "屏幕准星",
-			Desc = "屏幕正中出现一个十字，方便瞄准",
-			Default = M.settings.crosshair and true or false,
+		M.makeNumberRow(AcSection, "移动速度上限", 1, 1000, tonumber(M.settings.guardWalk) or 300, 10, function(v)
+			M.settings.guardWalk = v
+			M.Guard.maxWalkSpeed = v
+			M.saveProfile()
+		end)
+		M.makeNumberRow(AcSection, "飞行速度上限", 10, 2500, tonumber(M.settings.guardFly) or 600, 10, function(v)
+			M.settings.guardFly = v
+			M.Guard.maxFlySpeed = v
+			M.saveProfile()
+		end)
+		AcSection:Toggle({
+			Title = "［零痕迹］推荐",
+			Desc = "不 hook __namecall、不扫描/销毁别的脚本、不动 GUI 归属。关掉才会启用基础三项的主动行为",
+			Default = M.AC.IsSafeMode(),
 			Callback = function(v)
-				M.settings.crosshair = v and true or false
+				M.settings.safeMode = (not v)
+				M.saveProfile()
+				if v then
+					M.AC.enabled = true
+				else
+					M.AC.Enable(true)
+				end
 				pcall(function()
-					if v then
-						if M.crosshairGui then M.crosshairGui:Destroy() end
-						local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-						if not parent then return end
-						local g = Instance.new("ScreenGui")
-						g.Name = "AioveCrosshair"
-						g.ResetOnSpawn = false
-						g.IgnoreGuiInset = true
-						g.DisplayOrder = 999
-						g.Parent = parent
-						local h = Instance.new("Frame")
-						h.Size = UDim2.fromOffset(18, 2)
-						h.Position = UDim2.new(0.5, -9, 0.5, -1)
-						h.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
-						h.BorderSizePixel = 0
-						h.Parent = g
-						local vbar = Instance.new("Frame")
-						vbar.Size = UDim2.fromOffset(2, 18)
-						vbar.Position = UDim2.new(0.5, -1, 0.5, -9)
-						vbar.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
-						vbar.BorderSizePixel = 0
-						vbar.Parent = g
-						M.crosshairGui = g
-					else
-						if M.crosshairGui then M.crosshairGui:Destroy(); M.crosshairGui = nil end
+					M.WindUI:Notify({
+						Title = "绕过反作弊",
+						Content = v and "已切到零痕迹：只保留被动功能" or "已启用主动拦截（特征更明显）",
+						Duration = 3,
+					})
+				end)
+			end
+		})
+		AcSection:Toggle({
+			Title = "［隐身］延迟出界面",
+			Desc = "执行后先不出任何 UI，等到设定时间再显示，避开刚注入就被扫",
+			Default = M.settings.stealthStart and true or false,
+			Callback = function(v)
+				M.settings.stealthStart = v and true or false
+				if v and not (tonumber(M.settings.stealthDelay) or 0) > 0 then
+					M.settings.stealthDelay = 5
+				end
+				M.saveProfile()
+			end
+		})
+		AcSection:Slider({
+			Title = "［隐身］延迟秒数",
+			Value = {Min = 0, Max = 60, Default = math.clamp(tonumber(M.settings.stealthDelay) or 0, 0, 60)},
+			Step = 1,
+			Callback = function(v)
+				M.settings.stealthDelay = math.clamp(tonumber(v) or 0, 0, 60)
+				M.saveProfile()
+			end
+		})
+		AcSection:Toggle({
+			Title = "［GUI］放进 gethui",
+			Desc = "面板不再出现在 PlayerGui，降低被遍历发现概率",
+			Default = M.settings.stealthGethui and true or false,
+			Callback = function(v)
+				M.settings.stealthGethui = v and true or false
+				M.saveProfile()
+				if M.createFallbackUI then
+					if M.fallbackGui then pcall(function() M.fallbackGui:Destroy() end); M.fallbackGui = nil end
+					M.createFallbackUI()
+				end
+			end
+		})
+		AcSection:Toggle({
+			Title = "［扫描］关停检测脚本",
+			Desc = "遍历整个 game，禁用名字含 anticheat/guard/detect/protect 的脚本",
+			Default = M.settings.stealthScan and true or false,
+			Callback = function(v)
+				M.settings.stealthScan = v and true or false
+				M.saveProfile()
+				if v then pcall(M.AC.DisableLocalChecks) end
+			end
+		})
+		AcSection:Toggle({
+			Title = "［总防回拉］速度+传送+所有权",
+			Desc = "一键开启三项回拉保护，关掉则全部关闭",
+			Default = (M.AC.flags.speedFix and M.AC.flags.teleportFix and M.AC.flags.keepOwner) and true or false,
+			Callback = function(v) M.AC.SetMasterRubberband(v) end
+		})
+		AcSection:Toggle({
+			Title = "［终极］防拉回（飞行被拉回 / 半路暴毙）",
+			Desc = "飞行期间不插手，只在落地移动被拉回时纠正（0.6 秒冷却）；非飞行掉血可抢救一次",
+			Default = (M.settings.ultra == true),
+			Callback = function(v)
+				M.settings.ultra = v and true or false
+				M.Ultra.enabled = v and true or false
+				if v then M.Ultra.Start() else M.Ultra.Stop() end
+				M.saveProfile()
+			end
+		})
+		AcSection:Paragraph({
+			Title = "［终极］统计",
+			Desc = "已纠正拉回 " .. tostring(M.Ultra.corrections or 0) .. " 次 · 掉血抢救 " .. tostring(M.Ultra.saves or 0) .. " 次"
+		})
+		AcSection:Toggle({
+			Title = "［锁血］不死（血量顶满 + 禁死亡状态）",
+			Desc = "客户端结算伤害的游戏里完全锁死；纯服务器判定的游戏只能保本地视角。开启后本地血量显示为天文数字属正常",
+			Default = (M.settings.godMode == true),
+			Callback = function(v)
+				M.settings.godMode = v and true or false
+				M.God.enabled = v and true or false
+				if v then M.God.Start() else M.God.Stop() end
+				M.saveProfile()
+				pcall(function()
+					M.WindUI:Notify({Title="锁血", Content = v and "已开启（切角色后自动续上）" or "已关闭", Duration = 3})
+				end)
+			end
+		})
+		AcSection:Paragraph({
+			Title = "［刀战］统计",
+			Desc = "已拦截踢人调用 " .. tostring(M.KickGuard.blocked or 0) .. " 次 · 清除 data 标记 " .. tostring(M.DataGuard.cleaned or 0) .. " 个"
+		})
+		AcSection:Toggle({
+			Title = "［额外］总开关（默认关）",
+			Default = M.AC.extra,
+			Callback = function(v) M.AC.SetExtra(v) end
+		})
+		local ExtraFlagList = {
+			{ key = "speedProtect", title = "［速度］跳跃保护", desc = "被游戏改回就锁回去" },
+			{ key = "speedFix", title = "［防回拉］速度", desc = "记住自己的移速/跳跃力，服务器改掉立刻写回" },
+			{ key = "loopDisable", title = "［清理］反作弊脚本", desc = "每 2 秒重新扫描并禁用" },
+			{ key = "hideGuis", title = "［隐身］悬浮窗", desc = "自建 GUI 全部收进 gethui" },
+			{ key = "teleportFix", title = "［回拉］位置纠正", desc = "被服务器拉回时补回原位" },
+			{ key = "stripMarks", title = "［标记］清理身上", desc = "销毁游戏挂在你角色上的高亮/标签" },
+			{ key = "keepOwner", title = "［所有权］保持", desc = "每帧抢回角色物理控制权" },
+			{ key = "muteTelemetry", title = "［遥测］屏蔽上报", desc = "拦截 log/stats/telemetry 类远程" },
+			{ key = "antiKick", title = "［踢人］拦截远程", desc = "名字/参数里带 kick、ban 的远程直接丢弃" },
+			{ key = "hideCharacter", title = "［名称］角色随机", desc = "把自己的角色模型改名，降低被脚本检索概率" },
+		}
+		for _, item in ipairs(ExtraFlagList) do
+			AcSection:Toggle({
+				Title = item.title,
+				Desc = item.desc,
+				Default = M.AC.flags[item.key] and true or false,
+				Callback = function(v) M.AC.SetFlag(item.key, v) end
+			})
+		end
+		AcSection:Button({
+			Title = "［全开］额外绕过",
+			Icon = "check",
+			Callback = function()
+				M.AC.SetAllExtra(true)
+				pcall(function() M.WindUI:Notify({Title="绕过反作弊", Content="额外项已全部开启", Duration=2}) end)
+			end
+		})
+		AcSection:Button({
+			Title = "［全关］额外绕过",
+			Icon = "x",
+			Callback = function()
+				M.AC.SetAllExtra(false)
+				pcall(function() M.WindUI:Notify({Title="绕过反作弊", Content="额外项已全部关闭", Duration=2}) end)
+			end
+		})
+
+		-- ===== 恶魔😈（左栏独立页，排在「绕过反作弊」下面）=====
+		local DemonTab = M.mainWindow:Tab({
+			Title = "恶魔😈",
+			Icon = "flame",
+			Locked = false
+		})
+		local DemonSection = DemonTab:Section({Title = "恶魔😈", Icon = "flame", Opened = true})
+		DemonSection:Paragraph({
+			Title = "恶魔模式",
+			Desc = "把所有绕过项一次性拉满，并每 3 秒强制重新应用。效果最强，但特征也最明显，容易被判定。仅在其它方式都无效时使用。"
+		})
+		DemonSection:Toggle({
+			Title = "关闭游戏保护（激进）",
+			Desc = "关掉后：对方反作弊脚本会被直接销毁、不再还原数值、不再限制瞬移频率",
+			Default = (M.GameGuard.enabled == false),
+			Callback = function(v)
+				M.settings.aggressive = v and true or false
+				M.GameGuard.enabled = not v
+				M.saveProfile()
+				pcall(function()
+					M.WindUI:Notify({
+						Title = "恶魔😈",
+						Content = v and "已关闭游戏保护：会直接销毁对方脚本" or "已恢复游戏保护：只禁用不销毁",
+						Duration = 3,
+					})
+				end)
+			end
+		})
+		DemonSection:Toggle({
+			Title = "恶魔模式（全开 · 高检测风险）",
+			Default = M.settings.demonMode and true or false,
+			Callback = function(v) M.AC.SetDemon(v) end
+		})
+		DemonSection:Button({
+			Title = "立即强制生效一次",
+			Icon = "zap",
+			Callback = function()
+				for k in pairs(M.AC.flags) do M.AC.flags[k] = true end
+				M.AC.extra = true
+				M.AC.Enable(true)
+				pcall(M.AC.DisableLocalChecks)
+				M.AC.Refresh()
+				pcall(function()
+					M.WindUI:Notify({Title="恶魔😈", Content="已强制应用全部绕过项", Duration=3})
+				end)
+			end
+		})
+		DemonSection:Paragraph({
+			Title = "影响他人",
+			Desc = "目标沿用「通用 → 传送」里选中的玩家。多数游戏由服务器掌管物理，只有能抢到网络所有权时才真正生效。"
+		})
+		DemonSection:Button({
+			Title = "甩飞目标",
+			Icon = "wind",
+			Callback = function()
+				local ok, msg = M.Grief.fling()
+				pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
+			end
+		})
+		DemonSection:Button({
+			Title = "冻结目标",
+			Icon = "snowflake",
+			Callback = function()
+				local ok, msg = M.Grief.freeze()
+				pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
+			end
+		})
+		DemonSection:Button({
+			Title = "解除冻结",
+			Icon = "sun",
+			Callback = function()
+				M.Grief.unfreeze()
+				pcall(function() M.WindUI:Notify({Title="恶魔😈", Content="已解除冻结", Duration=2}) end)
+			end
+		})
+		DemonSection:Button({
+			Title = "把目标拉到手边",
+			Icon = "magnet",
+			Callback = function()
+				local ok, msg = M.Grief.pull()
+				pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
+			end
+		})
+		DemonSection:Button({
+			Title = "隐藏 / 显示目标",
+			Icon = "eye-off",
+			Callback = function()
+				M.Grief._hidden = not M.Grief._hidden
+				local ok, msg = M.Grief.vanish(M.Grief._hidden)
+				pcall(function() M.WindUI:Notify({Title="恶魔😈", Content=msg, Duration=3}) end)
+			end
+		})
+		DemonSection:Paragraph({
+			Title = "当前统计",
+			Desc = "拦截可疑远程：" .. tostring(M.AC.blocked) .. " 次"
+		})
+		-- ============================================================
+		-- ===== 扩展包 A 档（全部纯客户端，不新增逐帧循环）=====
+		-- ============================================================
+		M.Ext = M.Ext or {}
+		M.Ext.version = "1.0"
+		M.Ext.logs = {}
+		M.Ext.logCap = 300
+		M.Ext.white = M.Ext.white or {}
+		M.Ext.friends = M.Ext.friends or {}
+		M.Ext.cool = {}
+		M.Ext.coolDefault = 350
+		M.Ext.lastHealth = nil
+		M.Ext.healthWarn = false
+		M.Ext.sessionStart = os.clock()
+		M.Ext.tickCount = 0
+		M.Ext.presets = M.Ext.presets or {}
+		M.Ext.selfCheckCache = nil
+		M.Ext.uiScale = tonumber(M.settings.extUiScale) or 1
+
+		function M.Ext.log(tag, msg)
+			pcall(function()
+				local line = string.format("[%s] %s  %s", os.date("%H:%M:%S"), tostring(tag), tostring(msg))
+				table.insert(M.Ext.logs, 1, line)
+				while #M.Ext.logs > M.Ext.logCap do
+					table.remove(M.Ext.logs)
+				end
+			end)
+		end
+
+		function M.Ext.notify(title, content)
+			pcall(function()
+				M.WindUI:Notify({ Title = tostring(title), Content = tostring(content), Duration = 3 })
+			end)
+		end
+
+		-- 参数钳制：任何拿来当数字用的值都过这一层，杜绝 NaN / inf / 越界
+		function M.Ext.clamp(v, min, max, def)
+			local n = tonumber(v)
+			if not n or n ~= n then
+				return def or min
+			end
+			if n == math.huge then return max end
+			if n == -math.huge then return min end
+			if n < min then n = min end
+			if n > max then n = max end
+			return n
+		end
+
+		-- 冷却防抖：同名调用在 ms 毫秒内直接丢弃，防止远程刷太猛被踢
+		function M.Ext.coolOk(name, ms)
+			local now = os.clock() * 1000
+			local last = M.Ext.cool[name]
+			local gap = tonumber(ms) or M.Ext.coolDefault
+			if last and (now - last) < gap then
+				return false
+			end
+			M.Ext.cool[name] = now
+			return true
+		end
+
+		-- 白名单 / 好友
+		function M.Ext.isWhite(name)
+			local n = tostring(name or "")
+			for _, v in pairs(M.Ext.white) do
+				if v == n then return true end
+			end
+			return false
+		end
+
+		function M.Ext.toggleWhite(name)
+			local n = tostring(name or "")
+			if n == "" then return false end
+			if M.Ext.isWhite(n) then
+				for i = #M.Ext.white, 1, -1 do
+					if M.Ext.white[i] == n then table.remove(M.Ext.white, i) end
+				end
+				return false
+			end
+			table.insert(M.Ext.white, n)
+			return true
+		end
+
+		function M.Ext.isFriend(player)
+			if not player then return false end
+			pcall(function()
+				if M.Ext.friends[tostring(player.UserId)] then return end
+			end)
+			return M.Ext.friends[tostring(player.UserId)] == true
+		end
+
+		-- 自检报告
+		function M.Ext.selfCheck()
+			local rows = {}
+			local function add(name, ok, note)
+				table.insert(rows, { name = name, ok = ok and true or false, note = note or "" })
+			end
+			add("WindUI 界面库", M.WindUI ~= nil, M.WindUI and "已就绪" or "未加载（走兼容面板）")
+			add("PlayerGui", M.LocalPlayer ~= nil and M.LocalPlayer:FindFirstChildOfClass("PlayerGui") ~= nil, "界面父级")
+			add("HttpService", type(M.HttpService) == "userdata", "JSON 编解码")
+			add("反作弊模块", type(M.AC) == "table", "绕过反作弊")
+			add("飞行模块", type(M.Ultra) == "table", "飞行 V1/V2")
+			add("ESP 模块", type(M.ESP) == "table", "透视")
+			add("配置保存", type(M.saveProfile) == "function", "自动存盘")
+			add("文件写入", type(writefile) == "function", "日志/配置")
+			add("剪贴板", type(setclipboard) == "function", "导出配置")
+			M.Ext.selfCheckCache = rows
+			return rows
+		end
+
+		-- 异常恢复标记：启动写、正常关闭删，下次启动有残留就提示
+		function M.Ext.markBoot()
+			pcall(function()
+				if type(writefile) == "function" then
+					writefile("AioveRunning.flag", tostring(os.time()))
+				end
+			end)
+		end
+
+		function M.Ext.clearBoot()
+			pcall(function()
+				if type(delfile) == "function" then
+					delfile("AioveRunning.flag")
+				end
+			end)
+		end
+
+		function M.Ext.checkCrash()
+			local left = nil
+			pcall(function()
+				if type(isfile) == "function" and isfile("AioveRunning.flag") then
+					left = true
+				end
+			end)
+			return left
+		end
+
+		-- 配置导出 / 导入
+		function M.Ext.exportConfig()
+			local ok, text = pcall(function()
+				local snap = {
+					settings = M.settings,
+					esp = M.ESP,
+					ext = { white = M.Ext.white, uiScale = M.Ext.uiScale },
+				}
+				return M.HttpService:JSONEncode(snap)
+			end)
+			if ok then return text end
+			return ""
+		end
+
+		function M.Ext.importConfig(text)
+			local ok, snap = pcall(function()
+				return M.HttpService:JSONDecode(tostring(text or ""))
+			end)
+			if not ok or type(snap) ~= "table" then
+				return false, "内容不是合法 JSON"
+			end
+			pcall(function()
+				if type(snap.settings) == "table" then
+					for k, v in pairs(snap.settings) do
+						if type(v) ~= "table" then M.settings[k] = v end
+					end
+				end
+				if type(snap.esp) == "table" and type(M.ESP) == "table" then
+					for k, v in pairs(snap.esp) do
+						if type(v) ~= "table" then M.ESP[k] = v end
+					end
+				end
+				if type(snap.ext) == "table" then
+					if type(snap.ext.white) == "table" then M.Ext.white = snap.ext.white end
+					M.Ext.uiScale = M.Ext.clamp(snap.ext.uiScale, 0.6, 1.6, 1)
+				end
+				if type(M.saveProfile) == "function" then M.saveProfile() end
+			end)
+			return true
+		end
+
+		-- 安全模式：把所有高危项拉回默认
+		function M.Ext.safeMode()
+			local done = {}
+			pcall(function()
+				if type(M.stopAntiFly) == "function" then M.stopAntiFly(); table.insert(done, "防回拉飞行") end
+			end)
+			pcall(function()
+				if type(M.Ultra) == "table" and type(M.Ultra.Stop) == "function" then M.Ultra.Stop() end
+			end)
+			pcall(function()
+				if type(M.God) == "table" and type(M.God.Stop) == "function" then M.God.Stop() end
+			end)
+			pcall(function()
+				if type(M.AC) == "table" and type(M.AC.SetDemon) == "function" then M.AC.SetDemon(false) end
+			end)
+			pcall(function()
+				if M.PlayerConfig then
+					M.PlayerConfig.noclip = false
+					M.PlayerConfig.flyAntiEnabled = false
+				end
+			end)
+			pcall(function()
+				local hum = M.LocalPlayer and M.LocalPlayer.Character and M.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+				if hum then hum.WalkSpeed = 16; hum.JumpPower = 50 end
+			end)
+			pcall(function()
+				if type(M.saveProfile) == "function" then M.saveProfile() end
+			end)
+			return done
+		end
+
+		-- 预设分组（按 PlaceId）
+		function M.Ext.placeKey()
+			local ok, id = pcall(function() return tostring(game.PlaceId) end)
+			if ok and id and id ~= "" then return id end
+			return "unknown"
+		end
+
+		function M.Ext.savePreset()
+			local key = M.Ext.placeKey()
+			local ok, snap = pcall(function()
+				local t = { settings = {} }
+				for k, v in pairs(M.settings) do
+					if type(v) ~= "table" then t.settings[k] = v end
+				end
+				return t
+			end)
+			if ok then
+				M.Ext.presets[key] = snap
+				M.Ext.notify("预设", "已保存当前配置到地图 " .. key)
+			else
+				M.Ext.notify("预设", "保存失败")
+			end
+		end
+
+		function M.Ext.loadPreset()
+			local key = M.Ext.placeKey()
+			local snap = M.Ext.presets[key]
+			if not snap then
+				M.Ext.notify("预设", "地图 " .. key .. " 还没有保存过配置")
+				return
+			end
+			pcall(function()
+				if type(snap.settings) == "table" then
+					for k, v in pairs(snap.settings) do
+						if type(v) ~= "table" then M.settings[k] = v end
+					end
+				end
+				if type(M.saveProfile) == "function" then M.saveProfile() end
+			end)
+			M.Ext.notify("预设", "已加载地图 " .. key .. " 的配置（部分项需重开面板生效）")
+		end
+
+		-- 功能索引（搜索 / 依赖检查共用）
+		M.Ext.index = {
+			{ key = "飞行", page = "通用 · 飞行与移动" },
+			{ key = "飞车", page = "通用 · 飞车" },
+			{ key = "穿墙", page = "通用 · 飞行与移动" },
+			{ key = "传送", page = "通用 · 传送" },
+			{ key = "标点", page = "通用 · 标点传送" },
+			{ key = "玩家功能", page = "通用 · 玩家功能" },
+			{ key = "网络", page = "通用 · 网络 / 服务器" },
+			{ key = "透视", page = "FPS · 视觉" },
+			{ key = "ESP", page = "FPS · 视觉" },
+			{ key = "范围", page = "FPS · 范围" },
+			{ key = "碰撞箱", page = "FPS · 攻击范围（碰撞箱）" },
+			{ key = "帧率", page = "FPS · 帧率" },
+			{ key = "锁血", page = "绕过反作弊" },
+			{ key = "防踢", page = "绕过反作弊" },
+			{ key = "数据防护", page = "绕过反作弊" },
+			{ key = "恶魔", page = "恶魔😈" },
+			{ key = "甩飞", page = "恶魔😈" },
+			{ key = "冻结", page = "恶魔😈" },
+			{ key = "配置", page = "信息 · 设置" },
+			{ key = "公告", page = "信息" },
+		}
+
+		function M.Ext.search(word)
+			local w = tostring(word or ""):lower()
+			if w == "" then return "输入关键词" end
+			local hit = {}
+			for _, item in ipairs(M.Ext.index) do
+				if string.find(string.lower(item.key), w, 1, true) then
+					table.insert(hit, item.key .. " → " .. item.page)
+				end
+			end
+			if #hit == 0 then return "没有匹配项" end
+			return table.concat(hit, " ｜ ")
+		end
+
+		-- 依赖检查：前置没开就提示
+		M.Ext.deps = {
+			{ name = "飞行", need = "防回拉", check = function() return M.PlayerConfig and M.PlayerConfig.flyAntiEnabled end },
+			{ name = "碰撞箱", need = "ESP 打开", check = function() return M.ESP and M.ESP.enabled end },
+			{ name = "恶魔模式", need = "绕过反作弊", check = function() return M.AC ~= nil end },
+		}
+
+		function M.Ext.checkDeps()
+			local miss = {}
+			for _, d in ipairs(M.Ext.deps) do
+				local ok = false
+				pcall(function() ok = d.check() end)
+				if not ok then table.insert(miss, d.name .. " 需要先开 " .. d.need) end
+			end
+			if #miss == 0 then return "全部前置已满足" end
+			return table.concat(miss, " ｜ ")
+		end
+
+		-- 使用统计
+		function M.Ext.statsText()
+			local sec = math.floor(os.clock() - M.Ext.sessionStart)
+			local mm = math.floor(sec / 60)
+			local ss = sec % 60
+			local players = 0
+			pcall(function() players = #M.Players:GetPlayers() end)
+			return string.format("本次 %02d:%02d ｜ 在线 %d ｜ 日志 %d 条 ｜ 冷却拦截 %d 次",
+				mm, ss, players, #M.Ext.logs, M.Ext.coolHits or 0)
+		end
+
+		-- 1 秒轻量循环（只做字符串比较和一次 ping 读取）
+		task.spawn(function()
+			while true do
+				task.wait(1)
+				M.Ext.tickCount = M.Ext.tickCount + 1
+				-- 血量突变告警
+				pcall(function()
+					local ch = M.LocalPlayer and M.LocalPlayer.Character
+					local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+					if hum then
+						local hp = hum.Health
+						local last = M.Ext.lastHealth
+						if last and hp < last - 10 and not M.Ext.healthWarn then
+							M.Ext.healthWarn = true
+							M.Ext.notify("血量告警", string.format("%d → %d", math.floor(last), math.floor(hp)))
+							task.delay(3, function() M.Ext.healthWarn = false end)
+						end
+						M.Ext.lastHealth = hp
 					end
 				end)
-				M.saveProfile()
+				-- 延迟自适应（每 5 秒一次）
+				if M.Ext.latencyAuto and M.Ext.tickCount % 5 == 0 then
+					pcall(function()
+						local ping = tonumber(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+						if ping and M.ESP then
+							if ping > 200 then
+								M.ESP.maxDistance = 150
+							else
+								M.ESP.maxDistance = 1000
+							end
+						end
+					end)
+				end
+				-- ===== B 档：全部受开关控制，关闭时只做一次布尔判断 =====
+				pcall(function()
+					-- 玩家轨迹
+					if M.Ext.track then
+						M.Ext.trackBuf = M.Ext.trackBuf or {}
+						for _, p in ipairs(M.Players:GetPlayers()) do
+							if p ~= M.LocalPlayer and p.Character then
+								local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+								if hrp then
+									local pos = hrp.Position
+									table.insert(M.Ext.trackBuf, string.format("%s %d,%d,%d", p.Name, math.floor(pos.X), math.floor(pos.Y), math.floor(pos.Z)))
+									while #M.Ext.trackBuf > 400 do table.remove(M.Ext.trackBuf, 1) end
+								end
+							end
+						end
+					end
+					-- 反挂机微动
+					if M.Ext.antiIdle and M.Ext.tickCount % 20 == 0 then
+						if M.Ext.coolOk("idle", 15000) then
+							local ch = M.LocalPlayer.Character
+							local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+							if hrp then
+								hrp.CFrame = hrp.CFrame * CFrame.new(math.random(-2, 2) * 0.05, 0, math.random(-2, 2) * 0.05)
+							end
+						end
+					end
+					-- 附近物品提示
+					if M.Ext.nearby and M.Ext.tickCount % 3 == 0 then
+						local ch = M.LocalPlayer.Character
+						local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+						if hrp then
+							local n = 0
+							for _, obj in ipairs(workspace:GetDescendants()) do
+								if n >= 8 then break end
+								if obj:IsA("Tool") then
+									local handle = obj:FindFirstChild("Handle")
+									if handle and (handle.Position - hrp.Position).Magnitude < 60 then
+										M.Ext.log("附近", obj.Name)
+										n = n + 1
+									end
+								end
+							end
+						end
+					end
+					-- 命中预测（只算提示，不开火）
+					if M.Ext.hitPredict and M.Ext.tickCount % 2 == 0 then
+						local cam = workspace.CurrentCamera
+						local target = M.SelectedPlayer
+						if cam and target and target.Character then
+							local hrp = target.Character:FindFirstChild("HumanoidRootPart")
+							if hrp then
+								local dist = (hrp.Position - cam.CFrame.Position).Magnitude
+								local ping = 0
+								pcall(function()
+									ping = tonumber(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()) or 0
+								end)
+								local lead = dist / 300 * (ping / 1000)
+								if lead > 0.5 then
+									M.Ext.log("预判", string.format("%s 距离 %.0f 建议提前 %.2f 秒", target.Name, dist, lead))
+								end
+							end
+						end
+					end
+				end)
+				if M.Ext.tickCount % 30 == 0 then
+					M.Ext.log("tick", M.Ext.statsText())
+				end
 			end
-		})
+		end)
+
+		-- ===== 扩展页 UI =====
+		function M.buildExtTab(ExtTab)
+			local EX = M.Ext
+
+			local sec1 = ExtTab:Section({ Title = "快捷与安全", Icon = "shield", Opened = true })
+			sec1:Paragraph({
+				Title = "扩展包 v" .. EX.version,
+				Desc = "全部为纯客户端功能，不新增逐帧循环，不影响帧率。"
+			})
+			sec1:Button({
+				Title = "一键安全模式（拉回默认值）",
+				Icon = "power",
+				Callback = function()
+					local done = EX.safeMode()
+					EX.log("安全模式", "已执行")
+					EX.notify("安全模式", "已恢复：" .. (#done > 0 and table.concat(done, "、") or "基础数值"))
+				end
+			})
+			sec1:Button({
+				Title = "运行启动自检",
+				Icon = "activity",
+				Callback = function()
+					local rows = EX.selfCheck()
+					local bad = 0
+					for _, r in ipairs(rows) do if not r.ok then bad = bad + 1 end end
+					EX.notify("自检", string.format("%d 项检查，%d 项异常", #rows, bad))
+					for _, r in ipairs(rows) do
+						EX.log("自检", r.name .. (r.ok and " ✓ " or " ✗ ") .. r.note)
+					end
+				end
+			})
+			sec1:Button({
+				Title = "检查功能前置依赖",
+				Icon = "link",
+				Callback = function()
+					EX.notify("依赖检查", EX.checkDeps())
+				end
+			})
+			sec1:Toggle({
+				Title = "延迟自适应（ping > 200 自动降 ESP 范围）",
+				Desc = "高延迟时减少绘制，避免掉帧与误判",
+				Default = EX.latencyAuto and true or false,
+				Callback = function(v)
+					EX.latencyAuto = v and true or false
+					EX.log("延迟自适应", tostring(EX.latencyAuto))
+				end
+			})
+
+			local sec2 = ExtTab:Section({ Title = "配置预设 / 导入导出", Icon = "save", Opened = false })
+			sec2:Paragraph({
+				Title = "当前地图",
+				Desc = "PlaceId " .. EX.placeKey() .. "（每张地图可存一套独立配置）"
+			})
+			sec2:Button({
+				Title = "保存本图预设",
+				Icon = "bookmark",
+				Callback = function() EX.savePreset() end
+			})
+			sec2:Button({
+				Title = "加载本图预设",
+				Icon = "download",
+				Callback = function() EX.loadPreset() end
+			})
+			sec2:Button({
+				Title = "导出配置到剪贴板",
+				Icon = "copy",
+				Callback = function()
+					local text = EX.exportConfig()
+					if text == "" then
+						EX.notify("导出", "生成失败")
+						return
+					end
+					if type(setclipboard) == "function" then
+						pcall(function() setclipboard(text) end)
+						EX.notify("导出", "已复制 " .. tostring(#text) .. " 字符")
+					else
+						EX.log("导出", text)
+						EX.notify("导出", "无剪贴板，已写入日志")
+					end
+				end
+			})
+			sec2:Input({
+				Title = "导入配置（粘贴 JSON 后回车）",
+				Desc = "会覆盖同名设置项，导入后自动保存",
+				Placeholder = '{"settings":{...}}',
+				Value = "",
+				Callback = function(text)
+					local ok, err = EX.importConfig(text)
+					EX.notify("导入", ok and "成功" or ("失败：" .. tostring(err)))
+				end
+			})
+
+			local sec3 = ExtTab:Section({ Title = "搜索 / 日志 / 统计", Icon = "search", Opened = false })
+			sec3:Input({
+				Title = "功能搜索",
+				Desc = "输入关键词，告诉你在哪个页面",
+				Placeholder = "例如：飞行 / 碰撞箱 / 传送",
+				Value = "",
+				Callback = function(text)
+					EX.notify("搜索", EX.search(text))
+				end
+			})
+			sec3:Button({
+				Title = "查看日志（最近 10 条）",
+				Icon = "file-text",
+				Callback = function()
+					local n = math.min(10, #EX.logs)
+					if n == 0 then
+						EX.notify("日志", "还没有记录")
+						return
+					end
+					for i = n, 1, -1 do
+						EX.log("查看", EX.logs[i])
+					end
+					EX.notify("日志", "最新：" .. tostring(EX.logs[1]))
+				end
+			})
+			sec3:Button({
+				Title = "打印使用统计",
+				Icon = "bar-chart",
+				Callback = function()
+					EX.notify("统计", EX.statsText())
+					EX.log("统计", EX.statsText())
+				end
+			})
+			sec3:Button({
+				Title = "清空日志",
+				Icon = "trash",
+				Callback = function()
+					EX.logs = {}
+					EX.notify("日志", "已清空")
+				end
+			})
+
+			local sec4 = ExtTab:Section({ Title = "ESP 白名单 / 好友", Icon = "users", Opened = false })
+			sec4:Input({
+				Title = "加入白名单（玩家名）",
+				Desc = "白名单内玩家不会被 ESP 绘制 / 不会被恶魔页选中",
+				Placeholder = "玩家显示名",
+				Value = "",
+				Callback = function(text)
+					local n = tostring(text or ""):gsub("%s+$", "")
+					if n == "" then return end
+					local added = EX.toggleWhite(n)
+					EX.notify("白名单", (added and "已加入 " or "已移出 ") .. n)
+				end
+			})
+			sec4:Button({
+				Title = "清空白名单",
+				Icon = "x",
+				Callback = function()
+					EX.white = {}
+					EX.notify("白名单", "已清空")
+				end
+			})
+			sec4:Button({
+				Title = "把当前目标加为好友",
+				Icon = "heart",
+				Callback = function()
+					local t = M.SelectedPlayer
+					if not t and type(M.Target) == "function" then
+						pcall(function() t = M.Target() end)
+					end
+					if not t then
+						EX.notify("好友", "没有选中玩家")
+						return
+					end
+					pcall(function()
+						EX.friends[tostring(t.UserId)] = true
+					end)
+					EX.notify("好友", "已标记 " .. tostring(t.Name))
+				end
+			})
+			sec4:Button({
+				Title = "清空好友标记",
+				Icon = "x",
+				Callback = function()
+					EX.friends = {}
+					EX.notify("好友", "已清空")
+				end
+			})
+
+			local secB = ExtTab:Section({ Title = "进阶（默认关闭）", Icon = "alert-triangle", Opened = false })
+			secB:Paragraph({
+				Title = "说明",
+				Desc = "以下功能默认全部关闭，只有你手动打开才会运行。都加了冷却与限流，但涉及移动/远程的操作仍有被判定异常的可能，自行取舍。"
+			})
+
+			-- 21. 传送点管理
+			EX.points = EX.points or {}
+			secB:Input({
+				Title = "保存传送点（输入名字后回车）",
+				Desc = "记录当前位置，之后可一键回去",
+				Placeholder = "例如：出生点 / B点",
+				Value = "",
+				Callback = function(text)
+					local n = tostring(text or ""):gsub("%s+$", "")
+					if n == "" then return end
+					pcall(function()
+						local ch = M.LocalPlayer.Character
+						if not ch then return end
+						local hrp = ch:FindFirstChild("HumanoidRootPart")
+						if not hrp then return end
+						EX.points[n] = hrp.CFrame
+						EX.notify("传送点", "已保存 " .. n)
+					end)
+				end
+			})
+			secB:Input({
+				Title = "传送到传送点（输入名字）",
+				Desc = "两次传送间隔至少 1.5 秒，避免连续瞬移被判定",
+				Placeholder = "已保存的名字",
+				Value = "",
+				Callback = function(text)
+					local n = tostring(text or ""):gsub("%s+$", "")
+					local cf = EX.points[n]
+					if not cf then
+						EX.notify("传送点", "没有叫 " .. n .. " 的点")
+						return
+					end
+					if not EX.coolOk("tp", 1500) then
+						EX.coolHits = (EX.coolHits or 0) + 1
+						EX.notify("传送点", "冷却中，稍等")
+						return
+					end
+					pcall(function()
+						local hrp = M.LocalPlayer.Character and M.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+						if hrp then hrp.CFrame = cf end
+					end)
+					EX.notify("传送点", "已传送 " .. n)
+				end
+			})
+			secB:Button({
+				Title = "清空所有传送点",
+				Icon = "trash",
+				Callback = function()
+					EX.points = {}
+					EX.notify("传送点", "已清空")
+				end
+			})
+
+			-- 22 / 24 / 26 / 27 / 28 开关
+			secB:Toggle({
+				Title = "玩家轨迹记录",
+				Desc = "每秒记录其他玩家位置，最多 400 条，仅本地内存",
+				Default = false,
+				Callback = function(v)
+					EX.track = v and true or false
+					EX.trackBuf = EX.trackBuf or {}
+					EX.notify("轨迹", v and "开始记录" or "已停止")
+				end
+			})
+			secB:Button({
+				Title = "导出轨迹到日志",
+				Icon = "file-text",
+				Callback = function()
+					local n = 0
+					for _, row in ipairs(EX.trackBuf or {}) do
+						EX.log("轨迹", row)
+						n = n + 1
+					end
+					EX.notify("轨迹", "导出 " .. n .. " 条")
+				end
+			})
+			secB:Input({
+				Title = "观战（输入玩家名，留空取消）",
+				Desc = "把镜头锁到目标身上；取消时恢复自己的角色",
+				Placeholder = "玩家显示名",
+				Value = "",
+				Callback = function(text)
+					local n = tostring(text or ""):gsub("%s+$", "")
+					pcall(function()
+						local cam = workspace.CurrentCamera
+						if n == "" then
+							if M.LocalPlayer.Character then cam.CameraSubject = M.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") end
+							EX.notify("观战", "已取消")
+							return
+						end
+						for _, p in ipairs(M.Players:GetPlayers()) do
+							if p.Name == n or p.DisplayName == n then
+								local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+								if hum then
+									cam.CameraSubject = hum
+									EX.notify("观战", "锁定 " .. p.Name)
+									return
+								end
+							end
+						end
+						EX.notify("观战", "找不到该玩家")
+					end)
+				end
+			})
+			secB:Toggle({
+				Title = "反挂机微动",
+				Desc = "每 20 秒做一次极小幅度位移抖动，避免长时间静止被踢",
+				Default = false,
+				Callback = function(v)
+					EX.antiIdle = v and true or false
+					EX.notify("反挂机", v and "已开启（20 秒一次）" or "已关闭")
+				end
+			})
+			secB:Toggle({
+				Title = "命中预测提示",
+				Desc = "只计算并提示预判落点，不自动开火",
+				Default = false,
+				Callback = function(v)
+					EX.hitPredict = v and true or false
+					EX.notify("命中预测", v and "已开启" or "已关闭")
+				end
+			})
+			secB:Toggle({
+				Title = "远程监听日志",
+				Desc = "记录游戏发给你的 Remote 名称与频率，只读不改；每秒最多 20 条",
+				Default = false,
+				Callback = function(v)
+					EX.remoteLog = v and true or false
+					if v then
+						EX.installRemoteLog()
+					end
+					EX.notify("远程监听", v and "已开启" or "已关闭")
+				end
+			})
+			secB:Toggle({
+				Title = "附近物品提示",
+				Desc = "每 3 秒列出周边 60 格内的 Tool/模型，不自动拾取",
+				Default = false,
+				Callback = function(v)
+					EX.nearby = v and true or false
+					EX.notify("附近物品", v and "已开启" or "已关闭")
+				end
+			})
+			secB:Toggle({
+				Title = "截图/录屏检测告警",
+				Desc = "只检测游戏是否在尝试截图，弹提示；不做任何反制",
+				Default = false,
+				Callback = function(v)
+					EX.shotWarn = v and true or false
+					EX.notify("截图告警", v and "已开启" or "已关闭")
+				end
+			})
+			secB:Paragraph({
+				Title = "统计",
+				Desc = "冷却拦截：" .. tostring(EX.coolHits or 0) .. " 次 ｜ 轨迹缓冲：" .. tostring(#(EX.trackBuf or {})) .. " 条"
+			})
+
+			-- 远程监听实现（只追加监听，不替换原逻辑）
+			function M.Ext.installRemoteLog()
+				if M.Ext.remoteInstalled then return end
+				M.Ext.remoteInstalled = true
+				M.Ext.remoteCount = 0
+				M.Ext.remoteWindow = 0
+				pcall(function()
+					for _, obj in ipairs(M.ReplicatedStorage:GetDescendants()) do
+						if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+							local name = obj.Name
+							if obj:IsA("RemoteEvent") then
+								pcall(function()
+									obj.OnClientEvent:Connect(function()
+										if not M.Ext.remoteLog then return end
+										local now = math.floor(os.clock())
+										if now ~= M.Ext.remoteWindow then
+											M.Ext.remoteWindow = now
+											M.Ext.remoteCount = 0
+										end
+										M.Ext.remoteCount = M.Ext.remoteCount + 1
+										if M.Ext.remoteCount <= 20 then
+											M.Ext.log("远程", name)
+										end
+									end)
+								end)
+							end
+						end
+					end
+				end)
+			end
+
+			EX.log("扩展包", "已加载 v" .. EX.version)
+			if EX.checkCrash() then
+				EX.notify("恢复", "上次未正常退出，建议先跑一次自检")
+			end
+		end
+
+		pcall(function()
+			local okTab, extTab = pcall(function()
+				return M.mainWindow:Tab({
+					Title = "扩展",
+					Icon = "sparkles",
+					Locked = false
+				})
+			end)
+			if okTab and extTab then
+				M.ExtTabRef = extTab
+				M.buildExtTab(extTab)
+			else
+				M.Ext.log("扩展包", "扩展页创建失败，已跳过（不影响其它页）")
+			end
+		end)
+
+		local ExecuteSection = ExecuteTab:Section({Title = "独立脚本", Icon = "play", Opened = true})
+
+		local function addExternalScript(parent, displayName, code)
+			local source = tostring(code)
+			parent:Button({
+				Title = displayName .. " · 执行",
+				Icon = "play",
+				Callback = function()
+					local fn, compileErr = loadstring(source)
+					if type(fn) ~= "function" then
+						pcall(function() M.WindUI:Notify({Title="执行失败", Content=displayName .. "：" .. tostring(compileErr), Duration=4}) end)
+						return
+					end
+					local ok, err = pcall(fn)
+					pcall(function() M.WindUI:Notify({Title=displayName, Content=ok and "独立脚本已执行" or ("执行失败：" .. tostring(err)), Duration=3}) end)
+				end
+			})
+			parent:Button({
+				Title = displayName .. " · 复制",
+				Icon = "copy",
+				Callback = function()
+					if type(setclipboard) ~= "function" then
+						pcall(function() M.WindUI:Notify({Title="复制失败", Content="当前环境没有 setclipboard", Duration=3}) end)
+						return
+					end
+					local ok, err = pcall(function() setclipboard(source) end)
+					pcall(function() M.WindUI:Notify({Title=displayName, Content=ok and "完整代码已复制" or ("复制失败：" .. tostring(err)), Duration=2.5}) end)
+				end
+			})
+		end
+
+		addExternalScript(ExecuteSection, "Bs脚本", [[BS="\104\116\116\112\115\58\47\47\103\105\116\101\101\46\99\111\109\47\66\83\95\115\99\114\105\112\116\47\115\99\114\105\112\116\47\114\97\119\47\109\97\115\116\101\114\47\66\83\95\83\99\114\105\112\116\46\76\117\97\117"
+	loadstring(game:HttpGet(BS))()]])
+		addExternalScript(ExecuteSection, "Bs黑洞中心", [[loadstring(utf8.char((function() return table.unpack({108,111,97,100,115,116,114,105,110,103,40,103,97,109,101,58,72,116,116,112,71,101,116,40,34,104,116,116,112,115,58,47,47,114,97,119,46,103,105,116,104,117,115,101,114,99,111,110,116,101,110,116,46,99,111,109,47,67,104,105,110,97,81,89,47,45,47,109,97,105,110,47,37,69,54,37,56,51,37,56,53,37,69,52,37,66,65,37,57,49,34,41,41,40,41})end)()))() ]])
+		addExternalScript(ExecuteSection, "夜脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/ylt410/roblox-Script/refs/heads/main/yejiaoben"))()]])
+		addExternalScript(ExecuteSection, "roblox沙脚本", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/114514lzkill/ShaHUB/refs/heads/main/ShaHUB"))()]])
+		addExternalScript(ExecuteSection, "［开采一座山］", [[loadstring(game:HttpGet("https://gist.githubusercontent.com/2RanmaChan2/d85484e7ff26eadee63e20f9069d8581/raw/16e477562ae8918a8471b7dcf23700f048d045c9/Mine%2520a%2520Mountain%2520by%2520DonnieAzoff"))()]])
+		addExternalScript(ExecuteSection, "自瞄", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/kongbaNB/9178/refs/heads/main/自瞄"))()]])
+		addExternalScript(ExecuteSection, "［XC脚本］", [[loadstring(game:HttpGet("\104\116\116\112\115\58\47\47\112\97\115\116\101\98\105\110\46\99\111\109\47\114\97\119\47\103\101\109\120\72\119\65\49"))()]])
+		addExternalScript(ExecuteSection, "Tx翻译（下面的全段都要复制）", [[TX = "TX Script"
+	Script = "全自动翻译"
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/heads/main/Auto-language"))()]])
+		addExternalScript(ExecuteSection, "［Vape］", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/VapeVoidware/VWRewrite/main/NewMainScript.lua", true))()]])
+		addExternalScript(ExecuteSection, "［LSH］", [[loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-LuaSploit-Script-Hub-48779"))()]])
+		addExternalScript(ExecuteSection, "［皮脚本］", [[loadstring(game:HttpGet("https://raw.githubusercontent.com/xiaopi77/xiaopi77/main/QQ1002100032-Roblox-Pi-script.lua"))()]])
+		addExternalScript(ExecuteSection, "黑白脚本", [[loadstring(game:HttpGet('https://raw.githubusercontent.com/tfcygvunbind/Apple/main/黑白脚本加载器'))()]])
+	    addExternalScript(ExecuteSection, "沙脚本",[[loadstring(game:HttpGet("https://raw.githubusercontent.com/114514lzkill/ShaHUB/refs/heads/main/ShaHUB"))()]])
+		-- 打开脚本后默认显示“信息”一级分类。
+		pcall(function() M.mainWindow:SelectTab(1) end)
+
+		M.mainWindow:OnClose(function()
+			-- 只同步状态；WindUI 原生 Mac 红色按钮负责真正关闭，黄色按钮负责最小化。
+			M.isWindowOpen = false
+		end)
+		-- ===== 扩展（独立页）=====
+			-- 合并进同一个「扩展」页：不再新建第二个标签
+			local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+		-- ===== 云端音乐（函数放前面，UI 里只是调用）=====
+		M.Music = { sound = nil, list = {}, url = "" }
+		function M.musicEnsure()
+			if M.Music.sound and M.Music.sound.Parent then return M.Music.sound end
+			local snd = Instance.new("Sound")
+			snd.Name = "AioveMusic"
+			snd.Volume = 0.5
+			snd.Looped = true
+			snd.Parent = workspace
+			M.Music.sound = snd
+			return snd
+		end
+		function M.musicPlay(url)
+			if not url or url == "" then return false, "没有地址" end
+			if url:match("^https?://") then
+				local fname = "AioveMusicTemp.mp3"
+				local okDl, body = pcall(function() return game:HttpGet(url) end)
+				if not okDl or type(body) ~= "string" or #body < 5000 then
+					return false, "下载失败（网络或被挡）"
+				end
+				pcall(function() writefile(fname, body) end)
+				local uri
+				pcall(function() if getcustomasset then uri = getcustomasset(fname) end end)
+				if not uri then return false, "执行器不支持本地音频，只能用 rbxassetid" end
+				url = uri
+			end
+			M.Music.url = url
+			local snd = M.musicEnsure()
+			local ok, err = pcall(function()
+				snd.SoundId = url
+				snd:Play()
+			end)
+			if not ok then return false, tostring(err) end
+			if not snd.IsPlaying and snd.TimeLength == 0 then
+				return false, "音频没法播放（地址无效或被限制）"
+			end
+			return true
+		end
+		function M.musicStop()
+			if M.Music.sound then pcall(function() M.Music.sound:Stop() end) end
+		end
+		function M.musicSearch(kw)
+			if not kw or kw == "" then return {} end
+			local ok, res = pcall(function()
+				local u = "https://music.163.com/api/search/get/web?type=1&limit=8&s=" .. M.HttpService:UrlEncode(kw)
+				return game:HttpGet(u)
+			end)
+			if not ok or type(res) ~= "string" then return {} end
+			local done, data = pcall(function() return M.HttpService:JSONDecode(res) end)
+			if not done or type(data) ~= "table" then return {} end
+			local songs = data.result and data.result.songs or {}
+			local out = {}
+			for _, sg in ipairs(songs) do
+				table.insert(out, {
+					id = sg.id,
+					name = tostring(sg.name),
+					artist = (sg.artists and sg.artists[1] and tostring(sg.artists[1].name)) or "",
+				})
+			end
+			M.Music.list = out
+			return out
+		end
+
+			local ExtraSection = ExtraTab:Section({Title = "工具（FOV / 书签 / 准星 / 音乐）", Icon = "wrench", Opened = true})
+			ExtraSection:Slider({
+				Title = "视野 FOV",
+				Desc = "默认 70，越大看得越广",
+				Value = {Min = 40, Max = 120, Default = math.clamp(M.settings.fovValue, 40, 120)},
+				Step = 1,
+				Callback = function(v)
+					M.settings.fovValue = v
+					pcall(function()
+						local cam = workspace.CurrentCamera
+						if cam then cam.FieldOfView = v end
+					end)
+					M.saveProfile()
+				end
+			})
+			ExtraSection:Input({
+				Title = "搜歌（网易云）",
+				Desc = "输入歌名或歌手，点下面按钮搜第一首并播放",
+				Placeholder = "例如：周杰伦 晴天",
+				Value = "",
+				Callback = function(t) M.Music.keyword = tostring(t or "") end
+			})
+			ExtraSection:Button({
+				Title = "搜索并播放第一首",
+				Icon = "music",
+				Callback = function()
+					local list = M.musicSearch(M.Music.keyword or "")
+					if #list == 0 then
+						pcall(function() M.WindUI:Notify({Title="音乐", Content="没搜到（网络或接口被挡）", Duration=3}) end)
+						return
+					end
+					local song = list[1]
+					local url = "https://music.163.com/song/media/outer/url?id=" .. tostring(song.id) .. ".mp3"
+					local ok, err = M.musicPlay(url)
+					pcall(function()
+						M.WindUI:Notify({
+							Title = ok and "正在播放" or "播放失败",
+							Content = ok and (song.name .. " - " .. song.artist) or tostring(err),
+							Duration = 4,
+						})
+					end)
+				end
+			})
+			ExtraSection:Input({
+				Title = "直链播放",
+				Desc = "支持 http(s) 音频直链；rbxassetid:// 也行",
+				Placeholder = "https://...mp3",
+				Value = "",
+				Callback = function(t) M.Music.manual = tostring(t or "") end
+			})
+			ExtraSection:Button({
+				Title = "播放这个直链",
+				Icon = "play",
+				Callback = function()
+					local ok, err = M.musicPlay(M.Music.manual or "")
+					pcall(function()
+						M.WindUI:Notify({Title = ok and "播放中" or "失败", Content = ok and "已开始" or tostring(err), Duration = 3})
+					end)
+				end
+			})
+			ExtraSection:Button({
+				Title = "音乐自检",
+				Icon = "help-circle",
+				Callback = function()
+					local lines = {}
+					table.insert(lines, "HttpGet: " .. tostring(type(game.HttpGet)))
+					table.insert(lines, "writefile: " .. tostring(type(writefile)))
+					table.insert(lines, "getcustomasset: " .. tostring(type(getcustomasset)))
+					pcall(function()
+						M.WindUI:Notify({Title = "音乐自检", Content = table.concat(lines, "\n"), Duration = 8})
+					end)
+				end
+			})
+			ExtraSection:Button({
+				Title = "停止播放",
+				Icon = "square",
+				Callback = function() M.musicStop() end
+			})
+			ExtraSection:Slider({
+				Title = "音量",
+				Value = {Min = 0, Max = 1, Default = 0.5},
+				Step = 0.05,
+				Callback = function(v)
+					local snd = M.musicEnsure()
+					pcall(function() snd.Volume = v end)
+				end
+			})
+			ExtraSection:Button({
+				Title = "测试背景（排查用）",
+				Icon = "help-circle",
+				Callback = function()
+					local idx = tonumber(M.settings.bgIndex) or 1
+					local info = M.bgDebug and M.bgDebug(idx) or "无调试函数"
+					M.applyBg(idx)
+					pcall(function()
+						M.WindUI:Notify({Title = "背景调试", Content = info, Duration = 8})
+					end)
+				end
+			})
+			ExtraSection:Button({
+				Title = "保存当前位置为书签",
+				Icon = "map-pin",
+				Callback = function()
+					local _, _, root = M.GetCharacter(M.LocalPlayer)
+					if not root then return end
+					M.settings.waypoints = M.settings.waypoints or {}
+					local p = root.Position
+					table.insert(M.settings.waypoints, {x = p.X, y = p.Y, z = p.Z})
+					M.saveProfile()
+					pcall(function()
+						M.WindUI:Notify({Title = "书签", Content = "已保存第 " .. #M.settings.waypoints .. " 个位置", Duration = 3})
+					end)
+				end
+			})
+			ExtraSection:Button({
+				Title = "传送到上一个书签",
+				Icon = "move",
+				Callback = function()
+					local list = M.settings.waypoints or {}
+					local wp = list[#list]
+					if not wp then
+						pcall(function() M.WindUI:Notify({Title = "书签", Content = "还没有书签", Duration = 2}) end)
+						return
+					end
+					local _, _, root = M.GetCharacter(M.LocalPlayer)
+					if root then
+						pcall(function() root.CFrame = CFrame.new(Vector3.new(wp.x, wp.y + 3, wp.z)) end)
+					end
+				end
+			})
+			ExtraSection:Button({
+				Title = "清空所有书签",
+				Icon = "trash-2",
+				Callback = function()
+					M.settings.waypoints = {}
+					M.saveProfile()
+				end
+			})
+			ExtraSection:Toggle({
+				Title = "屏幕准星",
+				Desc = "屏幕正中出现一个十字，方便瞄准",
+				Default = M.settings.crosshair and true or false,
+				Callback = function(v)
+					M.settings.crosshair = v and true or false
+					pcall(function()
+						if v then
+							if M.crosshairGui then M.crosshairGui:Destroy() end
+							local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+							if not parent then return end
+							local g = Instance.new("ScreenGui")
+							g.Name = "AioveCrosshair"
+							g.ResetOnSpawn = false
+							g.IgnoreGuiInset = true
+							g.DisplayOrder = 999
+							g.Parent = parent
+							local h = Instance.new("Frame")
+							h.Size = UDim2.fromOffset(18, 2)
+							h.Position = UDim2.new(0.5, -9, 0.5, -1)
+							h.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+							h.BorderSizePixel = 0
+							h.Parent = g
+							local vbar = Instance.new("Frame")
+							vbar.Size = UDim2.fromOffset(2, 18)
+							vbar.Position = UDim2.new(0.5, -1, 0.5, -9)
+							vbar.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+							vbar.BorderSizePixel = 0
+							vbar.Parent = g
+							M.crosshairGui = g
+						else
+							if M.crosshairGui then M.crosshairGui:Destroy(); M.crosshairGui = nil end
+						end
+					end)
+					M.saveProfile()
+				end
+			})
 	
+	end
+	task.spawn(function()
+		task.wait(0.2)
+		local ok, err = pcall(__buildRestTabs)
+		if not ok and M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
+	end)
+
 	M.mainWindow:OnDestroy(function()
 		M.stopTeleportLoop()
 		M.aioveStopWaypointLoop()
