@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.74"
+M.VERSION = "v.LFG.0.1.75"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:30", Title = "界面设置合并", Desc = "扩展页那个界面与恢复删了，缩放到UI设置里，不再两处重复", Image = "settings", ImageSize = 24 },
     { Time = "12-05 00:20", Title = "图片又回来了", Desc = "改成 raw 直链给 ImageLabel，8秒没加载自动转渐变", Image = "palette", ImageSize = 24 },
     { Time = "12-05 00:05", Title = "背景改渐变", Desc = "图片执行器加载不了，改成纯代码渐变，六种颜色点一下立刻变", Image = "palette", ImageSize = 24 },
     { Time = "12-04 23:45", Title = "背景直连", Desc = "不走库的接口了，直接找背景那层 ImageLabel 设图", Image = "palette", ImageSize = 24 },
@@ -6469,6 +6470,49 @@ local announcements = {
 			M.saveProfile()
 		end
 	})
+		-- 记住原始尺寸，缩放永远相对它算，避免越点越大
+		local function applyScale(percent)
+			percent = math.clamp(tonumber(percent) or 100, 70, 115)
+			EX.uiScale = percent / 100
+			pcall(function()
+				local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+				if not main then return end
+				if not M.Ext.baseSize then
+					M.Ext.baseSize = { x = main.Size.X, y = main.Size.Y }
+				end
+				local b = M.Ext.baseSize
+				main.Size = UDim2.new(b.x.Scale, b.x.Offset * EX.uiScale, b.y.Scale, b.y.Offset * EX.uiScale)
+			end)
+			EX.log("界面缩放", tostring(percent) .. "%")
+		end
+		SettingsSection:Slider({
+			Title = "界面缩放（%）",
+			Desc = "70 ~ 115，超过 100 只会稍微变大，不会占满屏幕",
+			Value = { Min = 70, Max = 115, Default = math.floor(EX.uiScale * 100) },
+			Step = 1,
+			Callback = function(v) applyScale(v) end
+		})
+		SettingsSection:Input({
+			Title = "直接输入缩放数字",
+			Desc = "填 80 / 95 / 100 这类数字，回车生效",
+			Placeholder = "100",
+			Value = tostring(math.floor(EX.uiScale * 100)),
+			Callback = function(t) applyScale(t) end
+		})
+		SettingsSection:Button({
+			Title = "还原默认大小",
+			Icon = "rotate-ccw",
+			Callback = function()
+				pcall(function()
+					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+					if main and M.Ext.baseSize then
+						local b = M.Ext.baseSize
+						main.Size = UDim2.new(b.x.Scale, b.x.Offset, b.y.Scale, b.y.Offset)
+					end
+				end)
+				EX.uiScale = 1
+			end
+		})
 	SettingsSection:Toggle({
 		Title = "背景图开关",
 		Desc = "关掉就是纯色背景，省显存",
@@ -9527,64 +9571,6 @@ local announcements = {
 			end
 		})
 
-		local sec5 = ExtTab:Section({ Title = "界面与恢复", Icon = "settings", Opened = false })
-		-- 记住原始尺寸，缩放永远相对它算，避免越点越大
-		local function applyScale(percent)
-			percent = math.clamp(tonumber(percent) or 100, 70, 115)
-			EX.uiScale = percent / 100
-			pcall(function()
-				local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-				if not main then return end
-				if not M.Ext.baseSize then
-					M.Ext.baseSize = { x = main.Size.X, y = main.Size.Y }
-				end
-				local b = M.Ext.baseSize
-				main.Size = UDim2.new(b.x.Scale, b.x.Offset * EX.uiScale, b.y.Scale, b.y.Offset * EX.uiScale)
-			end)
-			EX.log("界面缩放", tostring(percent) .. "%")
-		end
-		sec5:Slider({
-			Title = "界面缩放（%）",
-			Desc = "70 ~ 115，超过 100 只会稍微变大，不会占满屏幕",
-			Value = { Min = 70, Max = 115, Default = math.floor(EX.uiScale * 100) },
-			Step = 1,
-			Callback = function(v) applyScale(v) end
-		})
-		sec5:Input({
-			Title = "直接输入缩放数字",
-			Desc = "填 80 / 95 / 100 这类数字，回车生效",
-			Placeholder = "100",
-			Value = tostring(math.floor(EX.uiScale * 100)),
-			Callback = function(t) applyScale(t) end
-		})
-		sec5:Button({
-			Title = "还原默认大小",
-			Icon = "rotate-ccw",
-			Callback = function()
-				pcall(function()
-					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-					if main and M.Ext.baseSize then
-						local b = M.Ext.baseSize
-						main.Size = UDim2.new(b.x.Scale, b.x.Offset, b.y.Scale, b.y.Offset)
-					end
-				end)
-				EX.uiScale = 1
-			end
-		})
-		sec5:Button({
-			Title = "标记本次运行正常（清除崩溃标记）",
-			Icon = "check",
-			Callback = function()
-				EX.clearBoot()
-				EX.notify("恢复", "崩溃标记已清除")
-			end
-		})
-		sec5:Paragraph({
-			Title = "上次运行状态",
-			Desc = EX.checkCrash() and "检测到上次没有正常关闭（可能是强杀或崩溃）" or "上次正常关闭"
-		})
-
-		-- ===== B 档：进阶功能（全部默认关闭，不开就是死代码）=====
 		local secB = ExtTab:Section({ Title = "进阶（默认关闭）", Icon = "alert-triangle", Opened = false })
 		secB:Paragraph({
 			Title = "说明",
