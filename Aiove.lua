@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.116"
+M.VERSION = "v.LFG.0.1.117"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -2544,14 +2544,19 @@ end
 		return
 	end
 	pcall(function()
-		if fireproximityprompt then
-			fireproximityprompt(prompt, 0)
-		else
-			prompt.HoldDuration = 0
-			prompt:InputHoldBegin()
-			task.wait(0.1)
-			prompt:InputHoldEnd()
+		prompt.HoldDuration = 0
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance, 200)
+	end)
+	pcall(function()
+		if type(fireproximityprompt) == "function" then
+			fireproximityprompt(prompt)
 		end
+	end)
+	pcall(function()
+		prompt:InputHoldBegin()
+		task.wait(0.05)
+		prompt:InputHoldEnd()
 	end)
 end
         function M.teleportTo(pos)
@@ -6444,6 +6449,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:43", Title = "快速交互修好", Desc = "触发改成三路：先清零长按再fire再InputHold，另加立即触发按钮", Image = "hand", ImageSize = 24 },
+
     { Time = "12-05 01:42", Title = "血量可调", Desc = "原地复活页加了设置血量滑条和手动输入", Image = "heart-pulse", ImageSize = 24 },
 
     { Time = "12-05 01:40", Title = "年份与搜索", Desc = "成立年份改为26.10.4；搜索只索引可调的开关滑条下拉按钮", Image = "crown", ImageSize = 24 },
@@ -8550,6 +8557,35 @@ local announcements = {
 			M.FastInteractConfig.distance = v
 			if M.FastInteractConfig.enabled then M.setFastInteract(true, v, M.FastInteractConfig.instant) end
 		end)
+		Interaction:Button({
+			Title = "立即触发范围内所有交互",
+			Desc = "按上面的交互范围，把附近的按钮/拾取/门全部按一遍",
+			Icon = "zap",
+			Callback = function()
+				local _, _, root = M.GetCharacter(M.LocalPlayer)
+				if not root then return end
+				local rng = tonumber(M.FastInteractConfig.distance) or 25
+				local n = 0
+				for _, d in ipairs(M.Workspace:GetDescendants()) do
+					if d:IsA("ProximityPrompt") then
+						local pos = M.getPromptPosition(d)
+						if pos and (pos - root.Position).Magnitude <= rng then
+							M.firePrompt(d)
+							n = n + 1
+						end
+					elseif d:IsA("ClickDetector") then
+						local pos = d.Parent and d.Parent:IsA("BasePart") and d.Parent.Position
+						if pos and (pos - root.Position).Magnitude <= rng then
+							pcall(function() fireclickdetector(d) end)
+							n = n + 1
+						end
+					end
+				end
+				pcall(function()
+					M.WindUI:Notify({Title = "交互", Content = "触发了 " .. n .. " 个", Duration = 3})
+				end)
+			end
+		})
 		Interaction:Toggle({
 			Title = "快速交互（取消等待）",
 			Default = false,
