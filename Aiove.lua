@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.83"
+M.VERSION = "v.LFG.0.1.84"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -193,7 +193,7 @@ end
 	return parent
 end
         pcall(function() writefile(M.BOOT_LOG, "") end)
-        M.bootLog("脚本开始执行")
+        M.bootLog("脚本开始执行 " .. tostring(M.VERSION))
         -- 单实例保护：重复执行时先清理上一份，避免多份界面/循环叠在一起
         pcall(function()
         	local old = getgenv and getgenv().AioveCleanup
@@ -218,6 +218,185 @@ end
         end)
 
         M.UI_PARENT = M.resolveGuiParent()
+	-- ===== 启动引导页（照视频样式）=====
+	M.Splash = { gui = nil, bar = nil, pct = nil, tip = nil, sub = nil, done = false, step = 0 }
+	function M.splashShow()
+		pcall(function()
+			if M.Splash.gui and M.Splash.gui.Parent then return end
+			-- 父级多路兜底，最多等 2 秒：PlayerGui → M.UI_PARENT → gethui → CoreGui
+			local function resolveParent()
+				local p
+				-- 优先放到最上层（CoreGui/gethui），保证不被别的东西盖住
+				pcall(function() p = gethui and gethui() end)
+				if not p then pcall(function() p = game:GetService("CoreGui") end) end
+				if not p then pcall(function() p = M.LocalPlayer and M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
+				if not p then pcall(function() p = M.UI_PARENT end) end
+				return p
+			end
+			local parent
+			for i = 1, 40 do
+				parent = resolveParent()
+				if parent then break end
+				task.wait(0.05)
+			end
+			if not parent then
+				if M.bootLog then M.bootLog("引导页: 没有可用父级") end
+				return
+			end
+			local g = Instance.new("ScreenGui")
+			g.Name = "AioveSplash"
+			g.DisplayOrder = 2147483000
+			g.IgnoreGuiInset = true
+			g.ResetOnSpawn = false
+			g.Parent = parent
+
+			local dim = Instance.new("Frame")
+			dim.Size = UDim2.fromScale(1, 1)
+			dim.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
+			dim.BackgroundTransparency = 0.55
+			dim.Active = false
+			dim.BorderSizePixel = 0
+			dim.Parent = g
+
+			local card = Instance.new("Frame")
+			card.AnchorPoint = Vector2.new(0.5, 0.5)
+			card.Position = UDim2.fromScale(0.5, 0.5)
+			card.Size = UDim2.fromOffset(300, 260)
+			card.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+			card.BackgroundTransparency = 0.12
+			card.BorderSizePixel = 0
+			card.Parent = g
+			local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 20); cc.Parent = card
+			local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(120, 160, 200); stroke.Transparency = 0.6; stroke.Thickness = 1; stroke.Parent = card
+
+			-- 圆形 logo
+			local ring = Instance.new("Frame")
+			ring.AnchorPoint = Vector2.new(0.5, 0)
+			ring.Position = UDim2.new(0.5, 0, 0, 22)
+			ring.Size = UDim2.fromOffset(84, 84)
+			ring.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
+			ring.BackgroundTransparency = 0.1
+			ring.BorderSizePixel = 0
+			ring.Parent = card
+			local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(1, 0); rc.Parent = ring
+			local rs = Instance.new("UIStroke"); rs.Color = Color3.fromRGB(150, 200, 240); rs.Transparency = 0.45; rs.Thickness = 2; rs.Parent = ring
+			local mono = Instance.new("TextLabel")
+			mono.Size = UDim2.fromScale(1, 1)
+			mono.BackgroundTransparency = 1
+			mono.Font = Enum.Font.GothamBlack
+			mono.TextSize = 26
+			mono.TextColor3 = Color3.fromRGB(235, 245, 255)
+			mono.Text = "AH"
+			mono.Parent = ring
+
+			local title = Instance.new("TextLabel")
+			title.Size = UDim2.new(1, 0, 0, 30)
+			title.Position = UDim2.fromOffset(0, 116)
+			title.BackgroundTransparency = 1
+			title.Font = Enum.Font.GothamBlack
+			title.TextSize = 20
+			title.TextColor3 = Color3.fromRGB(240, 245, 250)
+			title.Text = "Aiove HUB"
+			title.Parent = card
+
+			local sub = Instance.new("TextLabel")
+			sub.Size = UDim2.new(1, -32, 0, 34)
+			sub.Position = UDim2.fromOffset(16, 146)
+			sub.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
+			sub.BackgroundTransparency = 0.35
+			sub.Font = Enum.Font.Gotham
+			sub.TextSize = 11
+			sub.TextColor3 = Color3.fromRGB(190, 205, 220)
+			sub.Text = "加载中  /  正在加载 UI 库，第 1/5 次"
+			sub.Parent = card
+			local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 16); sc.Parent = sub
+
+			local track = Instance.new("Frame")
+			track.Size = UDim2.new(1, -86, 0, 6)
+			track.Position = UDim2.new(0, 16, 0, 196)
+			track.BackgroundColor3 = Color3.fromRGB(60, 68, 84)
+			track.BorderSizePixel = 0
+			track.Parent = card
+			Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+			local bar = Instance.new("Frame")
+			bar.Size = UDim2.fromScale(0.05, 1)
+			bar.BackgroundColor3 = Color3.fromRGB(120, 205, 255)
+			bar.BorderSizePixel = 0
+			bar.Parent = track
+			Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+
+			local pct = Instance.new("TextLabel")
+			pct.Size = UDim2.fromOffset(60, 18)
+			pct.Position = UDim2.new(1, -74, 0, 190)
+			pct.BackgroundTransparency = 1
+			pct.Font = Enum.Font.GothamBold
+			pct.TextSize = 12
+			pct.TextXAlignment = Enum.TextXAlignment.Right
+			pct.TextColor3 = Color3.fromRGB(225, 232, 240)
+			pct.Text = "5%"
+			pct.Parent = card
+
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.fromOffset(150, 30)
+			btn.Position = UDim2.new(0.5, -75, 0, 214)
+			btn.BackgroundColor3 = Color3.fromRGB(40, 50, 66)
+			btn.BackgroundTransparency = 0.25
+			btn.BorderSizePixel = 0
+			btn.Font = Enum.Font.Gotham
+			btn.TextSize = 11
+			btn.TextColor3 = Color3.fromRGB(170, 190, 210)
+			btn.Text = "加载中"
+			btn.AutoButtonColor = false
+			btn.Parent = card
+			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 15)
+
+			M.Splash.gui, M.Splash.bar, M.Splash.pct, M.Splash.sub = g, bar, pct, sub
+		end)
+	end
+	function M.splashStep(percent, text)
+		pcall(function()
+			if M.Splash.done then return end
+			if not M.Splash.gui then M.splashShow() end
+			local p = math.clamp(percent, 0, 100)
+			if text then
+				M.Splash.step = (M.Splash.step or 0) + 1
+				if M.Splash.sub then
+					M.Splash.sub.Text = "加载中  /  " .. tostring(text) .. "，第 " .. math.min(M.Splash.step, 5) .. "/5 次"
+				end
+			end
+			if M.Splash.bar then
+				M.Splash.bar:TweenSize(UDim2.fromScale(p / 100, 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
+			end
+			if M.Splash.pct then M.Splash.pct.Text = math.floor(p) .. "%" end
+		end)
+	end
+	function M.splashFadeOut()
+		pcall(function()
+			local g = M.Splash.gui
+			if not g then return end
+			for _, d in ipairs(g:GetDescendants()) do
+				if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
+					pcall(function()
+						if d:IsA("TextLabel") or d:IsA("TextButton") then
+							d.TextTransparency = 1
+						else
+							d.BackgroundTransparency = 1
+						end
+					end)
+				end
+			end
+		end)
+	end
+
+	function M.splashHide()
+		M.Splash.done = true
+		local g = M.Splash.gui
+		M.Splash.gui = nil
+		pcall(function() if g then g:Destroy() end end)
+	end
+
+
+        pcall(M.splashShow)   -- 父级一就绪立刻显示引导页
         M.bootLog("UI 父级就绪: " .. tostring(M.UI_PARENT))
 -- 提示条等函数定义完之后再调用（见 AioveShowUI）
 
@@ -10237,183 +10416,6 @@ pcall(function()
 		M.createBootSentinel()
 	end
 end)
-
-	-- ===== 启动引导页（照视频样式）=====
-	M.Splash = { gui = nil, bar = nil, pct = nil, tip = nil, sub = nil, done = false, step = 0 }
-	function M.splashShow()
-		pcall(function()
-			if M.Splash.gui and M.Splash.gui.Parent then return end
-			-- 父级多路兜底，最多等 2 秒：PlayerGui → M.UI_PARENT → gethui → CoreGui
-			local function resolveParent()
-				local p
-				-- 优先放到最上层（CoreGui/gethui），保证不被别的东西盖住
-				pcall(function() p = gethui and gethui() end)
-				if not p then pcall(function() p = game:GetService("CoreGui") end) end
-				if not p then pcall(function() p = M.LocalPlayer and M.LocalPlayer:FindFirstChildOfClass("PlayerGui") end) end
-				if not p then pcall(function() p = M.UI_PARENT end) end
-				return p
-			end
-			local parent
-			for i = 1, 40 do
-				parent = resolveParent()
-				if parent then break end
-				task.wait(0.05)
-			end
-			if not parent then
-				if M.bootLog then M.bootLog("引导页: 没有可用父级") end
-				return
-			end
-			local g = Instance.new("ScreenGui")
-			g.Name = "AioveSplash"
-			g.DisplayOrder = 2147483000
-			g.IgnoreGuiInset = true
-			g.ResetOnSpawn = false
-			g.Parent = parent
-
-			local dim = Instance.new("Frame")
-			dim.Size = UDim2.fromScale(1, 1)
-			dim.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
-			dim.BackgroundTransparency = 0.55
-			dim.Active = false
-			dim.BorderSizePixel = 0
-			dim.Parent = g
-
-			local card = Instance.new("Frame")
-			card.AnchorPoint = Vector2.new(0.5, 0.5)
-			card.Position = UDim2.fromScale(0.5, 0.5)
-			card.Size = UDim2.fromOffset(300, 260)
-			card.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
-			card.BackgroundTransparency = 0.12
-			card.BorderSizePixel = 0
-			card.Parent = g
-			local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 20); cc.Parent = card
-			local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(120, 160, 200); stroke.Transparency = 0.6; stroke.Thickness = 1; stroke.Parent = card
-
-			-- 圆形 logo
-			local ring = Instance.new("Frame")
-			ring.AnchorPoint = Vector2.new(0.5, 0)
-			ring.Position = UDim2.new(0.5, 0, 0, 22)
-			ring.Size = UDim2.fromOffset(84, 84)
-			ring.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
-			ring.BackgroundTransparency = 0.1
-			ring.BorderSizePixel = 0
-			ring.Parent = card
-			local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(1, 0); rc.Parent = ring
-			local rs = Instance.new("UIStroke"); rs.Color = Color3.fromRGB(150, 200, 240); rs.Transparency = 0.45; rs.Thickness = 2; rs.Parent = ring
-			local mono = Instance.new("TextLabel")
-			mono.Size = UDim2.fromScale(1, 1)
-			mono.BackgroundTransparency = 1
-			mono.Font = Enum.Font.GothamBlack
-			mono.TextSize = 26
-			mono.TextColor3 = Color3.fromRGB(235, 245, 255)
-			mono.Text = "AH"
-			mono.Parent = ring
-
-			local title = Instance.new("TextLabel")
-			title.Size = UDim2.new(1, 0, 0, 30)
-			title.Position = UDim2.fromOffset(0, 116)
-			title.BackgroundTransparency = 1
-			title.Font = Enum.Font.GothamBlack
-			title.TextSize = 20
-			title.TextColor3 = Color3.fromRGB(240, 245, 250)
-			title.Text = "Aiove HUB"
-			title.Parent = card
-
-			local sub = Instance.new("TextLabel")
-			sub.Size = UDim2.new(1, -32, 0, 34)
-			sub.Position = UDim2.fromOffset(16, 146)
-			sub.BackgroundColor3 = Color3.fromRGB(32, 38, 50)
-			sub.BackgroundTransparency = 0.35
-			sub.Font = Enum.Font.Gotham
-			sub.TextSize = 11
-			sub.TextColor3 = Color3.fromRGB(190, 205, 220)
-			sub.Text = "加载中  /  正在加载 UI 库，第 1/5 次"
-			sub.Parent = card
-			local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 16); sc.Parent = sub
-
-			local track = Instance.new("Frame")
-			track.Size = UDim2.new(1, -86, 0, 6)
-			track.Position = UDim2.new(0, 16, 0, 196)
-			track.BackgroundColor3 = Color3.fromRGB(60, 68, 84)
-			track.BorderSizePixel = 0
-			track.Parent = card
-			Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
-			local bar = Instance.new("Frame")
-			bar.Size = UDim2.fromScale(0.05, 1)
-			bar.BackgroundColor3 = Color3.fromRGB(120, 205, 255)
-			bar.BorderSizePixel = 0
-			bar.Parent = track
-			Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
-
-			local pct = Instance.new("TextLabel")
-			pct.Size = UDim2.fromOffset(60, 18)
-			pct.Position = UDim2.new(1, -74, 0, 190)
-			pct.BackgroundTransparency = 1
-			pct.Font = Enum.Font.GothamBold
-			pct.TextSize = 12
-			pct.TextXAlignment = Enum.TextXAlignment.Right
-			pct.TextColor3 = Color3.fromRGB(225, 232, 240)
-			pct.Text = "5%"
-			pct.Parent = card
-
-			local btn = Instance.new("TextButton")
-			btn.Size = UDim2.fromOffset(150, 30)
-			btn.Position = UDim2.new(0.5, -75, 0, 214)
-			btn.BackgroundColor3 = Color3.fromRGB(40, 50, 66)
-			btn.BackgroundTransparency = 0.25
-			btn.BorderSizePixel = 0
-			btn.Font = Enum.Font.Gotham
-			btn.TextSize = 11
-			btn.TextColor3 = Color3.fromRGB(170, 190, 210)
-			btn.Text = "加载中"
-			btn.AutoButtonColor = false
-			btn.Parent = card
-			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 15)
-
-			M.Splash.gui, M.Splash.bar, M.Splash.pct, M.Splash.sub = g, bar, pct, sub
-		end)
-	end
-	function M.splashStep(percent, text)
-		pcall(function()
-			if M.Splash.done then return end
-			if not M.Splash.gui then M.splashShow() end
-			local p = math.clamp(percent, 0, 100)
-			if text then
-				M.Splash.step = (M.Splash.step or 0) + 1
-				if M.Splash.sub then
-					M.Splash.sub.Text = "加载中  /  " .. tostring(text) .. "，第 " .. math.min(M.Splash.step, 5) .. "/5 次"
-				end
-			end
-			if M.Splash.bar then
-				M.Splash.bar:TweenSize(UDim2.fromScale(p / 100, 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
-			end
-			if M.Splash.pct then M.Splash.pct.Text = math.floor(p) .. "%" end
-		end)
-	end
-	function M.splashFadeOut()
-		pcall(function()
-			local g = M.Splash.gui
-			if not g then return end
-			for _, d in ipairs(g:GetDescendants()) do
-				if d:IsA("Frame") or d:IsA("TextLabel") or d:IsA("TextButton") then
-					pcall(function()
-						if d:IsA("TextLabel") or d:IsA("TextButton") then
-							d.TextTransparency = 1
-						else
-							d.BackgroundTransparency = 1
-						end
-					end)
-				end
-			end
-		end)
-	end
-
-	function M.splashHide()
-		M.Splash.done = true
-		local g = M.Splash.gui
-		M.Splash.gui = nil
-		pcall(function() if g then g:Destroy() end end)
-	end
 
 	-- ===== 左上角血量（文字样式）=====
 	M.HealthHud = { gui = nil, label = nil }
