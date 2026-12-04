@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.62"
+M.VERSION = "v.LFG.0.1.63"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5476,72 +5476,51 @@ end
 			g.Parent = parent
 			local holder = Instance.new("Frame")
 			holder.AnchorPoint = Vector2.new(1, 0)
-			holder.Position = UDim2.new(1, -10, 0, 44)
-			holder.Size = UDim2.fromOffset(112, 240)
-			holder.BackgroundTransparency = 1
+			holder.Position = UDim2.new(1, -6, 0, 40)
+			holder.Size = UDim2.fromOffset(64, 14)
+			holder.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
+			holder.BackgroundTransparency = 0.35
+			holder.BorderSizePixel = 0
 			holder.Parent = g
-			local layout = Instance.new("UIListLayout")
-			layout.Padding = UDim.new(0, 4)
-			layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-			layout.SortOrder = Enum.SortOrder.LayoutOrder
-			layout.Parent = holder
-			M.TopRight.gui, M.TopRight.list = g, holder
+			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 4)
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, -6, 1, -2)
+			lbl.Position = UDim2.fromOffset(3, 1)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamMedium
+			lbl.TextSize = 8
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			lbl.TextYAlignment = Enum.TextYAlignment.Top
+			lbl.TextColor3 = Color3.fromRGB(135, 250, 165)
+			lbl.TextWrapped = true
+			lbl.Text = ""
+			lbl.Parent = holder
+			M.TopRight.gui, M.TopRight.list, M.TopRight.label = g, holder, lbl
 
 			task.spawn(function()
-				local shown = {}
+				local lastSig = ""
 				while M.TopRight.gui and M.TopRight.gui.Parent do
-					task.wait(0.6)
+					task.wait(0.7)
 					pcall(function()
-						local want = {}
+						if M.syncFeatures then M.syncFeatures() end
+						local names = {}
 						for name in pairs(M.ActiveFeatures or {}) do
-							if not M.TopRight.dismissed[name] then table.insert(want, name) end
+							if not M.TopRight.dismissed[name] then table.insert(names, name) end
 						end
-						table.sort(want)
-						for name, gui in pairs(shown) do
-							local keep = false
-							for _, w in ipairs(want) do if w == name then keep = true break end end
-							if not keep then
-								pcall(function() gui:Destroy() end)
-								shown[name] = nil
-								M.TopRight.dismissed[name] = nil
-							end
-						end
-						for i, w in ipairs(want) do
-							if not shown[w] then
-								local pill = Instance.new("Frame")
-								pill.Size = UDim2.fromOffset(104, 20)
-								pill.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
-								pill.BackgroundTransparency = 0.15
-								pill.BorderSizePixel = 0
-								pill.LayoutOrder = i
-								pill.Parent = M.TopRight.list
-								Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 6)
-								local lbl = Instance.new("TextLabel")
-								lbl.Size = UDim2.new(1, -26, 1, 0)
-								lbl.Position = UDim2.fromOffset(7, 0)
-								lbl.BackgroundTransparency = 1
-								lbl.Font = Enum.Font.GothamSemibold
-								lbl.TextSize = 10
-								lbl.TextXAlignment = Enum.TextXAlignment.Left
-								lbl.TextColor3 = Color3.fromRGB(130, 250, 160)
-								lbl.TextTruncate = Enum.TextTruncate.AtEnd
-								lbl.Text = w
-								lbl.Parent = pill
-								local x = Instance.new("TextButton")
-								x.Size = UDim2.fromOffset(16, 16)
-								x.Position = UDim2.new(1, -18, 0.5, -8)
-								x.BackgroundTransparency = 1
-								x.Font = Enum.Font.Gotham
-								x.TextSize = 10
-								x.TextColor3 = Color3.fromRGB(200, 205, 215)
-								x.Text = "✕"
-								x.Parent = pill
-								x.MouseButton1Click:Connect(function()
-									M.TopRight.dismissed[w] = true
-									pcall(function() pill:Destroy() end)
-									shown[w] = nil
-								end)
-								shown[w] = pill
+						table.sort(names)
+						local sig = table.concat(names, "|")
+						if sig ~= lastSig then
+							lastSig = sig
+							if #names == 0 then
+								holder.Visible = false
+							else
+								holder.Visible = true
+								local short = {}
+								for _, n in ipairs(names) do
+									table.insert(short, (#n > 5) and n:sub(1, 5) or n)
+								end
+								lbl.Text = table.concat(short, "\n")
+								holder.Size = UDim2.fromOffset(64, math.max(12, #short * 9 + 3))
 							end
 						end
 					end)
@@ -5950,6 +5929,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:20", Title = "右上角再小一号", Desc = "缩到64宽 8号字，就一小撮贴右上角", Image = "activity", ImageSize = 24 },
     { Time = "12-04 22:10", Title = "引导不再挡路", Desc = "最多8秒一定收起，加载失败也收起，用内置面板", Image = "clock", ImageSize = 24 },
     { Time = "12-04 22:00", Title = "修好了", Desc = "上一版有个拦截把界面构建卡住了，去掉了", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:50", Title = "右上角改小", Desc = "不再一张张弹卡，改成一小块静态列表，开什么显示什么", Image = "activity", ImageSize = 24 },
@@ -6387,6 +6367,15 @@ local announcements = {
 	SettingsSection:Paragraph({
 		Title = "保存位置",
 		Desc = "优先 /sdcard/Aivoe脚本/配置.json，失败才退回执行器目录；每 3 秒自动存一次。"
+	})
+	SettingsSection:Toggle({
+		Title = "极速启动（内置面板）",
+		Desc = "跳过 WindUI，0.2 秒出界面；功能一样，只是样式朴素",
+		Default = M.settings.skipWindUI and true or false,
+		Callback = function(v)
+			M.settings.skipWindUI = v and true or false
+			M.saveProfile()
+		end
 	})
 	SettingsSection:Toggle({
 		Title = "背景图开关",
@@ -10149,9 +10138,14 @@ pcall(M.splashStep, 12, "正在准备…")
 task.wait(0.05)
 
 local windOK = false
+local skipWind = M.settings and M.settings.skipWindUI
+if skipWind then
+	pcall(M.splashStep, 90, "极速启动：使用内置面板")
+else
 pcall(M.splashStep, 30, "正在加载 UI 库…")
 task.wait(0.05)                      -- 让进度条先动一格
 pcall(function() windOK = M.loadWindUIAsync() end)
+end
 
 pcall(M.splashStep, 85, "正在创建界面…")
 task.wait(0.05)                      -- 编译完先渲染一帧再建窗口
