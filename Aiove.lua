@@ -1,6 +1,6 @@
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.48"
+M.VERSION = "v.LFG.0.1.49"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5201,10 +5201,22 @@ end
 	task.spawn(function()
 		local hue = 0
 		local checks = 0
+		local titleMiss = 0        -- 连续找不到标题的次数
 		while M.mainWindow do
 			task.wait(0.2)
 			checks = checks + 1
-			if checks % 5 == 0 then findTitle() end   -- 每秒重新找一次（应对重建/换页）
+			-- 窗口已被销毁就退出循环，避免无限空转刷日志
+			local guiAlive = false
+			pcall(function()
+				local gui = M.mainWindow and M.mainWindow.Parent
+				guiAlive = gui ~= nil and gui.Parent ~= nil
+			end)
+			if not guiAlive then break end
+			if checks % 5 == 0 then
+				local found = findTitle()
+				if found then titleMiss = 0 else titleMiss = titleMiss + 1 end
+				if titleMiss >= 30 then break end   -- 30 次（约 30 秒）还没找到就放弃
+			end
 			hue = (hue + 0.03) % 1
 			pcall(function()
 				if titleLabel and titleLabel.Parent then
@@ -5455,6 +5467,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "12-04 13:10", Title = "空转修复", Desc = "标题样式循环增加窗口存活判断与 30 秒超时，不再无限刷日志占 CPU", Image = "zap", ImageSize = 24 },
     { Time = "11-29 14:52", Title = "兼容面板入口", Desc = "UI设置新增：打开/关闭兼容面板、启动时同时显示兼容面板", Image = "box", ImageSize = 24 },
     { Time = "11-29 14:45", Title = "面板修复", Desc = "统一悬浮窗改为 96x230，标题栏显示当前速度，模式按钮可切换", Image = "move", ImageSize = 24 },
     { Time = "11-29 14:30", Title = "统一悬浮窗", Desc = "V1/V2/V3/防回拉 合并为一个悬浮窗，可切模式；新增［通用防回拉］管速度与跳跃", Image = "move", ImageSize = 24 },
