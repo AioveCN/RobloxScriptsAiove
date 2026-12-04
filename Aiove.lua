@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.95"
+M.VERSION = "v.LFG.0.1.96"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -394,6 +394,21 @@ end
 		M.Splash.gui = nil
 		pcall(function() if g then g:Destroy() end end)
 	end
+	function M.hideAllHud()
+		pcall(function() if M.HealthHud and M.HealthHud.gui then M.HealthHud.gui.Enabled = false end end)
+		pcall(function() if M.TopRight and M.TopRight.gui then M.TopRight.gui.Enabled = false end end)
+		pcall(function() if M.AccCard then M.AccCard.Enabled = false end end)
+		M.settings.hudHidden = true
+		pcall(M.saveProfile)
+	end
+	function M.showAllHud()
+		pcall(function() if M.HealthHud and M.HealthHud.gui then M.HealthHud.gui.Enabled = true end end)
+		pcall(function() if M.TopRight and M.TopRight.gui then M.TopRight.gui.Enabled = true end end)
+		pcall(function() if M.AccCard then M.AccCard.Enabled = true end end)
+		M.settings.hudHidden = false
+		pcall(M.saveProfile)
+	end
+
 	function M.accountCard()
 		pcall(function()
 			if M.AccCard and M.AccCard.Parent then return end
@@ -6137,6 +6152,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:06", Title = "悬浮窗总开关", Desc = "UI设置加关闭/恢复所有悬浮窗，只留主界面", Image = "eye-off", ImageSize = 24 },
+
     { Time = "12-05 00:04", Title = "账号卡补上", Desc = "accountCard 定义写在窗口里面，调用是空的；已提到顶层", Image = "user", ImageSize = 24 },
 
     { Time = "12-04 23:35", Title = "账号卡与搜索", Desc = "左下角加头像+名字卡片，信息页加搜索按钮，搜到直接跳页面", Image = "search", ImageSize = 24 },
@@ -6611,6 +6628,20 @@ local announcements = {
 				M.WindUI:Notify({ Title = "测试", Content = pkg and "已生成并尝试发送" or "生成失败", Duration = 3 })
 			end)
 		end
+	})
+	SettingsSection:Button({
+		Title = "关闭所有悬浮窗",
+		Desc = "血量 / 右上角功能与名称 / 左下角账号卡 全部隐藏，主界面不受影响",
+		Icon = "eye-off",
+		Callback = function()
+			M.hideAllHud()
+			pcall(function() M.WindUI:Notify({Title="界面", Content="悬浮窗已隐藏，点「恢复悬浮窗」再显示", Duration=3}) end)
+		end
+	})
+	SettingsSection:Button({
+		Title = "恢复悬浮窗",
+		Icon = "eye",
+		Callback = function() M.showAllHud() end
 	})
 	SettingsSection:Slider({
 		Title = "HUD 文字大小",
@@ -11103,6 +11134,7 @@ if windOK then
 			pcall(M.healthHudStart)
 			pcall(M.topRightStart)
 			pcall(M.accountCard)
+			if M.settings.hudHidden then pcall(M.hideAllHud) end
 		end)
 	end)
 else
