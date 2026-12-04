@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.97"
+M.VERSION = "v.LFG.0.1.98"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6161,6 +6161,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:14", Title = "品牌移位", Desc = "右上角AIEH+Aiove HUB左移到设置图标左边，整体放大", Image = "sparkles", ImageSize = 24 },
+
     { Time = "12-05 00:10", Title = "头像兜底", Desc = "rbxthumb加format=Png，3秒没加载就换roblox缩略图接口", Image = "user", ImageSize = 24 },
 
     { Time = "12-05 00:06", Title = "悬浮窗总开关", Desc = "UI设置加关闭/恢复所有悬浮窗，只留主界面", Image = "eye-off", ImageSize = 24 },
@@ -10907,7 +10909,7 @@ end)
 			g.Parent = parent
 			local holder = Instance.new("Frame")
 			holder.AnchorPoint = Vector2.new(1, 0)
-			holder.Position = UDim2.new(1, -6, 0, 40)
+			holder.Position = UDim2.new(1, -108, 0, 46)
 			holder.Size = UDim2.fromOffset(64, 14)
 			holder.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
 			holder.BackgroundTransparency = 0.35
@@ -10929,13 +10931,13 @@ end)
 			-- 最右上角：logo + 脚本名（彩虹渐变）
 			local brand = Instance.new("Frame")
 			brand.AnchorPoint = Vector2.new(1, 0)
-			brand.Position = UDim2.new(1, -6, 0, 8)
-			brand.Size = UDim2.fromOffset(96, 22)
+			brand.Position = UDim2.new(1, -108, 0, 12)
+			brand.Size = UDim2.fromOffset(120, 30)
 			brand.BackgroundTransparency = 1
 			brand.Parent = g
 			local logo = Instance.new("Frame")
-			logo.Size = UDim2.fromOffset(18, 18)
-			logo.Position = UDim2.new(0, 0, 0.5, -9)
+			logo.Size = UDim2.fromOffset(26, 26)
+			logo.Position = UDim2.new(0, 0, 0.5, -13)
 			logo.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
 			logo.BorderSizePixel = 0
 			logo.Parent = brand
@@ -10944,17 +10946,17 @@ end)
 			lt.Size = UDim2.fromScale(1, 1)
 			lt.BackgroundTransparency = 1
 			lt.Font = Enum.Font.GothamBlack
-			lt.TextSize = 7
+			lt.TextSize = 9
 			lt.TextColor3 = Color3.fromRGB(12, 14, 20)
 			lt.Text = "AIEH"
 			pcall(M.registerFontTarget, lt)
 			lt.Parent = logo
 			local name = Instance.new("TextLabel")
-			name.Size = UDim2.fromOffset(74, 18)
-			name.Position = UDim2.fromOffset(21, 1)
+			name.Size = UDim2.fromOffset(92, 24)
+			name.Position = UDim2.fromOffset(30, 2)
 			name.BackgroundTransparency = 1
 			name.Font = Enum.Font.GothamBold
-			name.TextSize = 12
+			name.TextSize = 15
 			name.TextXAlignment = Enum.TextXAlignment.Right
 			name.TextColor3 = Color3.fromRGB(120, 255, 160)
 			name.TextStrokeTransparency = 0.5
