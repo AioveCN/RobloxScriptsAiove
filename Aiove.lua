@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.60"
+M.VERSION = "v.LFG.0.1.61"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5551,41 +5551,35 @@ end
 
 	-- 记录所有开关状态（右上角统一显示）
 	M.ActiveFeatures = {}
+	function M.syncFeatures()
+		local on = {}
+		local function p(n, v) if v then on[n] = true end end
+		p("飞行", M.PlayerConfig and M.PlayerConfig.flyEnabled)
+		p("加速", M.PlayerConfig and M.PlayerConfig.walkEnabled)
+		p("穿墙", M.PlayerConfig and M.PlayerConfig.noclip)
+		p("无限跳", M.PlayerConfig and M.PlayerConfig.infiniteJump)
+		p("飞行防回拉", M.PlayerConfig and M.PlayerConfig.flyAntiEnabled)
+		p("自动奔跑", M.settings and M.settings.autoRun)
+		p("自动站起", M.settings and M.settings.autoStand)
+		p("自动交互", M.settings and M.settings.autoGrab)
+		p("二段跳", M.settings and M.settings.doubleJump)
+		p("爬墙", M.settings and M.settings.wallClimb)
+		p("第一人称", M.settings and M.settings.firstPerson)
+		p("锁血", M.God and M.God.enabled)
+		p("防拉回", M.Ultra and M.Ultra.enabled)
+		p("通用防回拉", M.GeneralPull and M.GeneralPull.enabled)
+		p("NPC透视", M.NpcESP and M.NpcESP.enabled)
+		p("自动攻击", M.AutoAtk and M.AutoAtk.enabled)
+		p("玩家ESP", M.settings and M.settings.espOn)
+		p("绕反作弊", M.AC and M.AC.enabled)
+		p("刀战防护", M.SwordGuard and M.SwordGuard.enabled)
+		p("防踢", M.KickGuard and M.KickGuard.enabled)
+		p("数据防护", M.DataGuard and M.DataGuard.enabled)
+		M.ActiveFeatures = on
+	end
 	function M.featureMark(name, on)
 		if type(name) ~= "string" or name == "" then return end
 		if on then M.ActiveFeatures[name] = true else M.ActiveFeatures[name] = nil end
-	end
-	function M.patchToggleClass(obj)
-		local mt = getmetatable(obj)
-		local cls = mt and mt.__index
-		if type(cls) ~= "table" or cls.__aiovePatched then return end
-		if type(cls.Toggle) == "function" then
-			local orig = cls.Toggle
-			cls.Toggle = function(self, cfg)
-				if type(cfg) == "table" then
-					local cb = cfg.Callback
-					local title = cfg.Title
-					if cfg.Default == true then M.featureMark(title, true) end
-					if type(cb) == "function" then
-						cfg.Callback = function(v)
-							M.featureMark(title, v and true or false)
-							return cb(v)
-						end
-					end
-				end
-				return orig(self, cfg)
-			end
-		end
-		-- Section 返回的新对象也要被拦截
-		if type(cls.Section) == "function" then
-			local os_ = cls.Section
-			cls.Section = function(self, cfg)
-				local sec = os_(self, cfg)
-				pcall(M.patchToggleClass, sec)
-				return sec
-			end
-		end
-		cls.__aiovePatched = true
 	end
 
 	-- 每次执行都把功能开关归零（UI 设置保留）
@@ -5628,7 +5622,6 @@ end
 	pcall(M.resetRuntimeFeatures)
 
 	M.isWindowOpen = true
-	pcall(function() M.patchToggleClass(M.mainWindow) end)
 	-- 应用上次保存的背景
 	pcall(function()
 		if M.settings.bgEnabled == nil then M.settings.bgEnabled = true end
@@ -5956,6 +5949,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 22:00", Title = "修好了", Desc = "上一版有个拦截把界面构建卡住了，去掉了", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:50", Title = "右上角改小", Desc = "不再一张张弹卡，改成一小块静态列表，开什么显示什么", Image = "activity", ImageSize = 24 },
     { Time = "12-04 21:48", Title = "开脚本不带记忆", Desc = "功能开关每次归零，UI设置和背景照旧保留", Image = "settings", ImageSize = 24 },
     { Time = "12-04 21:40", Title = "启动不卡了", Desc = "去掉了重复加载那段，引导页先画出来再干活，不再白屏卡几秒", Image = "zap", ImageSize = 24 },
