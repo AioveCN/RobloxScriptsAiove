@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.122"
+M.VERSION = "v.LFG.0.1.123"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -2071,6 +2071,11 @@ end)
         	{ name = "粉发少女",     file = "bg5.jpg" },
         	{ name = "花海白发",     file = "bg6.jpg" },
         	{ name = "冰蓝剑气",     file = "bg7.jpg" },
+	{ name = "四叶草眼",     file = "bg8.jpg" },
+	{ name = "蓝光利刃",     file = "bg9.jpg" },
+	{ name = "粉粉少女",     file = "bg10.jpg" },
+	{ name = "山坡滑翔",     file = "bg11.jpg" },
+	{ name = "被窝猫耳",     file = "bg12.jpg" },
         }
         -- 使用统计：只上报"启动一次"，不含账号信息
 M.COUNTER_NS = "aiove-hub"
@@ -6499,6 +6504,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 03:02", Title = "背景12张", Desc = "新增5张背景图（共12张）；执行其它脚本页去掉复制按钮", Image = "palette", ImageSize = 24 },
+
     { Time = "12-05 02:09", Title = "去掉统计按钮", Desc = "脚本里不再显示使用人数，改为纯静默上报；数据看网页面板", Image = "trash", ImageSize = 24 },
 
     { Time = "12-05 02:05", Title = "计数接通", Desc = "之前只写了函数没有调用，启动时没上报；现在启动即上报，另有手动上报按钮", Image = "users", ImageSize = 24 },
@@ -10621,18 +10628,6 @@ local announcements = {
 					end
 					local ok, err = pcall(fn)
 					pcall(function() M.WindUI:Notify({Title=displayName, Content=ok and "独立脚本已执行" or ("执行失败：" .. tostring(err)), Duration=3}) end)
-				end
-			})
-			parent:Button({
-				Title = displayName .. " · 复制",
-				Icon = "copy",
-				Callback = function()
-					if type(setclipboard) ~= "function" then
-						pcall(function() M.WindUI:Notify({Title="复制失败", Content="当前环境没有 setclipboard", Duration=3}) end)
-						return
-					end
-					local ok, err = pcall(function() setclipboard(source) end)
-					pcall(function() M.WindUI:Notify({Title=displayName, Content=ok and "完整代码已复制" or ("复制失败：" .. tostring(err)), Duration=2.5}) end)
 				end
 			})
 		end
