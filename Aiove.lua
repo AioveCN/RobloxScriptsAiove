@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.76"
+M.VERSION = "v.LFG.0.1.77"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 00:50", Title = "扩展合并", Desc = "之前有两个都叫扩展的页，现在合成一个，工具都在里面", Image = "plus", ImageSize = 24 },
     { Time = "12-05 00:40", Title = "界面项归位", Desc = "扩展页不再放UI设置，背景都去左边UI设置那格", Image = "settings", ImageSize = 24 },
     { Time = "12-05 00:30", Title = "界面设置合并", Desc = "扩展页那个界面与恢复删了，缩放到UI设置里，不再两处重复", Image = "settings", ImageSize = 24 },
     { Time = "12-05 00:20", Title = "图片又回来了", Desc = "改成 raw 直链给 ImageLabel，8秒没加载自动转渐变", Image = "palette", ImageSize = 24 },
@@ -9796,6 +9797,7 @@ local announcements = {
 			})
 		end)
 		if okTab and extTab then
+			M.ExtTabRef = extTab
 			M.buildExtTab(extTab)
 		else
 			M.Ext.log("扩展包", "扩展页创建失败，已跳过（不影响其它页）")
@@ -9857,8 +9859,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 		M.isWindowOpen = false
 	end)
 	-- ===== 扩展（独立页）=====
-		local ExtraTab = M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
-		local ExtraSection = ExtraTab:Section({Title = "扩展", Icon = "plus", Opened = true})
+		-- 合并进同一个「扩展」页：不再新建第二个标签
+		local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+		local ExtraSection = ExtraTab:Section({Title = "工具（FOV / 书签 / 准星 / 音乐）", Icon = "wrench", Opened = true})
 		ExtraSection:Slider({
 			Title = "视野 FOV",
 			Desc = "默认 70，越大看得越广",
