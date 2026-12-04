@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.53"
+M.VERSION = "v.LFG.0.1.54"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1554,7 +1554,20 @@ end
 	end
 	return M.CompatCompileWindUI(src)
 end
+        -- 预取 WindUI 源码：脚本一开始就后台下载，与后续初始化并行
+        function M.prefetchWindUI()
+        	if M.__windPrefetched then return end
+        	M.__windPrefetched = true
+        	task.spawn(function()
+        		pcall(function()
+        			local cached = M.CompatReadFile and M.CompatReadFile(M.WINDUI_CACHE)
+        			if cached and #cached >= 200 then return end
+        			if M.CompatFetchWindUISource then M.CompatFetchWindUISource() end
+        		end)
+        	end)
+        end
         M.WINDU_LOAD_ERR = nil
+        pcall(M.prefetchWindUI)
 -- 后台加载 WindUI：网络卡住也不会挡住内置面板
 -- 极速启动：跳过 WindUI（省掉 300KB+ 的下载与编译）
 -- 后台加载 WindUI（编译 233KB 会阻塞主线程约 6 秒，所以推迟到界面出来之后再跑）
@@ -5573,6 +5586,7 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "12-04 21:10", Title = "启动提速", Desc = "WindUI 源码改为脚本一开始就后台预取，与初始化并行；新增「极速启动」可跳过 WindUI", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:05", Title = "性能模式", Desc = "新增性能模式：ESP 刷新降到 0.6s、关标题彩虹、不加载背景图；背景图压缩到 60~140KB", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:00", Title = "七张背景", Desc = "背景换成 7 张内置图（彩虹少女/蓝瞳/双子/红瞳/粉发/花海/冰蓝剑气），点选立即生效", Image = "palette", ImageSize = 24 },
     { Time = "12-04 20:45", Title = "背景改造", Desc = "删掉全部远程背景图；扩展页新增 6 个本地渐变背景，点一下立即生效", Image = "palette", ImageSize = 24 },
@@ -9673,7 +9687,10 @@ end)
 
 -- 先尝试完整界面；失败才进入救援模式（兼容版 + 错误包）
 local windOK = false
-pcall(function() windOK = M.loadWindUIAsync() end)
+M.fastNoWindUI = (M.settings and M.settings.fastBoot) and true or false
+if not M.fastNoWindUI then
+	pcall(function() windOK = M.loadWindUIAsync() end)
+end
 
 if windOK then
 	pcall(function()
