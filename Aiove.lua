@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.59"
+M.VERSION = "v.LFG.0.1.60"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5476,7 +5476,7 @@ end
 			local holder = Instance.new("Frame")
 			holder.AnchorPoint = Vector2.new(1, 0)
 			holder.Position = UDim2.new(1, -10, 0, 44)
-			holder.Size = UDim2.fromOffset(160, 240)
+			holder.Size = UDim2.fromOffset(112, 240)
 			holder.BackgroundTransparency = 1
 			holder.Parent = g
 			local layout = Instance.new("UIListLayout")
@@ -5492,21 +5492,10 @@ end
 					task.wait(0.6)
 					pcall(function()
 						local want = {}
-						local function add(t)
-							if not M.TopRight.dismissed[t] then table.insert(want, t) end
+						for name in pairs(M.ActiveFeatures or {}) do
+							if not M.TopRight.dismissed[name] then table.insert(want, name) end
 						end
-						if M.PlayerConfig and M.PlayerConfig.flyEnabled then add("飞行") end
-						if M.PlayerConfig and M.PlayerConfig.walkEnabled then add("加速") end
-						if M.PlayerConfig and M.PlayerConfig.noclip then add("穿墙") end
-						if M.settings and M.settings.espOn then add("玩家透视") end
-						if M.NpcESP and M.NpcESP.enabled then add("NPC透视") end
-						if M.AutoAtk and M.AutoAtk.enabled then add("自动攻击") end
-						if M.God and M.God.enabled then add("锁血") end
-						if M.Ultra and M.Ultra.enabled then add("防拉回") end
-						if M.GeneralPull and M.GeneralPull.enabled then add("通用防拉回") end
-						if M.settings and M.settings.autoRun then add("自动奔跑") end
-						if M.settings and M.settings.autoGrab then add("自动交互") end
-
+						table.sort(want)
 						for name, gui in pairs(shown) do
 							local keep = false
 							for _, w in ipairs(want) do if w == name then keep = true break end end
@@ -5519,29 +5508,30 @@ end
 						for i, w in ipairs(want) do
 							if not shown[w] then
 								local pill = Instance.new("Frame")
-								pill.Size = UDim2.fromOffset(148, 28)
+								pill.Size = UDim2.fromOffset(104, 20)
 								pill.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
 								pill.BackgroundTransparency = 0.15
 								pill.BorderSizePixel = 0
 								pill.LayoutOrder = i
 								pill.Parent = M.TopRight.list
-								Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 10)
+								Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 6)
 								local lbl = Instance.new("TextLabel")
-								lbl.Size = UDim2.new(1, -34, 1, 0)
-								lbl.Position = UDim2.fromOffset(10, 0)
+								lbl.Size = UDim2.new(1, -26, 1, 0)
+								lbl.Position = UDim2.fromOffset(7, 0)
 								lbl.BackgroundTransparency = 1
 								lbl.Font = Enum.Font.GothamSemibold
-								lbl.TextSize = 12
+								lbl.TextSize = 10
 								lbl.TextXAlignment = Enum.TextXAlignment.Left
 								lbl.TextColor3 = Color3.fromRGB(130, 250, 160)
+								lbl.TextTruncate = Enum.TextTruncate.AtEnd
 								lbl.Text = w
 								lbl.Parent = pill
 								local x = Instance.new("TextButton")
-								x.Size = UDim2.fromOffset(22, 22)
-								x.Position = UDim2.new(1, -24, 0.5, -11)
+								x.Size = UDim2.fromOffset(16, 16)
+								x.Position = UDim2.new(1, -18, 0.5, -8)
 								x.BackgroundTransparency = 1
 								x.Font = Enum.Font.Gotham
-								x.TextSize = 13
+								x.TextSize = 10
 								x.TextColor3 = Color3.fromRGB(200, 205, 215)
 								x.Text = "✕"
 								x.Parent = pill
@@ -5559,7 +5549,86 @@ end
 		end)
 	end
 
+	-- 记录所有开关状态（右上角统一显示）
+	M.ActiveFeatures = {}
+	function M.featureMark(name, on)
+		if type(name) ~= "string" or name == "" then return end
+		if on then M.ActiveFeatures[name] = true else M.ActiveFeatures[name] = nil end
+	end
+	function M.patchToggleClass(obj)
+		local mt = getmetatable(obj)
+		local cls = mt and mt.__index
+		if type(cls) ~= "table" or cls.__aiovePatched then return end
+		if type(cls.Toggle) == "function" then
+			local orig = cls.Toggle
+			cls.Toggle = function(self, cfg)
+				if type(cfg) == "table" then
+					local cb = cfg.Callback
+					local title = cfg.Title
+					if cfg.Default == true then M.featureMark(title, true) end
+					if type(cb) == "function" then
+						cfg.Callback = function(v)
+							M.featureMark(title, v and true or false)
+							return cb(v)
+						end
+					end
+				end
+				return orig(self, cfg)
+			end
+		end
+		-- Section 返回的新对象也要被拦截
+		if type(cls.Section) == "function" then
+			local os_ = cls.Section
+			cls.Section = function(self, cfg)
+				local sec = os_(self, cfg)
+				pcall(M.patchToggleClass, sec)
+				return sec
+			end
+		end
+		cls.__aiovePatched = true
+	end
+
+	-- 每次执行都把功能开关归零（UI 设置保留）
+	function M.resetRuntimeFeatures()
+		pcall(function()
+			if M.PlayerConfig then
+				M.PlayerConfig.flyEnabled = false
+				M.PlayerConfig.walkEnabled = false
+				M.PlayerConfig.noclip = false
+				M.PlayerConfig.flyAntiEnabled = false
+				M.PlayerConfig.infiniteJump = false
+			end
+			if M.settings then
+				M.settings.autoRun = false
+				M.settings.autoStand = false
+				M.settings.autoGrab = false
+				M.settings.firstPerson = false
+				M.settings.doubleJump = false
+				M.settings.wallClimb = false
+				M.settings.camWall = false
+				M.settings.lockCam = false
+				M.settings.generalPull = false
+				M.settings.passiveOnly = false
+				M.settings.selfTransparency = 0
+				M.settings.gravityScale = 1
+				M.settings.bgPreset = 1
+			end
+			if M.God then M.God.enabled = false end
+			if M.Ultra then M.Ultra.enabled = false end
+			if M.GeneralPull then M.GeneralPull.enabled = false end
+			if M.NpcESP then M.NpcESP.enabled = false end
+			if M.AutoAtk then M.AutoAtk.enabled = false end
+			if M.AC then M.AC.enabled = false; M.AC.extra = false end
+			if M.SwordGuard then M.SwordGuard.enabled = false end
+			if M.KickGuard then M.KickGuard.enabled = false end
+			if M.DataGuard then M.DataGuard.enabled = false end
+			M.ActiveFeatures = {}
+		end)
+	end
+	pcall(M.resetRuntimeFeatures)
+
 	M.isWindowOpen = true
+	pcall(function() M.patchToggleClass(M.mainWindow) end)
 	-- 应用上次保存的背景
 	pcall(function()
 		if M.settings.bgEnabled == nil then M.settings.bgEnabled = true end
@@ -5887,6 +5956,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-04 21:50", Title = "右上角改小", Desc = "不再一张张弹卡，改成一小块静态列表，开什么显示什么", Image = "activity", ImageSize = 24 },
+    { Time = "12-04 21:48", Title = "开脚本不带记忆", Desc = "功能开关每次归零，UI设置和背景照旧保留", Image = "settings", ImageSize = 24 },
     { Time = "12-04 21:40", Title = "启动不卡了", Desc = "去掉了重复加载那段，引导页先画出来再干活，不再白屏卡几秒", Image = "zap", ImageSize = 24 },
     { Time = "12-04 21:30", Title = "加了引导页", Desc = "开脚本先出加载卡片，进度条走完再进界面，启动那下不再看着卡", Image = "clock", ImageSize = 24 },
     { Time = "12-04 21:28", Title = "左上角血量 右上角功能", Desc = "左边血量数字，右边开了什么功能就冒一张小卡，点叉关掉", Image = "activity", ImageSize = 24 },
