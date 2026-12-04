@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.118"
+M.VERSION = "v.LFG.0.1.119"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -2078,20 +2078,34 @@ M.COUNTER_KEY = "launch"
 function M.trackLaunch()
 	pcall(function()
 		task.spawn(function()
-			pcall(function()
-				game:HttpGet("https://abacus.jasoncameron.dev/hit/" .. M.COUNTER_NS .. "/" .. M.COUNTER_KEY .. "?t=" .. tostring(math.floor(os.clock() * 1000)))
-			end)
+			local base = "https://abacus.jasoncameron.dev/hit/" .. M.COUNTER_NS .. "/"
+			-- 每次都 +1：累计启动
+			pcall(function() game:HttpGet(base .. "launch?t=" .. tostring(os.time())) end)
+			-- 每天一个 key：当天启动
+			local d = os.date("%Y%m%d")
+			pcall(function() game:HttpGet(base .. "day-" .. d .. "?t=" .. tostring(os.time())) end)
+			-- 每台设备只算一次：估算使用人数
+			local flag = "AioveUserCounted.dat"
+			local counted = false
+			pcall(function() counted = isfile and isfile(flag) or false end)
+			if not counted then
+				pcall(function() game:HttpGet(base .. "users?t=" .. tostring(os.time())) end)
+				pcall(function() writefile(flag, os.date("%Y-%m-%d %H:%M:%S")) end)
+			end
 		end)
 	end)
 end
-function M.getLaunchCount()
+function M.getCount(key)
 	local ok, body = pcall(function()
-		return game:HttpGet("https://abacus.jasoncameron.dev/get/" .. M.COUNTER_NS .. "/" .. M.COUNTER_KEY .. "?t=" .. tostring(math.floor(os.clock() * 1000)))
+		return game:HttpGet("https://abacus.jasoncameron.dev/get/" .. M.COUNTER_NS .. "/" .. key .. "?t=" .. tostring(os.time()))
 	end)
 	if not ok or type(body) ~= "string" then return nil end
 	local v = body:match('"value"%s*:%s*(%d+)')
 	return v and tonumber(v) or nil
 end
+function M.getLaunchCount() return M.getCount("launch") end
+function M.getUserCount() return M.getCount("users") end
+function M.getTodayCount() return M.getCount("day-" .. os.date("%Y%m%d")) end
 
 M.BG_GRADS = {
 		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
@@ -6475,12 +6489,19 @@ end
 		Desc = "读取累计启动次数（不涉及账号信息）",
 		Icon = "users",
 		Callback = function()
-			local n = M.getLaunchCount()
+			local total = M.getLaunchCount()
+			local users = M.getUserCount()
+			local today = M.getTodayCount()
+			local lines = {
+				"累计启动：" .. tostring(total or "?"),
+				"使用设备：" .. tostring(users or "?"),
+				"今日启动：" .. tostring(today or "?"),
+			}
 			pcall(function()
 				M.WindUI:Notify({
-					Title = "使用统计",
-					Content = n and ("累计启动 " .. n .. " 次") or "读取失败（网络或服务不可用）",
-					Duration = 5,
+					Title = "使用统计（作者可见）",
+					Content = table.concat(lines, "\n"),
+					Duration = 6,
 				})
 			end)
 		end
@@ -6491,6 +6512,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:47", Title = "统计三项", Desc = "使用统计：累计启动/使用设备/今日启动", Image = "users", ImageSize = 24 },
+
     { Time = "12-05 01:45", Title = "使用统计", Desc = "脚本启动时静默计一次数，信息页可查看累计启动", Image = "users", ImageSize = 24 },
 
     { Time = "12-05 01:43", Title = "快速交互修好", Desc = "触发改成三路：先清零长按再fire再InputHold，另加立即触发按钮", Image = "hand", ImageSize = 24 },
