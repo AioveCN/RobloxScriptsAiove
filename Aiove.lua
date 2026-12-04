@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.71"
+M.VERSION = "v.LFG.0.1.72"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -7577,6 +7577,75 @@ local announcements = {
 		return done
 	end
 
+	-- 自建覆盖层：不依赖 WindUI 内部结构，保证一定看得见
+	function M.bgOverlayShow(uri, transparency)
+		pcall(function()
+			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+			if not main then return false end
+			local old = main:FindFirstChild("AioveBgOverlay")
+			if old then old:Destroy() end
+			local holder = Instance.new("Frame")
+			holder.Name = "AioveBgOverlay"
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.Position = UDim2.fromScale(0, 0)
+			holder.BackgroundColor3 = Color3.fromRGB(20, 26, 38)
+			holder.BackgroundTransparency = 0
+			holder.BorderSizePixel = 0
+			holder.ZIndex = 1
+			holder.Parent = main
+			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 12)
+			local img = Instance.new("ImageLabel")
+			img.Name = "Img"
+			img.Size = UDim2.fromScale(1, 1)
+			img.BackgroundTransparency = 1
+			img.ScaleType = Enum.ScaleType.Crop
+			img.ZIndex = 2
+			img.Image = uri or ""
+			img.ImageTransparency = math.clamp(tonumber(transparency) or 0.2, 0, 1)
+			img.Parent = holder
+			if not uri or uri == "" then
+				local g = Instance.new("UIGradient")
+				g.Color = ColorSequence.new(Color3.fromRGB(26, 32, 48), Color3.fromRGB(58, 70, 100))
+				g.Rotation = 90
+				g.Parent = holder
+			end
+			return true
+		end)
+		return false
+	end
+
+	-- 背景调试：把每一步结果直接弹出来
+	function M.bgDebug(index)
+		local lines = {}
+		local item = M.BG_LIST and M.BG_LIST[index]
+		if not item then return "没有这个背景" end
+		table.insert(lines, "1 图片：" .. item.file)
+		local fname = "AioveBg" .. tostring(index) .. ".jpg"
+		local haveFile = false
+		pcall(function() haveFile = isfile and isfile(fname) or false end)
+		if not haveFile then
+			local ok, body = pcall(function() return game:HttpGet(M.backgroundImages[index]) end)
+			if ok and type(body) == "string" then
+				table.insert(lines, "2 下载：" .. #body .. " 字节")
+				pcall(function() writefile(fname, body) end)
+			else
+				table.insert(lines, "2 下载失败：" .. tostring(body))
+			end
+		else
+			table.insert(lines, "2 本地已有缓存")
+		end
+		local uri
+		pcall(function() if getcustomasset then uri = getcustomasset(fname) end end)
+		table.insert(lines, "3 资源地址：" .. tostring(uri))
+		local found = false
+		pcall(function()
+			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+			found = main ~= nil
+		end)
+		table.insert(lines, "4 窗口节点：" .. tostring(found))
+		return table.concat(lines, "\n")
+	end
+
 	function M.applyBg(index)
 		if not M.BG_LIST or not M.BG_LIST[index] then
 			pcall(function() M.mainWindow:SetBackgroundImage("") end)
@@ -7585,8 +7654,13 @@ local announcements = {
 		M.settings.bgIndex = index
 		local applied = false
 		local uri = M.bgLocalAsset(index)
+		local tr = (tonumber(M.settings.windowTransparency) or 15) / 100
 		if uri then
-			applied = M.setBgImage(uri, (tonumber(M.settings.windowTransparency) or 15) / 100)
+			applied = M.bgOverlayShow(uri, tr)
+			if not applied then applied = M.setBgImage(uri, tr) end
+		else
+			M.bgOverlayShow(nil, tr)   -- 渐变兜底，至少能看到背景层
+			applied = true
 		end
 		if not applied then
 			-- 没有 getcustomasset 的执行器：退回纯色渐变，至少不是空窗
@@ -9833,6 +9907,18 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 			Callback = function(v)
 				local snd = M.musicEnsure()
 				pcall(function() snd.Volume = v end)
+			end
+		})
+		ExtraSection:Button({
+			Title = "测试背景（排查用）",
+			Icon = "help-circle",
+			Callback = function()
+				local idx = tonumber(M.settings.bgIndex) or 1
+				local info = M.bgDebug and M.bgDebug(idx) or "无调试函数"
+				M.applyBg(idx)
+				pcall(function()
+					M.WindUI:Notify({Title = "背景调试", Content = info, Duration = 8})
+				end)
 			end
 		})
 		ExtraSection:Button({
