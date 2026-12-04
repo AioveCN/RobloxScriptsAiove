@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.52"
+M.VERSION = "v.LFG.0.1.53"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -1747,48 +1747,26 @@ task.spawn(function()
 		pcall(M.saveProfile)
 	end
 end)
-        M.backgroundImages = {
-	-- 原有 24 张背景
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/1.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/2.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/3.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/4.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/5.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/6.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/7.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/8.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/9.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/10.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/11.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/12.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/13.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/14.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/15.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/16.jpg",
-	"https://raw.githubusercontent.com/xiaopi77/xiaopi77/refs/heads/main/Image_1787322992460.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/18.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/19.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/20.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/21.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/22.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/23.jpg",
-	"https://raw.githubusercontent.com/951357nvjn/background/refs/heads/main/24.jpg",
-	-- GitHub 仓库中的 8 张自定义背景
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg1.jpg",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg2.jpg",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg3.png",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg4.png",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg5.png",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg6.png",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg7.jpg",
-	"https://raw.githubusercontent.com/AioveCN/RobloxScripts/main/bg8.jpg",
-}
+        -- 背景图（本项目仓库镜像，国内可加载）
+        M.BG_LIST = {
+        	{ name = "彩虹线条少女", file = "bg1.jpg" },
+        	{ name = "蓝发蓝瞳",     file = "bg2.jpg" },
+        	{ name = "黑白双子",     file = "bg3.jpg" },
+        	{ name = "红瞳特写",     file = "bg4.jpg" },
+        	{ name = "粉发少女",     file = "bg5.jpg" },
+        	{ name = "花海白发",     file = "bg6.jpg" },
+        	{ name = "冰蓝剑气",     file = "bg7.jpg" },
+        }
+        M.backgroundImages = {}
+        for _, v in ipairs(M.BG_LIST) do
+        	table.insert(M.backgroundImages,
+        		"https://gh-proxy.com/https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/" .. v.file)
+        end
         function M.getRandomBackground()
-	if not M.settings.randomBg or # M.backgroundImages == 0 then
-		return ""
-	end
-	return M.backgroundImages[math.random(1, # M.backgroundImages)]
-end
+        	if not M.settings.randomBg then return "" end
+        	if #M.backgroundImages == 0 then return "" end
+        	return M.backgroundImages[math.random(1, #M.backgroundImages)]
+        end
         M.mainWindow = nil
         M.rainbowTextConnection = nil
         M.borderRainbowConnection = nil
@@ -3316,7 +3294,8 @@ M.Players.PlayerRemoving:Connect(M.removeESP)
 M.RunService.Heartbeat:Connect(function(dt)
 	if not M.ESP.enabled then return end
 	M.espAccumulator += dt
-	if M.espAccumulator < 0.35 then return end
+	local espInterval = (M.settings and M.settings.perfMode) and 0.6 or 0.35
+	if M.espAccumulator < espInterval then return end
 	M.espAccumulator = 0
 	for player, t in pairs(M.ESP.trackers) do
 		local char = player.Character
@@ -5345,6 +5324,7 @@ end
 			end
 			hue = (hue + 0.03) % 1
 			pcall(function()
+				if M.__titleRainbowPaused then return end
 				if titleLabel and titleLabel.Parent then
 					if (titleLabel.Text or "") ~= "<i>Aiove HUB</i>" then
 						pcall(function()
@@ -5593,6 +5573,8 @@ end
 local announcements = {
     { Time = "11-29 19:05", Title = "扩展页", Desc = "新增扩展页：安全模式/自检/预设/搜索/日志/白名单，进阶项默认关闭", Image = "sparkles", ImageSize = 24 },
     -- ===== 11-28 今日更新（最新在最前）=====
+    { Time = "12-04 21:05", Title = "性能模式", Desc = "新增性能模式：ESP 刷新降到 0.6s、关标题彩虹、不加载背景图；背景图压缩到 60~140KB", Image = "zap", ImageSize = 24 },
+    { Time = "12-04 21:00", Title = "七张背景", Desc = "背景换成 7 张内置图（彩虹少女/蓝瞳/双子/红瞳/粉发/花海/冰蓝剑气），点选立即生效", Image = "palette", ImageSize = 24 },
     { Time = "12-04 20:45", Title = "背景改造", Desc = "删掉全部远程背景图；扩展页新增 6 个本地渐变背景，点一下立即生效", Image = "palette", ImageSize = 24 },
     { Time = "12-04 20:44", Title = "栏位整理", Desc = "UI设置独立成页；扩展页移到最后", Image = "settings", ImageSize = 24 },
     { Time = "12-04 20:30", Title = "页面折叠", Desc = "人物与视角、增强 默认折叠，点标题展开，避免通用页一次渲染过长", Image = "settings", ImageSize = 24 },
@@ -6063,6 +6045,21 @@ local announcements = {
 			pcall(function()
 				if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
 			end)
+		end
+	})
+	SettingsSection:Toggle({
+		Title = "性能模式（省电/提帧）",
+		Desc = "降低 ESP 刷新频率、关闭标题彩虹动画、不加载背景图，帧数明显更高",
+		Default = M.settings.perfMode and true or false,
+		Callback = function(v)
+			M.settings.perfMode = v and true or false
+			if v then
+				pcall(function() M.mainWindow:SetBackgroundImage("") end)
+				M.__titleRainbowPaused = true
+			else
+				M.__titleRainbowPaused = false
+			end
+			M.saveProfile()
 		end
 	})
 	SettingsSection:Toggle({
@@ -6976,32 +6973,16 @@ local announcements = {
 			end
 		})
 
-	-- ===== 背景预设（本地渐变，秒生效，不联网）=====
-	M.BG_PRESETS = {
-		{ name = "黑（默认）",   a = Color3.fromRGB(18, 18, 22),   b = Color3.fromRGB(28, 28, 34) },
-		{ name = "深海蓝",       a = Color3.fromRGB(10, 24, 48),   b = Color3.fromRGB(20, 60, 110) },
-		{ name = "暗紫",         a = Color3.fromRGB(28, 12, 44),   b = Color3.fromRGB(70, 30, 110) },
-		{ name = "森林绿",       a = Color3.fromRGB(10, 30, 18),   b = Color3.fromRGB(20, 80, 45) },
-		{ name = "夕阳橙",       a = Color3.fromRGB(48, 18, 8),    b = Color3.fromRGB(120, 50, 20) },
-		{ name = "纯白",         a = Color3.fromRGB(230, 232, 238), b = Color3.fromRGB(200, 205, 215) },
-	}
-	function M.applyBgPreset(index)
-		local p = M.BG_PRESETS[index]
-		if not p then return end
-		M.settings.bgPreset = index
+	-- ===== 背景切换（点一下立即生效）=====
+	function M.applyBg(index)
+		if not M.BG_LIST or not M.BG_LIST[index] then
+			pcall(function() M.mainWindow:SetBackgroundImage("") end)
+			return
+		end
+		M.settings.bgIndex = index
 		pcall(function()
-			local mf = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-			mf = mf and mf.Main
-			if not mf then return end
-			local bg = mf:FindFirstChild("Background") or mf
-			pcall(function() bg.BackgroundImage = "" end)
-			local old = bg:FindFirstChild("AioveBgGradient")
-			if old then old:Destroy() end
-			local g = Instance.new("UIGradient")
-			g.Name = "AioveBgGradient"
-			g.Color = ColorSequence.new(p.a, p.b)
-			g.Rotation = 90
-			g.Parent = bg
+			M.mainWindow:SetBackgroundImage(M.backgroundImages[index])
+			M.mainWindow:SetBackgroundImageTransparency((tonumber(M.settings.windowTransparency) or 15) / 100)
 		end)
 		M.saveProfile()
 	end
@@ -9111,16 +9092,22 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 		local ExtraSection = ExtraTab:Section({Title = "扩展", Icon = "plus", Opened = true})
 		ExtraSection:Dropdown({
 			Title = "背景（点一下立即生效）",
-			Desc = "本地渐变背景，不联网、秒切换；选完马上能看到",
+			Desc = "7 张内置图，选中立刻切换，走本项目镜像加载",
 			Values = (function()
-				local t = {}
-				for _, p in ipairs(M.BG_PRESETS) do table.insert(t, p.name) end
+				local t = { "关闭背景" }
+				for _, v in ipairs(M.BG_LIST or {}) do table.insert(t, v.name) end
 				return t
 			end)(),
-			Value = M.BG_PRESETS[tonumber(M.settings.bgPreset) or 1] and M.BG_PRESETS[tonumber(M.settings.bgPreset) or 1].name or "黑（默认）",
+			Value = (M.BG_LIST[M.settings.bgIndex or 0] and M.BG_LIST[M.settings.bgIndex].name) or "关闭背景",
 			Callback = function(v)
-				for i, p in ipairs(M.BG_PRESETS) do
-					if p.name == v then M.applyBgPreset(i) end
+				if v == "关闭背景" then
+					M.settings.bgIndex = 0
+					pcall(function() M.mainWindow:SetBackgroundImage("") end)
+					M.saveProfile()
+					return
+				end
+				for i, item in ipairs(M.BG_LIST or {}) do
+					if item.name == v then M.applyBg(i) end
 				end
 			end
 		})
