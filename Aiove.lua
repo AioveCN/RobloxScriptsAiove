@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.113"
+M.VERSION = "v.LFG.0.1.114"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5720,6 +5720,24 @@ end
 											return origT(__self, tcfg)
 										end)
 									end
+									-- 其它控件也进搜索索引（滑条 / 下拉 / 按钮 / 输入框 / 段落）
+									for _, name in ipairs({ "Slider", "Dropdown", "Button", "Input", "Paragraph" }) do
+										local origM = sec[name]
+										if type(origM) == "function" then
+											rawset(sec, name, function(__self, mcfg)
+												if type(mcfg) == "table" and type(mcfg.Title) == "string" then
+													pcall(function()
+														table.insert(M.SearchIndex, {
+															t = mcfg.Title,
+															d = tostring(mcfg.Desc or ""),
+															tab = M.__curTabName or "",
+														})
+													end)
+												end
+												return origM(__self, mcfg)
+											end)
+										end
+									end
 								end)
 								return sec
 							end)
@@ -6426,6 +6444,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:29", Title = "搜索全量", Desc = "滑条/下拉/按钮/输入框/段落 全部进搜索索引", Image = "search", ImageSize = 24 },
+
     { Time = "12-05 01:27", Title = "搜索升级", Desc = "搜索改成整屏面板，按真实控件索引，显示标题+描述，点了直接跳页", Image = "search", ImageSize = 24 },
 
     { Time = "12-05 01:24", Title = "栏位归位", Desc = "中间一组固定为 飞车/原地复活/飞行/移动/FPS，FPS后面加线，投稿反馈在最后", Image = "sliders-horizontal", ImageSize = 24 },
