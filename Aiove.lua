@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.77"
+M.VERSION = "v.LFG.0.1.78"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6009,6 +6009,7 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 01:00", Title = "音乐能响了", Desc = "之前那几个函数被我误删了，补回来了；外链音频先下本地再播", Image = "music", ImageSize = 24 },
     { Time = "12-05 00:50", Title = "扩展合并", Desc = "之前有两个都叫扩展的页，现在合成一个，工具都在里面", Image = "plus", ImageSize = 24 },
     { Time = "12-05 00:40", Title = "界面项归位", Desc = "扩展页不再放UI设置，背景都去左边UI设置那格", Image = "settings", ImageSize = 24 },
     { Time = "12-05 00:30", Title = "界面设置合并", Desc = "扩展页那个界面与恢复删了，缩放到UI设置里，不再两处重复", Image = "settings", ImageSize = 24 },
@@ -9861,6 +9862,69 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 	-- ===== 扩展（独立页）=====
 		-- 合并进同一个「扩展」页：不再新建第二个标签
 		local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+	-- ===== 云端音乐（函数放前面，UI 里只是调用）=====
+	M.Music = { sound = nil, list = {}, url = "" }
+	function M.musicEnsure()
+		if M.Music.sound and M.Music.sound.Parent then return M.Music.sound end
+		local snd = Instance.new("Sound")
+		snd.Name = "AioveMusic"
+		snd.Volume = 0.5
+		snd.Looped = true
+		snd.Parent = workspace
+		M.Music.sound = snd
+		return snd
+	end
+	function M.musicPlay(url)
+		if not url or url == "" then return false, "没有地址" end
+		if url:match("^https?://") then
+			local fname = "AioveMusicTemp.mp3"
+			local okDl, body = pcall(function() return game:HttpGet(url) end)
+			if not okDl or type(body) ~= "string" or #body < 5000 then
+				return false, "下载失败（网络或被挡）"
+			end
+			pcall(function() writefile(fname, body) end)
+			local uri
+			pcall(function() if getcustomasset then uri = getcustomasset(fname) end end)
+			if not uri then return false, "执行器不支持本地音频，只能用 rbxassetid" end
+			url = uri
+		end
+		M.Music.url = url
+		local snd = M.musicEnsure()
+		local ok, err = pcall(function()
+			snd.SoundId = url
+			snd:Play()
+		end)
+		if not ok then return false, tostring(err) end
+		if not snd.IsPlaying and snd.TimeLength == 0 then
+			return false, "音频没法播放（地址无效或被限制）"
+		end
+		return true
+	end
+	function M.musicStop()
+		if M.Music.sound then pcall(function() M.Music.sound:Stop() end) end
+	end
+	function M.musicSearch(kw)
+		if not kw or kw == "" then return {} end
+		local ok, res = pcall(function()
+			local u = "https://music.163.com/api/search/get/web?type=1&limit=8&s=" .. M.HttpService:UrlEncode(kw)
+			return game:HttpGet(u)
+		end)
+		if not ok or type(res) ~= "string" then return {} end
+		local done, data = pcall(function() return M.HttpService:JSONDecode(res) end)
+		if not done or type(data) ~= "table" then return {} end
+		local songs = data.result and data.result.songs or {}
+		local out = {}
+		for _, sg in ipairs(songs) do
+			table.insert(out, {
+				id = sg.id,
+				name = tostring(sg.name),
+				artist = (sg.artists and sg.artists[1] and tostring(sg.artists[1].name)) or "",
+			})
+		end
+		M.Music.list = out
+		return out
+	end
+
 		local ExtraSection = ExtraTab:Section({Title = "工具（FOV / 书签 / 准星 / 音乐）", Icon = "wrench", Opened = true})
 		ExtraSection:Slider({
 			Title = "视野 FOV",
@@ -9918,6 +9982,19 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/JsYb666/Item/refs/hea
 				local ok, err = M.musicPlay(M.Music.manual or "")
 				pcall(function()
 					M.WindUI:Notify({Title = ok and "播放中" or "失败", Content = ok and "已开始" or tostring(err), Duration = 3})
+				end)
+			end
+		})
+		ExtraSection:Button({
+			Title = "音乐自检",
+			Icon = "help-circle",
+			Callback = function()
+				local lines = {}
+				table.insert(lines, "HttpGet: " .. tostring(type(game.HttpGet)))
+				table.insert(lines, "writefile: " .. tostring(type(writefile)))
+				table.insert(lines, "getcustomasset: " .. tostring(type(getcustomasset)))
+				pcall(function()
+					M.WindUI:Notify({Title = "音乐自检", Content = table.concat(lines, "\n"), Duration = 8})
 				end)
 			end
 		})
