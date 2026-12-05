@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.168"
+M.VERSION = "v.LFG.0.1.169"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6644,6 +6644,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:19", Title = "最小化修好", Desc = "最小化改为点击时才收集子控件，之前列表是空的所以没收起", Image = "minus", ImageSize = 24 },
+
     { Time = "12-05 22:18", Title = "崩溃防护层", Desc = "回调pcall/配置损坏回退/界面看门狗自动重建", Image = "shield-check", ImageSize = 24 },
 
     { Time = "12-05 22:13", Title = "悬浮窗可最小化", Desc = "统一悬浮窗与防回拉悬浮窗都能点−收起、点+展开，拖动不变", Image = "minus", ImageSize = 24 },
