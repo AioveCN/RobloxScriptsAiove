@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.143"
+M.VERSION = "v.LFG.0.1.145"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6002,17 +6002,7 @@ end
 	info.TextStrokeTransparency = 0.15
 	info.Parent = bill
 
-	local box
-	if M.ESP.box then
-		box = Instance.new("BoxHandleAdornment")
-		box.Name = M.AC.RandomName()
-		box.Adornee = root
-		box.AlwaysOnTop = true
-		box.ZIndex = 5
-		box.Transparency = 0.55
-		box.Size = Vector3.new(4.4, 6.2, 4.4)
-		box.Parent = root
-	end
+	local box = nil   -- 只用 2D 细线方框
 
 	-- 2D 细边框（截图那种，随距离自动缩放）
 	local boxGui, boxFrame
@@ -6042,10 +6032,10 @@ end
 			e.BorderSizePixel = 0
 			e.Parent = boxFrame
 		end
-		edge("Top",    UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 0, 0))
-		edge("Bottom", UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
-		edge("Left",   UDim2.new(0, 2, 1, 0), UDim2.new(0, 0, 0, 0))
-		edge("Right",  UDim2.new(0, 2, 1, 0), UDim2.new(1, -2, 0, 0))
+		edge("Top",    UDim2.new(1, 0, 0, 1), UDim2.new(0, 0, 0, 0))
+		edge("Bottom", UDim2.new(1, 0, 0, 1), UDim2.new(0, 0, 1, -1))
+		edge("Left",   UDim2.new(0, 1, 1, 0), UDim2.new(0, 0, 0, 0))
+		edge("Right",  UDim2.new(0, 1, 1, 0), UDim2.new(1, -1, 0, 0))
 	end)
 
 	local connections = {}
@@ -6135,8 +6125,8 @@ M.RunService.Heartbeat:Connect(function(dt)
 						if e:IsA("Frame") then e.BackgroundColor3 = color end
 					end
 					local d = math.max(distance, 5)
-					local h = math.clamp(900 / d, 70, 260)
-					t.boxGui.Size = UDim2.fromOffset(h * 0.55, h)
+					local h = math.clamp(620 / d, 48, 170)
+					t.boxGui.Size = UDim2.fromOffset(h * 0.42, h)
 				end
 			end
 			if t.tracer then
@@ -8922,6 +8912,10 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:49", Title = "去掉粗框", Desc = "移除3D方块，只保留1px细线方框，尺寸再收紧", Image = "eye", ImageSize = 24 },
+
+    { Time = "12-05 18:46", Title = "框更细更贴身", Desc = "方框线宽1px，尺寸收紧贴合人物", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:44", Title = "透视字号缩小", Desc = "ESP 名字11号、距离9号，整体贴近参考图", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:42", Title = "透视方框", Desc = "方框改成四条细边线（透明背景也能显示），名字去掉[未知]前缀", Image = "eye", ImageSize = 24 },
