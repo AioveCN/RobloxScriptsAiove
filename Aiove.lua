@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.183"
+M.VERSION = "v.LFG.0.1.184"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4593,8 +4593,8 @@ function M.createAntiFlyPanel()
 	gui.Parent = parent
 	M.AntiFlyPanel.gui = gui
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(96, 230)
-	frame.Position = UDim2.new(0, 20, 0.45, -115)
+	frame.Size = UDim2.fromOffset(96, 254)
+	frame.Position = UDim2.new(0, 20, 0.45, -127)
 	frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
@@ -4611,7 +4611,7 @@ function M.createAntiFlyPanel()
 	title.TextColor3 = Color3.fromRGB(120, 255, 160)
 	title.Text = "防回拉飞行"
 	title.Parent = frame
-	pcall(function() M.addCollapse(frame, UDim2.fromOffset(96, 230), 26) end)
+	pcall(function() M.addCollapse(frame, UDim2.fromOffset(96, 254), 26) end)
 	local function makeBtn(text, y, action)
 		local b = Instance.new("TextButton")
 		b.Size = UDim2.new(1, -12, 0, 30)
@@ -4688,7 +4688,14 @@ function M.createAntiFlyPanel()
 		end
 		input.Text = ""
 	end)
-	makeBtn("关闭", 184, function()
+	makeBtn("进阶防回拉", 184, function()
+		if M.PlayerConfig and M.PlayerConfig.flyProEnabled then
+			M.stopAntiFlyPro()
+		else
+			M.startAntiFlyPro()
+		end
+	end)
+	makeBtn("关闭", 218, function()
 		M.AntiFlyPanel.shown = false
 		M.destroyAntiFlyPanel()
 		M.stopAntiFly()
@@ -4998,13 +5005,23 @@ function M.antiFlyPostPhysics()
 		return
 	end
 
-	-- 普通抖动：小纠正
+	-- 普通抖动：按比例拉回，避免硬拉造成的抖动
 	if drift > M.ANTIFLY_REPULL_THRESHOLD then
 		M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
 		M.AntiFly.guardUntil = os.clock() + 1
 		pcall(function()
-			root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
-			root.AssemblyLinearVelocity = Vector3.zero
+			-- 偏差越大，回拉比例越高（30% ~ 85%）
+			local ratio = math.clamp(drift / 40, 0.3, 0.85)
+			local back = exp - (root.Position - exp) * (1 - ratio)
+			root.CFrame = CFrame.new(back) * (root.CFrame - root.CFrame.Position)
+			-- 速度只清掉向后的分量，保留前进感
+			local v = root.AssemblyLinearVelocity
+			if v.Magnitude > 1 then
+				local dir = (exp - root.Position)
+				if dir.Magnitude > 0.1 and v:Dot(dir.Unit) < 0 then
+					root.AssemblyLinearVelocity = Vector3.zero
+				end
+			end
 		end)
 	elseif M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil then
 		pcall(function()
@@ -6841,6 +6858,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-06 00:07", Title = "飞行页整理+防回拉优化", Desc = "飞行/防回拉/悬浮窗三块分开；防回拉悬浮窗加进阶按钮；回拉改比例拉回更平顺", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 22:59", Title = "方框跟随", Desc = "方框改成焊在角色上的代理部件，物理层每帧跟随不落后", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 22:57", Title = "方框全身+关闭透视", Desc = "方框改用全身代理部件；新增「关闭透视」一键清干净", Image = "eye", ImageSize = 24 },
@@ -9345,6 +9364,17 @@ local announcements = {
 			Step = 1,
 			Callback = function(v) workspace.Gravity = math.clamp(tonumber(v) or 196.2, 0, 300) end
 		})
+		Flight:Toggle({
+			Title = "飞行",
+			Default = M.PlayerConfig.flyEnabled,
+			Callback = function(v)
+				M.PlayerConfig.flyEnabled = v
+				if v then M.startPlayerFly() else M.stopPlayerFly() end
+				if antiFlyToggle and type(antiFlyToggle.SetState) == "function" then
+					pcall(function() antiFlyToggle:SetState(M.PlayerConfig.flyAntiEnabled) end)
+				end
+			end
+		})
 		Flight:Slider({
 			Title = "飞行速度",
 			Value = {Min = 10, Max = 400, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 400)},
@@ -9371,16 +9401,6 @@ local announcements = {
 				end
 			end
 		})
-		Flight:Slider({
-			Title = "防回拉飞行速度",
-			Desc = "只影响防回拉/进阶防回拉，普通飞行速度单独设置",
-			Value = {Min = 10, Max = 400, Default = math.clamp(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 10, 400)},
-			Step = 1,
-			Callback = function(v)
-				M.PlayerConfig.flyAntiSpeed = math.clamp(v, 10, 400)
-				pcall(M.saveProfile)
-			end
-		})
 		Flight:Dropdown({
 			Title = "飞行版本",
 			Values = {"飞行 V1", "飞行 V2", "飞行 V3（兼容）"},
@@ -9404,25 +9424,6 @@ local announcements = {
 			end
 		})
 		Flight:Toggle({
-			Title = "飞行",
-			Default = M.PlayerConfig.flyEnabled,
-			Callback = function(v)
-				M.PlayerConfig.flyEnabled = v
-				if v then M.startPlayerFly() else M.stopPlayerFly() end
-				if antiFlyToggle and type(antiFlyToggle.SetState) == "function" then
-					pcall(function() antiFlyToggle:SetState(M.PlayerConfig.flyAntiEnabled) end)
-				end
-			end
-		})
-		Flight:Toggle({
-			Title = "进阶防回拉",
-			Desc = "比普通防回拉更硬：速度+位置双写、抢占网络所有权、拉回即纠正（成功率更高）",
-			Default = M.PlayerConfig.flyProEnabled or false,
-			Callback = function(v)
-				if v then M.startAntiFlyPro() else M.stopAntiFlyPro() end
-			end
-		})
-		Flight:Toggle({
 			Title = "低速平滑飞行（防拉回）",
 			Desc = "把速度压到 120 以内并做平滑插值，服务器看到的是连续小步移动，不容易被拉回",
 			Default = M.PlayerConfig.flySmooth,
@@ -9435,6 +9436,24 @@ local announcements = {
 			Callback = function(v) M.PlayerConfig.flyByCamera = v end
 		})
 		pcall(function() Flight:Divider() end)
+		Flight:Slider({
+			Title = "防回拉飞行速度",
+			Desc = "只影响防回拉/进阶防回拉，普通飞行速度单独设置",
+			Value = {Min = 10, Max = 400, Default = math.clamp(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 10, 400)},
+			Step = 1,
+			Callback = function(v)
+				M.PlayerConfig.flyAntiSpeed = math.clamp(v, 10, 400)
+				pcall(M.saveProfile)
+			end
+		})
+		Flight:Toggle({
+			Title = "进阶防回拉",
+			Desc = "比普通防回拉更硬：速度+位置双写、抢占网络所有权、拉回即纠正（成功率更高）",
+			Default = M.PlayerConfig.flyProEnabled or false,
+			Callback = function(v)
+				if v then M.startAntiFlyPro() else M.stopAntiFlyPro() end
+			end
+		})
 		Flight:Paragraph({
 			Title = "— 悬浮窗 —",
 			Desc = "下面这些都是屏幕上的小面板，按需打开"
