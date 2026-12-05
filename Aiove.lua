@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.180"
+M.VERSION = "v.LFG.0.1.181"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6809,6 +6809,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:49", Title = "统计接通", Desc = "trackLaunch 调用在重构时丢失，重新接到启动流程", Image = "users", ImageSize = 24 },
+
     { Time = "12-05 22:47", Title = "日志页+删收藏", Desc = "扩展下面新增日志页（错误日志/启动日志/清空）；删除收藏页", Image = "file-text", ImageSize = 24 },
 
     { Time = "12-05 22:42", Title = "透视颜色修复", Desc = "ESP循环里color赋值为空导致每轮报错、名字不更新；已补回红/绿", Image = "eye", ImageSize = 24 },
