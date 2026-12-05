@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.181"
+M.VERSION = "v.LFG.0.1.182"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3634,6 +3634,8 @@ end
 	if t.bill then pcall(function() t.bill:Destroy() end) end
 	if t.highlight then pcall(function() t.highlight:Destroy() end) end
 	if t.box then pcall(function() t.box:Destroy() end) end
+	if t.boxPart then pcall(function() t.boxPart:Destroy() end) end
+	if t.selBox then pcall(function() t.selBox:Destroy() end) end
 	if t.tracer then pcall(function() t.tracer:Remove() end) end
 	M.ESP.trackers[player] = nil
 end
@@ -3793,11 +3795,24 @@ function M.createESP(player)
 	info.TextStrokeTransparency = 0.15
 	info.Parent = bill
 	local boxGui, boxFrame
-	local selBox
+	local selBox, boxPart
 	pcall(function()
+		-- 用一个透明代理部件当标尺，尺寸=全身（宽/高都够），再挂 SelectionBox
+		boxPart = Instance.new("Part")
+		boxPart.Name = "AioveEspBoxPart"
+		boxPart.Size = Vector3.new(2.6, 5.8, 1.6)
+		boxPart.Transparency = 1
+		boxPart.CanCollide = false
+		boxPart.CanQuery = false
+		boxPart.CanTouch = false
+		boxPart.Massless = true
+		boxPart.Anchored = true
+		boxPart.CFrame = root.CFrame * CFrame.new(0, 1.2, 0)
+		boxPart.Parent = workspace
+
 		selBox = Instance.new("SelectionBox")
 		selBox.Name = "AioveEspSel"
-		selBox.Adornee = root          -- 必须绑定到角色，否则什么都不画
+		selBox.Adornee = boxPart
 		selBox.LineThickness = 0.012
 		selBox.Color3 = esColor
 		selBox.SurfaceColor3 = esColor
@@ -3818,7 +3833,7 @@ function M.createESP(player)
 			M.createESP(player)
 		end
 	end))
-	M.ESP.trackers[player] = {bill=bill, highlight=highlight, box=box, nameLabel=name, infoLabel=info, tracer=tracerLine, connections=connections, boxGui=boxGui, boxFrame=boxFrame, selBox=selBox}
+	M.ESP.trackers[player] = {bill=bill, highlight=highlight, box=box, nameLabel=name, infoLabel=info, tracer=tracerLine, connections=connections, boxGui=boxGui, boxFrame=boxFrame, selBox=selBox, boxPart=boxPart}
 end
         function M.refreshESP()
 	for player in pairs(M.ESP.trackers) do
@@ -3899,6 +3914,12 @@ M.RunService.Heartbeat:Connect(function(dt)
 			if t.selBox then
 				t.selBox.Color3 = color
 				t.selBox.Visible = M.ESP.box
+			end
+			if t.boxPart and t.boxPart.Parent then
+				pcall(function()
+					local h = hum and hum.HumanoidRootPart
+					t.boxPart.CFrame = (h and h.CFrame or root.CFrame) * CFrame.new(0, 1.2, 0)
+				end)
 			end
 			if t.boxGui then
 				t.boxGui.Enabled = M.ESP.box and (M.ESP.highlight ~= false)
@@ -6809,6 +6830,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:57", Title = "方框全身+关闭透视", Desc = "方框改用全身代理部件；新增「关闭透视」一键清干净", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 22:49", Title = "统计接通", Desc = "trackLaunch 调用在重构时丢失，重新接到启动流程", Image = "users", ImageSize = 24 },
 
     { Time = "12-05 22:47", Title = "日志页+删收藏", Desc = "扩展下面新增日志页（错误日志/启动日志/清空）；删除收藏页", Image = "file-text", ImageSize = 24 },
@@ -9471,6 +9494,20 @@ local announcements = {
 		})
 		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
 		Visual:Button({
+			Title = "关闭透视",
+			Desc = "总开关关掉并清掉所有方框/名字",
+			Icon = "eye-off",
+			Callback = function()
+				pcall(function()
+					M.ESP.enabled = false
+					for p in pairs(M.ESP.trackers or {}) do M.removeESP(p) end
+					M.ESP.trackers = {}
+					M.__espSweep = 0
+					M.WindUI:Notify({Title = "透视", Content = M.espDebug(), Duration = 5})
+				end)
+			end
+		})
+		Visual:Button({
 			Title = "一键开启透视",
 			Desc = "总开关+名字+距离+方框一起打开，直接用",
 			Icon = "eye",
@@ -9505,7 +9542,13 @@ local announcements = {
 			Default = M.ESP.enabled,
 			Callback = function(v)
 				M.ESP.enabled = v
-				if not v then for p in pairs(M.ESP.trackers) do M.removeESP(p) end else M.refreshESP() end
+				if not v then
+					M.ESP.name = M.ESP.name
+					for p in pairs(M.ESP.trackers) do M.removeESP(p) end
+					M.ESP.trackers = {}
+				else
+					M.refreshESP()
+				end
 			end
 		})
 		Visual:Toggle({Title = "ESP 名字", Default = M.ESP.name, Callback = function(v) M.ESP.name = v end})
