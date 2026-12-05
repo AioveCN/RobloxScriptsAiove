@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.173"
+M.VERSION = "v.LFG.0.1.174"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6742,6 +6742,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:29", Title = "引导页秒出", Desc = "引导页在最前面创建并让出一帧，UI库解码放到后面", Image = "loader", ImageSize = 24 },
+
     { Time = "12-05 22:27", Title = "修透视", Desc = "补回 esColor 定义和 SelectionBox 的 Adornee，之前两者丢失导致透视完全不显示", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 22:25", Title = "拉回改询问", Desc = "连续拉回弹出对话框询问是否关闭，不再自动关", Image = "message-circle-warning", ImageSize = 24 },
@@ -11921,8 +11923,10 @@ end)
 			M.ActiveFeatures = {}
 		end)
 	end
-	pcall(M.resetRuntimeFeatures)
+	-- 先出引导页（趁主线程还空），再做重活
+pcall(M.resetRuntimeFeatures)
 if M.settings.showSplash ~= false then pcall(M.splashShow) end
+task.wait(0.05)   -- 让这一帧先把引导页画出来
 if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
 pcall(M.splashStep, 12, "正在准备…")
 local windOK = false
