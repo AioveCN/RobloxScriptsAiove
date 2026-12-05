@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.171"
+M.VERSION = "v.LFG.0.1.172"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4578,13 +4578,7 @@ end
 				M.AntiFlyPro.teleported = (M.AntiFlyPro.teleported or 0) + 1
 				if M.AntiFlyPro.teleported >= 4 then
 					M.AntiFlyPro.teleported = 0
-					pcall(function()
-						M.stopAntiFlyPro()
-						if M.WindUI and M.WindUI.Notify then
-							M.WindUI:Notify({Title = "进阶防回拉已暂停", Content = "该地图强制传送，已自动关闭以免来回闪", Duration = 6})
-						end
-					end)
-					return
+					pcall(M.askTeleportStop, "进阶防回拉")
 				end
 				return
 			end
@@ -4777,7 +4771,50 @@ end
 	hum.AutoRotate = false
 	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
 end
-        function M.antiFlyPostPhysics()
+        -- 被服务器连续拉回时的询问框（不自动关闭，由用户决定）
+M.__tpAsked = false
+function M.askTeleportStop(mode)
+	if M.__tpAsked then return end
+	M.__tpAsked = true
+	task.delay(20, function() M.__tpAsked = false end)
+	local content = "检测到你被服务器强制拉回多次（当前模式：" .. tostring(mode) .. "）。\n\n继续开着会出现「传回 → 又飞回」的来回闪；关闭后可以正常落地交互。\n\n是否关闭？"
+	local okDialog = false
+	pcall(function()
+		if M.mainWindow and M.mainWindow.Dialog then
+			M.mainWindow:Dialog({
+				Title = "已被强制拉回多次",
+				Content = content,
+				Icon = "triange-alert",
+				Buttons = {
+					{
+						Title = "关闭防回拉",
+						Variant = "Primary",
+						Callback = function()
+							pcall(function()
+								if mode == "进阶" then M.stopAntiFlyPro() else M.stopAntiFly() end
+								if M.WindUI and M.WindUI.Notify then
+									M.WindUI:Notify({Title = "已关闭", Content = "防回拉已停止", Duration = 3})
+								end
+							end)
+						end,
+					},
+					{ Title = "继续（可能来回闪）", Variant = "Secondary", Callback = function() end },
+				},
+			})
+			okDialog = true
+		end
+	end)
+	if not okDialog then
+		-- 没有窗口就退回提示条
+		pcall(function()
+			if M.WindUI and M.WindUI.Notify then
+				M.WindUI:Notify({Title = "被强制拉回多次", Content = "建议关闭防回拉（" .. tostring(mode) .. "）以便落地交互", Duration = 8})
+			end
+		end)
+	end
+end
+
+function M.antiFlyPostPhysics()
 	if not M.AntiFly.active then return end
 	local _, hum, root = M.GetCharacter(M.LocalPlayer)
 	if not root or not hum then return end
@@ -4793,16 +4830,7 @@ end
 		M.AntiFly.guardUntil = nil
 		if (M.AntiFly.tp or 0) >= 3 then
 			M.AntiFly.tp = 0
-			pcall(function()
-				M.stopAntiFly()
-				if M.WindUI and M.WindUI.Notify then
-					M.WindUI:Notify({
-						Title = "防回拉已暂停",
-						Content = "这张地图会强制传回原位，硬顶只会来回闪。已自动关闭，换个方式再试。",
-						Duration = 6,
-					})
-				end
-			end)
+			pcall(M.askTeleportStop, "普通防回拉")
 		end
 		return
 	end
@@ -6711,6 +6739,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:25", Title = "拉回改询问", Desc = "连续拉回弹出对话框询问是否关闭，不再自动关", Image = "message-circle-warning", ImageSize = 24 },
+
     { Time = "12-05 22:23", Title = "防回拉不再拉锯", Desc = "被服务器强拉时跟随它的位置，连续3次自动停用，避免来回闪", Image = "shield-off", ImageSize = 24 },
 
     { Time = "12-05 22:21", Title = "防回拉加强", Desc = "跳变检测+2秒高频纠正窗口+进阶三路纠偏", Image = "shield", ImageSize = 24 },
