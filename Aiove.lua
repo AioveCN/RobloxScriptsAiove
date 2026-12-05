@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.139"
+M.VERSION = "v.LFG.0.1.141"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5959,10 +5959,10 @@ end
 
 	-- 使用 Roblox 原生 Highlight + BillboardGui，避免旧 Drawing/GuiParent 在部分执行环境中不显示。
 	-- 真·人物轮廓：Highlight 沿角色所有部件描边（不是方块碰撞箱）
-	local esColor = M.GetColor(M.ESP.color or "绿色")
+	local esColor = Color3.fromRGB(255, 70, 70)   -- 敌人默认红
 	pcall(function()
 		if M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) then
-			esColor = Color3.fromRGB(255, 170, 200)
+			esColor = Color3.fromRGB(120, 240, 140)   -- 好友默认绿
 		end
 	end)
 	local highlight = Instance.new("Highlight")
@@ -6014,6 +6014,25 @@ end
 		box.Parent = root
 	end
 
+	-- 2D 细边框（截图那种，随距离自动缩放）
+	local boxGui, boxFrame
+	pcall(function()
+		boxGui = Instance.new("BillboardGui")
+		boxGui.Name = "AioveEspBox"
+		boxGui.AlwaysOnTop = true
+		boxGui.MaxDistance = 0
+		boxGui.Adornee = root
+		boxGui.Size = UDim2.fromOffset(60, 110)
+		boxGui.StudsOffsetWorldSpace = Vector3.new(0, 0, 0)
+		boxGui.Parent = playerGui
+		boxFrame = Instance.new("Frame")
+		boxFrame.Size = UDim2.fromScale(1, 1)
+		boxFrame.BackgroundTransparency = 1
+		boxFrame.BorderSizePixel = 2
+		boxFrame.BorderColor3 = esColor
+		boxFrame.Parent = boxGui
+	end)
+
 	local connections = {}
 	local tracerLine
 	pcall(function()
@@ -6028,7 +6047,7 @@ end
 			M.createESP(player)
 		end
 	end))
-	M.ESP.trackers[player] = {bill=bill, highlight=highlight, box=box, nameLabel=name, infoLabel=info, tracer=tracerLine, connections=connections}
+	M.ESP.trackers[player] = {bill=bill, highlight=highlight, box=box, nameLabel=name, infoLabel=info, tracer=tracerLine, connections=connections, boxGui=boxGui, boxFrame=boxFrame}
 end
         function M.refreshESP()
 	for player in pairs(M.ESP.trackers) do
@@ -6063,7 +6082,14 @@ M.RunService.Heartbeat:Connect(function(dt)
 		else
 			local fug = M.ESP.showFugitive and M.isFugitive(player)
 			local team = player.Team and player.Team.Name
-			local color = fug and Color3.fromRGB(255, 60, 60) or M.TeamColors[team] or Color3.fromRGB(0, 255, 120)
+			local isFriend = false
+			pcall(function() isFriend = M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) or false end)
+			local color
+			if isFriend then
+				color = Color3.fromRGB(120, 240, 140)        -- 好友：绿
+			else
+				color = Color3.fromRGB(255, 70, 70)          -- 敌人：红
+			end
 			local teamName = fug and "逃犯" or M.TeamNames[team] or (team or "未知")
 			local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
 			local distance = myRoot and math.floor((myRoot.Position - root.Position).Magnitude) or 0
@@ -6086,7 +6112,16 @@ M.RunService.Heartbeat:Connect(function(dt)
 				t.highlight.FillTransparency = M.ESP.fill and 0.55 or 1
 				t.highlight.Enabled = M.ESP.highlight
 			end
-			if t.box then t.box.Color3 = color; t.box.Visible = M.ESP.highlight and M.ESP.box end
+			if t.box then t.box.Color3 = color; t.box.Visible = false end
+			if t.boxGui then
+				t.boxGui.Enabled = M.ESP.box and (M.ESP.highlight ~= false)
+				if t.boxFrame then
+					t.boxFrame.BorderColor3 = color
+					local d = math.max(distance, 5)
+					local h = math.clamp(900 / d, 70, 260)
+					t.boxGui.Size = UDim2.fromOffset(h * 0.55, h)
+				end
+			end
 			if t.tracer then
 				local camera = M.Workspace.CurrentCamera
 				if M.ESP.tracer and camera then
@@ -8870,6 +8905,10 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:36", Title = "敌人红好友绿", Desc = "透视配色：敌人红、好友绿，2D细边框随距离缩放", Image = "eye", ImageSize = 24 },
+
+    { Time = "12-05 18:36", Title = "透视配色", Desc = "敌人默认红色，好友默认绿色", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:34", Title = "透视改为方框", Desc = "ESP 默认带方框描边，名字白色大字、距离小字在下面", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:28", Title = "救援模式加强", Desc = "救援面板改滚动列表，新增玩家透视/NPC透视/锁血/穿墙", Image = "shield", ImageSize = 24 },
