@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.161"
+M.VERSION = "v.LFG.0.1.162"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4446,7 +4446,7 @@ end
 		M.V3Quick.gui = gui
 
 		local frame = Instance.new("Frame")
-		frame.Size = UDim2.fromOffset(96, 62)
+		frame.Size = UDim2.fromOffset(96, 82)
 		frame.Position = UDim2.new(0, 20, 0.62, 0)
 		frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 		frame.BackgroundTransparency = 0.15
@@ -4466,9 +4466,19 @@ end
 		head.Text = "V3 飞行"
 		head.Parent = frame
 
+		local spd = Instance.new("TextLabel")
+		spd.Size = UDim2.new(1, -8, 0, 18)
+		spd.Position = UDim2.fromOffset(4, 16)
+		spd.BackgroundTransparency = 1
+		spd.Font = Enum.Font.Gotham
+		spd.TextSize = 10
+		spd.TextColor3 = Color3.fromRGB(190, 196, 208)
+		spd.Text = "速度 " .. tostring(math.floor(tonumber(M.PlayerConfig.flySpeed) or 30))
+		spd.Parent = frame
+
 		local btn = Instance.new("TextButton")
 		btn.Size = UDim2.new(1, -12, 0, 34)
-		btn.Position = UDim2.fromOffset(6, 20)
+		btn.Position = UDim2.fromOffset(6, 44)
 		btn.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
 		btn.BorderSizePixel = 0
 		btn.Font = Enum.Font.GothamSemibold
@@ -4481,6 +4491,9 @@ end
 			local on = M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion == "飞行 V3（兼容）"
 			btn.Text = on and "关闭" or "开启"
 			btn.TextColor3 = on and Color3.fromRGB(120, 255, 160) or Color3.fromRGB(232, 232, 238)
+			pcall(function()
+				spd.Text = "速度 " .. tostring(math.floor(tonumber(M.PlayerConfig.flySpeed) or 30))
+			end)
 		end
 		refresh()
 		btn.MouseButton1Click:Connect(function()
@@ -6450,6 +6463,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:57", Title = "V3显示速度+飞行页重排", Desc = "V3悬浮窗显示速度；飞行页把滑条放上、悬浮窗放下", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 21:55", Title = "V3极简悬浮窗", Desc = "飞行页最下面加 V3 悬浮窗，只有一个开启/关闭按钮", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 21:53", Title = "防回拉独立速度", Desc = "新增防回拉飞行速度，和普通飞行速度互不影响", Image = "move", ImageSize = 24 },
@@ -8942,6 +8957,64 @@ local announcements = {
 			Step = 1,
 			Callback = function(v) workspace.Gravity = math.clamp(tonumber(v) or 196.2, 0, 300) end
 		})
+		Flight:Slider({
+			Title = "飞行速度",
+			Value = {Min = 10, Max = 400, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 400)},
+			Step = 1,
+			Callback = function(v)
+				M.PlayerConfig.flySpeed = math.clamp(v, 10, 400)
+				M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
+				pcall(function()
+					M.UniPanel.shown = true
+					if M.createUniPanel then M.createUniPanel() end
+				end)
+			end
+		})
+		Movement:Input({
+			Title = "飞行速度 · 手动输入",
+			Desc = "输入范围 10 ~ 10000",
+			Placeholder = tostring(M.PlayerConfig.flySpeed),
+			Value = "",
+			Callback = function(text)
+				local n = tonumber(text)
+				if n then
+					M.PlayerConfig.flySpeed = math.clamp(n, 10, 400)
+					M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
+				end
+			end
+		})
+		Flight:Slider({
+			Title = "防回拉飞行速度",
+			Desc = "只影响防回拉/进阶防回拉，普通飞行速度单独设置",
+			Value = {Min = 10, Max = 400, Default = math.clamp(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 10, 400)},
+			Step = 1,
+			Callback = function(v)
+				M.PlayerConfig.flyAntiSpeed = math.clamp(v, 10, 400)
+				pcall(M.saveProfile)
+			end
+		})
+		Flight:Dropdown({
+			Title = "飞行版本",
+			Values = {"飞行 V1", "飞行 V2", "飞行 V3（兼容）"},
+			Value = M.PlayerConfig.flyVersion,
+			Callback = function(v)
+				local wasFlying = M.PlayerConfig.flyEnabled
+				M.stopPlayerFly()
+				M.PlayerConfig.flyVersion = v
+				if v == "飞行 V2" then
+					M.destroyPlayerQuick()
+					if M.playerV2QuickShown then M.createPlayerV2Quick() end
+				elseif M.playerQuickShown then
+					M.destroyPlayerV2Quick()
+					M.createPlayerQuick()
+				else
+					M.destroyPlayerV2Quick()
+				end
+				if wasFlying then
+					M.startPlayerFly()
+				end
+			end
+		})
 		Flight:Toggle({
 			Title = "飞行",
 			Default = M.PlayerConfig.flyEnabled,
@@ -8951,6 +9024,14 @@ local announcements = {
 				if antiFlyToggle and type(antiFlyToggle.SetState) == "function" then
 					pcall(function() antiFlyToggle:SetState(M.PlayerConfig.flyAntiEnabled) end)
 				end
+			end
+		})
+		Flight:Toggle({
+			Title = "进阶防回拉",
+			Desc = "比普通防回拉更硬：速度+位置双写、抢占网络所有权、拉回即纠正（成功率更高）",
+			Default = M.PlayerConfig.flyProEnabled or false,
+			Callback = function(v)
+				if v then M.startAntiFlyPro() else M.stopAntiFlyPro() end
 			end
 		})
 		Flight:Toggle({
@@ -8991,72 +9072,6 @@ local announcements = {
 					M.startAntiFly()
 				else
 					M.stopAntiFly()
-				end
-			end
-		})
-		Flight:Slider({
-			Title = "防回拉飞行速度",
-			Desc = "只影响防回拉/进阶防回拉，普通飞行速度单独设置",
-			Value = {Min = 10, Max = 400, Default = math.clamp(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 10, 400)},
-			Step = 1,
-			Callback = function(v)
-				M.PlayerConfig.flyAntiSpeed = math.clamp(v, 10, 400)
-				pcall(M.saveProfile)
-			end
-		})
-		Flight:Toggle({
-			Title = "进阶防回拉",
-			Desc = "比普通防回拉更硬：速度+位置双写、抢占网络所有权、拉回即纠正（成功率更高）",
-			Default = M.PlayerConfig.flyProEnabled or false,
-			Callback = function(v)
-				if v then M.startAntiFlyPro() else M.stopAntiFlyPro() end
-			end
-		})
-		Flight:Slider({
-			Title = "飞行速度",
-			Value = {Min = 10, Max = 400, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 400)},
-			Step = 1,
-			Callback = function(v)
-				M.PlayerConfig.flySpeed = math.clamp(v, 10, 400)
-				M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
-				pcall(function()
-					M.UniPanel.shown = true
-					if M.createUniPanel then M.createUniPanel() end
-				end)
-			end
-		})
-		Movement:Input({
-			Title = "飞行速度 · 手动输入",
-			Desc = "输入范围 10 ~ 10000",
-			Placeholder = tostring(M.PlayerConfig.flySpeed),
-			Value = "",
-			Callback = function(text)
-				local n = tonumber(text)
-				if n then
-					M.PlayerConfig.flySpeed = math.clamp(n, 10, 400)
-					M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
-				end
-			end
-		})
-		Flight:Dropdown({
-			Title = "飞行版本",
-			Values = {"飞行 V1", "飞行 V2", "飞行 V3（兼容）"},
-			Value = M.PlayerConfig.flyVersion,
-			Callback = function(v)
-				local wasFlying = M.PlayerConfig.flyEnabled
-				M.stopPlayerFly()
-				M.PlayerConfig.flyVersion = v
-				if v == "飞行 V2" then
-					M.destroyPlayerQuick()
-					if M.playerV2QuickShown then M.createPlayerV2Quick() end
-				elseif M.playerQuickShown then
-					M.destroyPlayerV2Quick()
-					M.createPlayerQuick()
-				else
-					M.destroyPlayerV2Quick()
-				end
-				if wasFlying then
-					M.startPlayerFly()
 				end
 			end
 		})
