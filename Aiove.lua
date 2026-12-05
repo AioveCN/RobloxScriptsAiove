@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.130"
+M.VERSION = "v.LFG.0.1.131"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -379,9 +379,12 @@ end
 			if not M.Splash.gui then M.splashShow() end
 			local p = math.clamp(percent, 0, 100)
 			if text then
-				M.Splash.step = (M.Splash.step or 0) + 1
+				-- 次数按进度算，保证 100% 时正好是 5/5
+				local stage = math.clamp(math.ceil(p / 20), 1, 5)
+				if p >= 100 then stage = 5 end
+				M.Splash.step = stage
 				if M.Splash.sub then
-					M.Splash.sub.Text = "加载中  /  " .. tostring(text) .. "，第 " .. math.min(M.Splash.step, 5) .. "/5 次"
+					M.Splash.sub.Text = "加载中  /  " .. tostring(text) .. "，第 " .. stage .. "/5 次"
 				end
 			end
 			if M.Splash.bar then
@@ -6551,6 +6554,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:10", Title = "引导次数修正", Desc = "第几次改为按进度算，完成时正好5/5", Image = "clock", ImageSize = 24 },
+
     { Time = "12-05 18:09", Title = "引导可关闭", Desc = "加载卡片右上角加✕，卡住能手动关掉", Image = "x", ImageSize = 24 },
 
     { Time = "12-05 12:13", Title = "尺寸还原", Desc = "统一悬浮窗恢复96x230，上升下降并排一行，标题仍显示速度", Image = "move", ImageSize = 24 },
