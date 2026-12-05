@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.159"
+M.VERSION = "v.LFG.0.1.160"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3795,6 +3795,7 @@ end
 	flyByCamera = false,
 	flyMode = "物理",
 	flyAntiEnabled = false,
+	flyAntiSpeed = 30,
 	noclip = false,
 }
         M.PlayerRuntime = {
@@ -4394,7 +4395,7 @@ end
 			if M.AntiFlyPro.vertical and M.AntiFlyPro.vertical ~= 0 then
 				dir = dir + Vector3.new(0, M.AntiFlyPro.vertical, 0)
 			end
-			local target = dir * M.Guard.SpeedCap(M.PlayerConfig.flySpeed)
+			local target = dir * M.Guard.SpeedCap(tonumber(M.PlayerConfig.flyAntiSpeed) or 30)
 			pcall(function()
 				r.AssemblyLinearVelocity = target
 				r.AssemblyAngularVelocity = Vector3.zero
@@ -6373,6 +6374,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:53", Title = "防回拉独立速度", Desc = "新增防回拉飞行速度，和普通飞行速度互不影响", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 21:48", Title = "三项修正", Desc = "彩虹上顶部条/ESP每轮补建漏掉的玩家/飞行速度上限400避免拉满卡死", Image = "settings", ImageSize = 24 },
 
     { Time = "12-05 21:39", Title = "彩虹渐变标题", Desc = "标题改用UIGradient彩虹；救援面板改为手动（设置里可开自动）", Image = "star", ImageSize = 24 },
@@ -8911,6 +8914,16 @@ local announcements = {
 				else
 					M.stopAntiFly()
 				end
+			end
+		})
+		Flight:Slider({
+			Title = "防回拉飞行速度",
+			Desc = "只影响防回拉/进阶防回拉，普通飞行速度单独设置",
+			Value = {Min = 10, Max = 400, Default = math.clamp(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 10, 400)},
+			Step = 1,
+			Callback = function(v)
+				M.PlayerConfig.flyAntiSpeed = math.clamp(v, 10, 400)
+				pcall(M.saveProfile)
 			end
 		})
 		Flight:Toggle({
