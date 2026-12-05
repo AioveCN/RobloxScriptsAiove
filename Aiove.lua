@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.147"
+M.VERSION = "v.LFG.0.1.148"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6004,38 +6004,18 @@ end
 
 	local box = nil   -- 只用 2D 细线方框
 
-	-- 2D 细边框（截图那种，随距离自动缩放）
+	-- 极细线框：SelectionBox 线宽 0.01，透视下非常细
 	local boxGui, boxFrame
+	local selBox
 	pcall(function()
-		boxGui = Instance.new("BillboardGui")
-		boxGui.Name = "AioveEspBox"
-		boxGui.AlwaysOnTop = true
-		boxGui.MaxDistance = 0
-		boxGui.Adornee = root
-		boxGui.Size = UDim2.fromOffset(60, 110)
-		boxGui.StudsOffsetWorldSpace = Vector3.new(0, 0, 0)
-		boxGui.Parent = playerGui
-		boxFrame = Instance.new("Frame")
-		boxFrame.Name = "AioveBoxRoot"
-		boxFrame.Size = UDim2.fromScale(1, 1)
-		boxFrame.BackgroundTransparency = 1
-		boxFrame.BorderSizePixel = 0
-		boxFrame.Parent = boxGui
-		-- 四条边用细长 Frame 拼，透明背景也能显示
-		local function edge(nm, size, pos)
-			local e = Instance.new("Frame")
-			e.Name = nm
-			e.Size = size
-			e.Position = pos
-			e.BackgroundColor3 = esColor
-			e.BackgroundTransparency = 0
-			e.BorderSizePixel = 0
-			e.Parent = boxFrame
-		end
-		edge("Top",    UDim2.new(1, 0, 0, 1), UDim2.new(0, 0, 0, 0))
-		edge("Bottom", UDim2.new(1, 0, 0, 1), UDim2.new(0, 0, 1, -1))
-		edge("Left",   UDim2.new(0, 1, 1, 0), UDim2.new(0, 0, 0, 0))
-		edge("Right",  UDim2.new(0, 1, 1, 0), UDim2.new(1, -1, 0, 0))
+		selBox = Instance.new("SelectionBox")
+		selBox.Name = "AioveEspSel"
+		selBox.Adornee = char
+		selBox.LineThickness = 0.012
+		selBox.Color3 = esColor
+		selBox.SurfaceColor3 = esColor
+		selBox.SurfaceTransparency = 1
+		selBox.Parent = playerGui
 	end)
 
 	local connections = {}
@@ -6052,7 +6032,7 @@ end
 			M.createESP(player)
 		end
 	end))
-	M.ESP.trackers[player] = {bill=bill, highlight=highlight, box=box, nameLabel=name, infoLabel=info, tracer=tracerLine, connections=connections, boxGui=boxGui, boxFrame=boxFrame}
+	M.ESP.trackers[player] = {bill=bill, highlight=highlight, box=box, nameLabel=name, infoLabel=info, tracer=tracerLine, connections=connections, boxGui=boxGui, boxFrame=boxFrame, selBox=selBox}
 end
         function M.refreshESP()
 	for player in pairs(M.ESP.trackers) do
@@ -6130,6 +6110,10 @@ M.RunService.Heartbeat:Connect(function(dt)
 				t.highlight.Enabled = M.ESP.highlight
 			end
 			if t.box then t.box.Color3 = color; t.box.Visible = false end
+			if t.selBox then
+				t.selBox.Color3 = color
+				t.selBox.Visible = M.ESP.box
+			end
 			if t.boxGui then
 				t.boxGui.Enabled = M.ESP.box and (M.ESP.highlight ~= false)
 				if t.boxFrame then
@@ -8924,6 +8908,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:53", Title = "极细线框", Desc = "改用 SelectionBox，线宽0.012，和截图一样细", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:52", Title = "透视补建", Desc = "每1.5秒自检一次，新加入/重生的玩家漏掉透视会自动补上", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:51", Title = "救援加FPS", Desc = "救援面板新增：碰撞箱、自瞄、FPS视角切换", Image = "crosshair", ImageSize = 24 },
