@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.146"
+M.VERSION = "v.LFG.0.1.147"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6076,6 +6076,18 @@ M.RunService.Heartbeat:Connect(function(dt)
 	local espInterval = (M.settings and M.settings.perfMode) and 0.6 or 0.35
 	if M.espAccumulator < espInterval then return end
 	M.espAccumulator = 0
+	-- 定时自检：补上漏掉的新玩家（新加入/重生时可能没建上）
+	M.__espSweep = (M.__espSweep or 0) + 1
+	if M.__espSweep >= 4 then
+		M.__espSweep = 0
+		pcall(function()
+			for _, pl in ipairs(M.Players:GetPlayers()) do
+				if pl ~= M.LocalPlayer and M.espAllowed(pl) and not M.ESP.trackers[pl] then
+					M.createESP(pl)
+				end
+			end
+		end)
+	end
 	for player, t in pairs(M.ESP.trackers) do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -8912,6 +8924,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:52", Title = "透视补建", Desc = "每1.5秒自检一次，新加入/重生的玩家漏掉透视会自动补上", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:51", Title = "救援加FPS", Desc = "救援面板新增：碰撞箱、自瞄、FPS视角切换", Image = "crosshair", ImageSize = 24 },
 
     { Time = "12-05 18:49", Title = "去掉粗框", Desc = "移除3D方块，只保留1px细线方框，尺寸再收紧", Image = "eye", ImageSize = 24 },
