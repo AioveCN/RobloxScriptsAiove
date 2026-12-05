@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.138"
+M.VERSION = "v.LFG.0.1.139"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5875,7 +5875,7 @@ end)
 	maxDistance = 0,   -- 0 = 全图无限制
 	showFugitive = true,
 	selectedTeams = {},
-	box = false,
+	box = true,
 	onlyAlive = true,
 	outline = true,
 	fill = false,
@@ -5988,15 +5988,17 @@ end
 	name.BackgroundTransparency = 1
 	name.Size = UDim2.new(1, 0, 0, 26)
 	name.Font = Enum.Font.GothamBold
-	name.TextSize = 14
+	name.TextSize = 15
+	name.TextColor3 = Color3.fromRGB(255, 255, 255)
 	name.TextStrokeTransparency = 0.15
 	name.Parent = bill
 	local info = Instance.new("TextLabel")
 	info.BackgroundTransparency = 1
 	info.Position = UDim2.fromOffset(0, 25)
-	info.Size = UDim2.new(1, 0, 0, 25)
-	info.Font = Enum.Font.Gotham
-	info.TextSize = 12
+	info.Size = UDim2.new(1, 0, 0, 22)
+	info.Font = Enum.Font.GothamSemibold
+	info.TextSize = 11
+	info.TextColor3 = Color3.fromRGB(220, 225, 235)
 	info.TextStrokeTransparency = 0.15
 	info.Parent = bill
 
@@ -6007,8 +6009,8 @@ end
 		box.Adornee = root
 		box.AlwaysOnTop = true
 		box.ZIndex = 5
-		box.Transparency = 0.82
-		box.Size = Vector3.new(4, 6, 2)
+		box.Transparency = 0.55
+		box.Size = Vector3.new(4.4, 6.2, 4.4)
 		box.Parent = root
 	end
 
@@ -8868,6 +8870,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:34", Title = "透视改为方框", Desc = "ESP 默认带方框描边，名字白色大字、距离小字在下面", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:28", Title = "救援模式加强", Desc = "救援面板改滚动列表，新增玩家透视/NPC透视/锁血/穿墙", Image = "shield", ImageSize = 24 },
 
     { Time = "12-05 18:27", Title = "改名救援模式", Desc = "兼容模式统一改叫救援模式，相关按钮文案同步", Image = "shield", ImageSize = 24 },
