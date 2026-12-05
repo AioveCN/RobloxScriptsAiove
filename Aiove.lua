@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.157"
+M.VERSION = "v.LFG.0.1.158"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6079,7 +6079,24 @@ end
 							titleLabel.Text = "<i>Aiove HUB</i>"
 						end)
 					end
-					titleLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
+					-- 彩虹渐变（UIGradient），比纯变色更像"彩色标题"
+					local grad = titleLabel:FindFirstChild("AioveRainbow")
+					if not grad then
+						grad = Instance.new("UIGradient")
+						grad.Name = "AioveRainbow"
+						grad.Parent = titleLabel
+					end
+					grad.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 92, 92)),
+						ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 196, 92)),
+						ColorSequenceKeypoint.new(0.40, Color3.fromRGB(120, 255, 140)),
+						ColorSequenceKeypoint.new(0.60, Color3.fromRGB(96, 214, 255)),
+						ColorSequenceKeypoint.new(0.80, Color3.fromRGB(150, 140, 255)),
+						ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 120, 220)),
+					})
+					grad.Rotation = 0
+					grad.Offset = Vector2.new((hue * 2) % 1, 0)
+					titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 					pcall(function() titleLabel.Name = "AioveTitle" end)
 					if M.bootLog and not M.__titleLogged then
 						M.__titleLogged = true
@@ -6330,6 +6347,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:39", Title = "彩虹渐变标题", Desc = "标题改用UIGradient彩虹；救援面板改为手动（设置里可开自动）", Image = "star", ImageSize = 24 },
+
     { Time = "12-05 21:32", Title = "四项修复", Desc = "救援面板不再误弹/标题渐变默认开/背景有渐变兜底/读取版本移到公告上", Image = "settings", ImageSize = 24 },
 
     { Time = "12-05 21:24", Title = "进阶防回拉", Desc = "飞行页新增进阶防回拉：速度+位置双写、抢占所有权、拉回即纠正", Image = "shield", ImageSize = 24 },
@@ -6786,7 +6805,7 @@ local announcements = {
 		Icon = "box",
 		Callback = function()
 			pcall(function()
-				if M.createFallbackUI then M.createFallbackUI() end
+				if M.createFallbackUI and M.settings and M.settings.autoRescue == true then M.createFallbackUI() end
 			end)
 		end
 	})
@@ -11171,7 +11190,7 @@ end
 				writefile("AioveError.log", "主界面异常 " .. os.date("%H:%M:%S") .. " " .. tostring(err))
 			end
 		end)
-		if not M.mainWindow then
+		if not M.mainWindow and M.settings and M.settings.autoRescue == true then
 			M.createFallbackUI()
 		else
 			pcall(function()
@@ -11507,7 +11526,7 @@ if windOK then
 		pcall(function()
 			if M.__buildErr then
 				M.WINDU_LOAD_ERR = tostring(M.__buildErr)
-				if M.createFallbackUI then M.createFallbackUI() end
+				if M.createFallbackUI and M.settings and M.settings.autoRescue == true then M.createFallbackUI() end
 			end
 		end)
 	end)
