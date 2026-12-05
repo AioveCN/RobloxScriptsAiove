@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.142"
+M.VERSION = "v.LFG.0.1.143"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -5979,25 +5979,25 @@ end
 	bill.Name = M.AC.RandomName()
 	bill.AlwaysOnTop = true
 	bill.MaxDistance = 0   -- 0 = 全图可见
-	bill.Size = UDim2.fromOffset(220, 58)
+	bill.Size = UDim2.fromOffset(150, 34)
 	bill.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)
 	bill.Adornee = root
 	bill.Parent = playerGui
 
 	local name = Instance.new("TextLabel")
 	name.BackgroundTransparency = 1
-	name.Size = UDim2.new(1, 0, 0, 26)
-	name.Font = Enum.Font.GothamBold
-	name.TextSize = 15
+	name.Size = UDim2.new(1, 0, 0, 16)
+	name.Font = Enum.Font.GothamSemibold
+	name.TextSize = 11
 	name.TextColor3 = Color3.fromRGB(255, 255, 255)
 	name.TextStrokeTransparency = 0.15
 	name.Parent = bill
 	local info = Instance.new("TextLabel")
 	info.BackgroundTransparency = 1
-	info.Position = UDim2.fromOffset(0, 25)
-	info.Size = UDim2.new(1, 0, 0, 22)
-	info.Font = Enum.Font.GothamSemibold
-	info.TextSize = 11
+	info.Position = UDim2.fromOffset(0, 15)
+	info.Size = UDim2.new(1, 0, 0, 14)
+	info.Font = Enum.Font.Gotham
+	info.TextSize = 9
 	info.TextColor3 = Color3.fromRGB(220, 225, 235)
 	info.TextStrokeTransparency = 0.15
 	info.Parent = bill
@@ -8922,6 +8922,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:44", Title = "透视字号缩小", Desc = "ESP 名字11号、距离9号，整体贴近参考图", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:42", Title = "透视方框", Desc = "方框改成四条细边线（透明背景也能显示），名字去掉[未知]前缀", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:36", Title = "敌人红好友绿", Desc = "透视配色：敌人红、好友绿，2D细边框随距离缩放", Image = "eye", ImageSize = 24 },
