@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.169"
+M.VERSION = "v.LFG.0.1.170"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4572,6 +4572,13 @@ end
 				r.AssemblyAngularVelocity = Vector3.zero
 			end)
 			local base = M.AntiFlyPro.expected or r.Position
+			-- 位置校验提前到本帧：被拉回就直接写回，不等心跳
+			if (r.Position - base).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
+				M.AntiFlyPro.repull = (M.AntiFlyPro.repull or 0) + 1
+				pcall(function()
+					r.CFrame = CFrame.new(base) * (r.CFrame - r.CFrame.Position)
+				end)
+			end
 			local want = base + target * dt
 			if (r.Position - base).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
 				M.AntiFlyPro.repull = M.AntiFlyPro.repull + 1
@@ -4582,6 +4589,16 @@ end
 				end)
 			end
 			M.AntiFlyPro.expected = want
+		end)
+		M.AntiFlyPro.conns[#M.AntiFlyPro.conns + 1] = M.RunService.Stepped:Connect(function()
+			if not M.AntiFlyPro.active then return end
+			local _, h, r = M.GetCharacter(M.LocalPlayer)
+			if not r then return end
+			pcall(function() r:SetNetworkOwner(M.LocalPlayer) end)
+			local exp = M.AntiFlyPro.expected
+			if exp and (r.Position - exp).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
+				r.CFrame = CFrame.new(exp) * (r.CFrame - r.CFrame.Position)
+			end
 		end)
 		M.AntiFlyPro.conns[#M.AntiFlyPro.conns + 1] = M.RunService.Heartbeat:Connect(function()
 			if not M.AntiFlyPro.active then return end
@@ -4749,10 +4766,34 @@ end
 	if not M.AntiFly.active then return end
 	local _, hum, root = M.GetCharacter(M.LocalPlayer)
 	if not root or not hum then return end
-	if M.AntiFly.expected and (root.Position - M.AntiFly.expected).Magnitude > M.ANTIFLY_REPULL_THRESHOLD then
-		root.CFrame = CFrame.new(M.AntiFly.expected) * (root.CFrame - root.CFrame.Position)
+	local exp = M.AntiFly.expected
+	if exp then
+		local drift = (root.Position - exp).Magnitude
+		-- 被传送回去（后退方向的大跳变）→ 立刻复位，并进入高频纠正窗口
+		local movedBack = false
+		if drift > M.ANTIFLY_REPULL_THRESHOLD then
+			movedBack = true
+		elseif M.AntiFly.lastPos and (root.Position - M.AntiFly.lastPos).Magnitude > 30 then
+			-- 位置瞬间跳了 30 格以上，通常是被服务器拉回
+			local back = (root.Position - exp)
+			if back.Magnitude > 8 then movedBack = true end
+		end
+		if movedBack then
+			M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
+			M.AntiFly.guardUntil = os.clock() + 2      -- 之后 2 秒内每帧都校验
+			pcall(function()
+				root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
+				root.AssemblyLinearVelocity = Vector3.zero
+			end)
+		elseif M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil then
+			-- 高频纠正窗口：持续压住位置
+			pcall(function()
+				root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
+			end)
+		end
+		M.AntiFly.lastPos = root.Position
 	end
-	if root.AssemblyLinearVelocity.Magnitude > 1 then
+	if root.AssemblyLinearVelocity.Magnitude > 1 and not (M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil) then
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 end
@@ -6644,6 +6685,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:21", Title = "防回拉加强", Desc = "跳变检测+2秒高频纠正窗口+进阶三路纠偏", Image = "shield", ImageSize = 24 },
+
     { Time = "12-05 22:19", Title = "最小化修好", Desc = "最小化改为点击时才收集子控件，之前列表是空的所以没收起", Image = "minus", ImageSize = 24 },
 
     { Time = "12-05 22:18", Title = "崩溃防护层", Desc = "回调pcall/配置损坏回退/界面看门狗自动重建", Image = "shield-check", ImageSize = 24 },
