@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.141"
+M.VERSION = "v.LFG.0.1.142"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6026,11 +6026,26 @@ end
 		boxGui.StudsOffsetWorldSpace = Vector3.new(0, 0, 0)
 		boxGui.Parent = playerGui
 		boxFrame = Instance.new("Frame")
+		boxFrame.Name = "AioveBoxRoot"
 		boxFrame.Size = UDim2.fromScale(1, 1)
 		boxFrame.BackgroundTransparency = 1
-		boxFrame.BorderSizePixel = 2
-		boxFrame.BorderColor3 = esColor
+		boxFrame.BorderSizePixel = 0
 		boxFrame.Parent = boxGui
+		-- 四条边用细长 Frame 拼，透明背景也能显示
+		local function edge(nm, size, pos)
+			local e = Instance.new("Frame")
+			e.Name = nm
+			e.Size = size
+			e.Position = pos
+			e.BackgroundColor3 = esColor
+			e.BackgroundTransparency = 0
+			e.BorderSizePixel = 0
+			e.Parent = boxFrame
+		end
+		edge("Top",    UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 0, 0))
+		edge("Bottom", UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
+		edge("Left",   UDim2.new(0, 2, 1, 0), UDim2.new(0, 0, 0, 0))
+		edge("Right",  UDim2.new(0, 2, 1, 0), UDim2.new(1, -2, 0, 0))
 	end)
 
 	local connections = {}
@@ -6097,7 +6112,7 @@ M.RunService.Heartbeat:Connect(function(dt)
 				t.bill.Enabled = M.ESP.name or M.ESP.distance or M.ESP.health
 				local n = t.nameLabel
 				local inf = t.infoLabel
-				if n then n.Text = "["..teamName.."] "..player.DisplayName; n.TextColor3=color; n.Visible=M.ESP.name end
+				if n then n.Text = player.DisplayName; n.TextColor3=color; n.Visible=M.ESP.name end
 				if inf then
 					local parts={}
 					if M.ESP.distance then parts[#parts+1]=distance.."m" end
@@ -6116,7 +6131,9 @@ M.RunService.Heartbeat:Connect(function(dt)
 			if t.boxGui then
 				t.boxGui.Enabled = M.ESP.box and (M.ESP.highlight ~= false)
 				if t.boxFrame then
-					t.boxFrame.BorderColor3 = color
+					for _, e in ipairs(t.boxFrame:GetChildren()) do
+						if e:IsA("Frame") then e.BackgroundColor3 = color end
+					end
 					local d = math.max(distance, 5)
 					local h = math.clamp(900 / d, 70, 260)
 					t.boxGui.Size = UDim2.fromOffset(h * 0.55, h)
@@ -8905,6 +8922,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:42", Title = "透视方框", Desc = "方框改成四条细边线（透明背景也能显示），名字去掉[未知]前缀", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:36", Title = "敌人红好友绿", Desc = "透视配色：敌人红、好友绿，2D细边框随距离缩放", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:36", Title = "透视配色", Desc = "敌人默认红色，好友默认绿色", Image = "eye", ImageSize = 24 },
