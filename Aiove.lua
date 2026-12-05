@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.156"
+M.VERSION = "v.LFG.0.1.157"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6071,7 +6071,7 @@ end
 			hue = (hue + 0.03) % 1
 			pcall(function()
 				if M.__titleRainbowPaused then return end
-				if not (M.settings and M.settings.titleRainbow) then return end
+				if M.settings and M.settings.titleRainbow == false then return end
 				if titleLabel and titleLabel.Parent then
 					if (titleLabel.Text or "") ~= "<i>Aiove HUB</i>" then
 						pcall(function()
@@ -6300,6 +6300,7 @@ end
 		Icon = "search",
 		Callback = function() pcall(M.searchOpen) end
 	})
+	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Button({
 		Title = "读取当前版本",
 		Desc = "对比线上是否最新",
@@ -6327,9 +6328,10 @@ end
 			end)
 		end
 	})
-	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:32", Title = "四项修复", Desc = "救援面板不再误弹/标题渐变默认开/背景有渐变兜底/读取版本移到公告上", Image = "settings", ImageSize = 24 },
+
     { Time = "12-05 21:24", Title = "进阶防回拉", Desc = "飞行页新增进阶防回拉：速度+位置双写、抢占所有权、拉回即纠正", Image = "shield", ImageSize = 24 },
 
     { Time = "12-05 21:21", Title = "防回拉改V3", Desc = "防回拉飞行改成 V3 视角控制 + 速度驱动，仍保留拉回检测", Image = "move", ImageSize = 24 },
@@ -8120,6 +8122,37 @@ local announcements = {
 		M.saveProfile()
 		return ok
 	end
+	function M.applyGrad(index)
+		local g = M.BG_GRADS and M.BG_GRADS[index]
+		if not g then return false end
+		local ok = false
+		pcall(function()
+			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
+			if typeof(main) == "table" then
+				for _, k in ipairs({ "Main", "Frame", "Root" }) do
+					if typeof(main[k]) == "Instance" then main = main[k] break end
+				end
+			end
+			if typeof(main) ~= "Instance" then return end
+			local old2 = main:FindFirstChild("AioveBgOverlay")
+			if old2 then old2:Destroy() end
+			local holder = Instance.new("Frame")
+			holder.Name = "AioveBgOverlay"
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.BackgroundColor3 = g.a
+			holder.BorderSizePixel = 0
+			holder.ZIndex = 1
+			holder.Parent = main
+			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 12)
+			local grad = Instance.new("UIGradient")
+			grad.Color = ColorSequence.new(g.a, g.b)
+			grad.Rotation = 90
+			grad.Parent = holder
+			holder.BackgroundTransparency = math.clamp((tonumber(M.settings.windowTransparency) or 15) / 100, 0, 1) * 0.6
+			ok = true
+		end)
+		return ok
+	end
 	function M.applyBg(index)
 		if not M.BG_LIST or not M.BG_LIST[index] then
 			pcall(function() M.mainWindow:SetBackgroundImage("") end)
@@ -8150,8 +8183,13 @@ local announcements = {
 			end
 		end
 		if not applied then
+			local gok = M.applyGrad(index)
 			pcall(function()
-				M.WindUI:Notify({Title = "背景", Content = "这次没切成功，原来的还在（再点一次试试）", Duration = 3})
+				M.WindUI:Notify({
+					Title = "背景",
+					Content = gok and ("图片加载不了，已改用「" .. tostring(M.BG_GRADS[index] and M.BG_GRADS[index].name or "渐变") .. "」渐变") or "这次没切成功（再点一次试试）",
+					Duration = 4,
+				})
 			end)
 			return
 		end
@@ -11126,8 +11164,22 @@ end
 	end
 	local ok, err = pcall(M.createMainWindow)
 	if not ok then
-		warn("[Aiove HUB] 主界面创建失败: " .. tostring(err))
-		M.createFallbackUI()
+		M.__buildErr = tostring(err)
+		pcall(function() if M.bootLog then M.bootLog("主界面异常: " .. tostring(err)) end end)
+		pcall(function()
+			if type(writefile) == "function" then
+				writefile("AioveError.log", "主界面异常 " .. os.date("%H:%M:%S") .. " " .. tostring(err))
+			end
+		end)
+		if not M.mainWindow then
+			M.createFallbackUI()
+		else
+			pcall(function()
+				if M.WindUI and M.WindUI.Notify then
+					M.WindUI:Notify({Title = "界面异常", Content = tostring(err), Duration = 10})
+				end
+			end)
+		end
 	end
 end
 pcall(function()
