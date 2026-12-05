@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.179"
+M.VERSION = "v.LFG.0.1.180"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3637,7 +3637,98 @@ end
 	if t.tracer then pcall(function() t.tracer:Remove() end) end
 	M.ESP.trackers[player] = nil
 end
-        function M.espDebug()
+        -- 日志查看器：显示 AioveError.log / AioveBoot.log
+function M.readLog(name, maxLines)
+	local txt = ""
+	pcall(function()
+		if type(readfile) == "function" then txt = readfile(name) or "" end
+	end)
+	if txt == "" then return "" end
+	local lines = {}
+	for line in (txt .. "\n"):gmatch("(.-)\n") do table.insert(lines, line) end
+	local n = #lines
+	maxLines = maxLines or 200
+	if n > maxLines then
+		local cut = {}
+		for i = n - maxLines + 1, n do table.insert(cut, lines[i]) end
+		lines = cut
+	end
+	return table.concat(lines, "\n")
+end
+
+function M.showLogViewer(titleText, bodyText)
+	pcall(function()
+		if M.LogGui then M.LogGui:Destroy(); M.LogGui = nil end
+		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+		if not parent then return end
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "AioveLogViewer"
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 1000
+		gui.Parent = parent
+		M.LogGui = gui
+
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.new(0.86, 0, 0.6, 0)
+		frame.Position = UDim2.new(0.07, 0, 0.2, 0)
+		frame.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+		frame.BackgroundTransparency = 0.05
+		frame.BorderSizePixel = 0
+		frame.Active = true
+		frame.Parent = gui
+		Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+		local head = Instance.new("TextLabel")
+		head.Size = UDim2.new(1, -44, 0, 28)
+		head.Position = UDim2.fromOffset(10, 4)
+		head.BackgroundTransparency = 1
+		head.Font = Enum.Font.GothamBold
+		head.TextSize = 13
+		head.TextColor3 = Color3.fromRGB(120, 255, 160)
+		head.TextXAlignment = Enum.TextXAlignment.Left
+		head.Text = titleText or "日志"
+		head.Parent = frame
+
+		local close = Instance.new("TextButton")
+		close.Size = UDim2.fromOffset(30, 26)
+		close.Position = UDim2.new(1, -36, 0, 3)
+		close.BackgroundColor3 = Color3.fromRGB(46, 52, 66)
+		close.BackgroundTransparency = 0.3
+		close.BorderSizePixel = 0
+		close.Font = Enum.Font.GothamBold
+		close.TextSize = 13
+		close.TextColor3 = Color3.fromRGB(230, 230, 235)
+		close.Text = "X"
+		close.Parent = frame
+		Instance.new("UICorner", close).CornerRadius = UDim.new(1, 0)
+		close.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+		local scroll = Instance.new("ScrollingFrame")
+		scroll.Size = UDim2.new(1, -16, 1, -40)
+		scroll.Position = UDim2.fromOffset(8, 34)
+		scroll.BackgroundTransparency = 1
+		scroll.BorderSizePixel = 0
+		scroll.ScrollBarThickness = 4
+		scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+		scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		scroll.Parent = frame
+
+		local body = Instance.new("TextLabel")
+		body.Size = UDim2.new(1, -8, 0, 0)
+		body.AutomaticSize = Enum.AutomaticSize.Y
+		body.BackgroundTransparency = 1
+		body.Font = Enum.Font.Code
+		body.TextSize = 11
+		body.TextWrapped = true
+		body.TextXAlignment = Enum.TextXAlignment.Left
+		body.TextYAlignment = Enum.TextYAlignment.Top
+		body.TextColor3 = Color3.fromRGB(220, 226, 236)
+		body.Text = (bodyText == "" and "（暂无记录）" or bodyText)
+		body.Parent = scroll
+	end)
+end
+
+function M.espDebug()
 	local n = 0
 	for _ in pairs(M.ESP.trackers or {}) do n = n + 1 end
 	local alive = 0
@@ -6333,67 +6424,6 @@ end
 			end
 		end)
 	end)
-	pcall(function()
-		local FavTab = M.mainWindow:Tab({Title = "收藏", Icon = "star", Locked = false})
-		local secMine = FavTab:Section({Title = "我的收藏（开机可直接用）", Icon = "star", Opened = true})
-		local secAdd = FavTab:Section({Title = "添加 / 移除收藏", Icon = "plus", Opened = false})
-		M.settings.favorites = M.settings.favorites or {}
-		M.favButtons = M.favButtons or {}
-		function M.favRender()
-			pcall(function()
-				for _, b in pairs(M.favButtons or {}) do
-					pcall(function() if b and b.Destroy then b:Destroy() end end)
-				end
-				M.favButtons = {}
-				local any = false
-				for title, on in pairs(M.settings.favorites or {}) do
-					if on and M.FavStore and M.FavStore[title] then
-						any = true
-						local btn = secMine:Button({
-							Title = title .. "（点一下开/关）",
-							Icon = "star",
-							Callback = function()
-								local cur = M.FavState[title] and true or false
-								local nxt = not cur
-								M.FavState[title] = nxt
-								pcall(function() M.FavStore[title](nxt) end)
-								pcall(function()
-									M.WindUI:Notify({Title = "收藏", Content = title .. (nxt and " 已开启" or " 已关闭"), Duration = 2})
-								end)
-							end
-						})
-						M.favButtons[title] = btn
-					end
-				end
-				if not any then
-					secMine:Paragraph({Title = "还没有收藏", Desc = "展开下面的「添加 / 移除收藏」勾选常用功能"})
-				end
-			end)
-		end
-		secAdd:Button({
-			Title = "刷新可选功能列表",
-			Icon = "refresh-cw",
-			Callback = function()
-				local n = 0
-				for title in pairs(M.FavStore or {}) do
-					n = n + 1
-					secAdd:Toggle({
-						Title = "收藏：" .. title,
-						Default = (M.settings.favorites or {})[title] and true or false,
-						Callback = function(v)
-							M.settings.favorites = M.settings.favorites or {}
-							M.settings.favorites[title] = v and true or false
-							M.saveProfile()
-							M.favRender()
-						end
-					})
-					if n >= 60 then break end
-				end
-				pcall(function() M.WindUI:Notify({Title="收藏", Content="已加载 " .. n .. " 个可收藏项", Duration=3}) end)
-			end
-		})
-		task.delay(1.5, function() pcall(M.favRender) end)
-	end)
 	M.mainWindow:OnDestroy(function()
 				pcall(function()
 					local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
@@ -6779,6 +6809,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:47", Title = "日志页+删收藏", Desc = "扩展下面新增日志页（错误日志/启动日志/清空）；删除收藏页", Image = "file-text", ImageSize = 24 },
+
     { Time = "12-05 22:42", Title = "透视颜色修复", Desc = "ESP循环里color赋值为空导致每轮报错、名字不更新；已补回红/绿", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 22:39", Title = "一键开启透视", Desc = "FPS视觉页加「一键开启透视」，总开关+名字+距离+方框一起打开", Image = "eye", ImageSize = 24 },
@@ -10935,6 +10967,47 @@ local announcements = {
 			M.isWindowOpen = false
 		end)
 			local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+
+			-- 日志页：把崩溃/失败信息集中显示，方便定位
+			pcall(function()
+				local LogTab = M.mainWindow:Tab({Title = "日志", Icon = "file-text", Locked = false})
+				local LogSec = LogTab:Section({Title = "错误与启动日志", Icon = "file-text", Opened = true})
+				LogSec:Paragraph({Title = "说明", Desc = "这里只读本地文件，不会上传任何数据"})
+				LogSec:Button({
+					Title = "查看错误日志",
+					Desc = "AioveError.log（脚本报错原文）",
+					Icon = "alert-triangle",
+					Callback = function()
+						pcall(function()
+							local txt = M.readLog("AioveError.log", 200)
+							M.showLogViewer("AioveError.log", txt)
+						end)
+					end
+				})
+				LogSec:Button({
+					Title = "查看启动日志",
+					Desc = "AioveBoot.log（各阶段耗时/失败原因）",
+					Icon = "list",
+					Callback = function()
+						pcall(function()
+							local txt = M.readLog("AioveBoot.log", 200)
+							M.showLogViewer("AioveBoot.log", txt)
+						end)
+					end
+				})
+				LogSec:Button({
+					Title = "清空错误日志",
+					Desc = "清掉旧的报错，重新开始记录",
+					Icon = "trash-2",
+					Callback = function()
+						pcall(function()
+							if type(writefile) == "function" then writefile("AioveError.log", "") end
+							M.__errSeen = {}
+							M.WindUI:Notify({Title = "日志", Content = "已清空 AioveError.log", Duration = 3})
+						end)
+					end
+				})
+			end)
 		M.Music = { sound = nil, list = {}, url = "" }
 		function M.musicEnsure()
 			if M.Music.sound and M.Music.sound.Parent then return M.Music.sound end
@@ -12003,6 +12076,7 @@ end)
 	-- 先出引导页（趁主线程还空），再做重活
 pcall(M.resetRuntimeFeatures)
 if M.settings.showSplash ~= false then pcall(M.splashShow) end
+pcall(M.trackLaunch)   -- 启动计数（静默，失败不影响）
 task.wait(0.05)   -- 让这一帧先把引导页画出来
 if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
 pcall(M.splashStep, 12, "正在准备…")
