@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.163"
+M.VERSION = "v.LFG.0.1.164"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6498,6 +6498,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:09", Title = "批量工具上线", Desc = "新增 batch.sh：快照+体检+发版+changelog 一条命令", Image = "package", ImageSize = 24 },
+
     { Time = "12-05 22:06", Title = "稳定性优化", Desc = "统一错误上报、配置兜底归一化、新增体检脚本，去掉重复函数", Image = "shield", ImageSize = 24 },
 
     { Time = "12-05 21:57", Title = "V3显示速度+飞行页重排", Desc = "V3悬浮窗显示速度；飞行页把滑条放上、悬浮窗放下", Image = "move", ImageSize = 24 },
