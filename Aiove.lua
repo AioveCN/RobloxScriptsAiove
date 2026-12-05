@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.176"
+M.VERSION = "v.LFG.0.1.177"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3637,7 +3637,24 @@ end
 	if t.tracer then pcall(function() t.tracer:Remove() end) end
 	M.ESP.trackers[player] = nil
 end
-        function M.createESP(player)
+        function M.espDebug()
+	local n = 0
+	for _ in pairs(M.ESP.trackers or {}) do n = n + 1 end
+	local alive = 0
+	pcall(function()
+		for _, pl in ipairs(M.Players:GetPlayers()) do
+			if pl ~= M.LocalPlayer and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") then
+				alive = alive + 1
+			end
+		end
+	end)
+	return string.format("总开关:%s 追踪:%d 可显示玩家:%d\n名字:%s 距离:%s 方框:%s\n错误:%s",
+		tostring(M.ESP.enabled), n, alive,
+		tostring(M.ESP.name), tostring(M.ESP.distance), tostring(M.ESP.box),
+		tostring(M.__espErr or "无"))
+end
+
+function M.createESP(player)
 	M.removeESP(player)
 	if not M.espAllowed(player) then return end
 	local char = player.Character
@@ -3740,7 +3757,8 @@ M.RunService.Heartbeat:Connect(function(dt)
 		pcall(function()
 			for _, pl in ipairs(M.Players:GetPlayers()) do
 				if pl ~= M.LocalPlayer and M.espAllowed(pl) and not M.ESP.trackers[pl] then
-					M.createESP(pl)
+					local okc, errc = pcall(M.createESP, pl)
+					if not okc then M.__espErr = tostring(errc); pcall(M.logErr, "createESP", errc) end
 				end
 			end
 		end)
@@ -6759,6 +6777,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:34", Title = "透视自检", Desc = "ESP创建包pcall并记录错误，FPS视觉页加「透视自检」按钮", Image = "bug", ImageSize = 24 },
+
     { Time = "12-05 22:32", Title = "引导页关闭脚本", Desc = "引导页左上角加「关闭脚本」，一键停功能+销毁所有UI并中止后续创建", Image = "power", ImageSize = 24 },
 
     { Time = "12-05 22:30", Title = "引导页再快一点", Desc = "UI库解码前让出一帧，进度条先动起来", Image = "loader", ImageSize = 24 },
@@ -9410,6 +9430,16 @@ local announcements = {
 			Locked = false
 		})
 		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
+		Visual:Button({
+			Title = "透视自检",
+			Desc = "显示开关状态/追踪数量/最近错误",
+			Icon = "bug",
+			Callback = function()
+				pcall(function()
+					M.WindUI:Notify({Title = "透视自检", Content = M.espDebug(), Duration = 8})
+				end)
+			end
+		})
 		Visual:Toggle({
 			Title = "ESP 总开关",
 			Default = M.ESP.enabled,
