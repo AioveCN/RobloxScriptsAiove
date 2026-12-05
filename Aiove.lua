@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.126"
+M.VERSION = "v.LFG.0.1.127"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -4239,10 +4239,10 @@ function M.createUniPanel()
 	gui.Parent = parent
 	M.UniPanel.gui = gui
 
-	-- 尺寸与防回拉面板一致：96 x 230
+	-- 尺寸：加了上升/下降两行
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(96, 230)
-	frame.Position = UDim2.new(0, 20, 0.35, -115)
+	frame.Size = UDim2.fromOffset(96, 296)
+	frame.Position = UDim2.new(0, 20, 0.35, -148)
 	frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
@@ -4258,7 +4258,7 @@ function M.createUniPanel()
 	head.Font = Enum.Font.GothamBold
 	head.TextSize = 11
 	head.TextColor3 = Color3.fromRGB(120, 255, 160)
-	head.Text = "飞行 · " .. tostring(math.floor(M.PlayerConfig.flySpeed))
+	head.Text = "速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed))
 	head.Parent = frame
 
 	local y = 22
@@ -4296,6 +4296,24 @@ function M.createUniPanel()
 	local runBtn
 	runBtn = btn("开始", 28, function()
 		if M.uniIsRunning() then M.uniStop() else M.uniStart() end
+	end)
+
+	btn("上升 ↑", 26, function()
+		local _, _, r = M.GetCharacter(M.LocalPlayer)
+		if r then
+			pcall(function()
+				r.CFrame = r.CFrame + Vector3.new(0, 6, 0)
+			end)
+		end
+	end)
+
+	btn("下降 ↓", 26, function()
+		local _, _, r = M.GetCharacter(M.LocalPlayer)
+		if r then
+			pcall(function()
+				r.CFrame = r.CFrame - Vector3.new(0, 6, 0)
+			end)
+		end
 	end)
 
 	btn("减速 -50", 26, function()
@@ -4340,7 +4358,7 @@ function M.createUniPanel()
 				local running = M.uniIsRunning()
 				runBtn.Text = running and "停止" or "开始"
 				runBtn.BackgroundColor3 = running and Color3.fromRGB(30, 80, 55) or Color3.fromRGB(40, 40, 48)
-				head.Text = shortMode() .. " · " .. tostring(math.floor(M.PlayerConfig.flySpeed))
+				head.Text = shortMode() .. " · 速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed))
 			end)
 		end
 	end)
@@ -6504,6 +6522,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 12:10", Title = "面板加上升下降", Desc = "统一悬浮窗加上升/下降按钮，标题显示速度数值", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 12:08", Title = "飞行速度弹窗", Desc = "拉飞行速度时自动弹出统一悬浮窗，和移动速度一样", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 11:56", Title = "恢复+补功能", Desc = "从稳定版恢复：12张背景/去复制按钮/本地脚本扫描/数值兜底", Image = "refresh-cw", ImageSize = 24 },
