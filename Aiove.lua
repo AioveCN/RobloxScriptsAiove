@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.172"
+M.VERSION = "v.LFG.0.1.173"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3628,8 +3628,10 @@ end
 	if not root then return end
 	local playerGui = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.LocalPlayer:WaitForChild("PlayerGui", 5)
 	if not playerGui then return end
+	local esColor = Color3.fromRGB(255, 70, 70)   -- 敌人：红
 	pcall(function()
 		if M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) then
+			esColor = Color3.fromRGB(120, 240, 140)   -- 好友：绿
 		end
 	end)
 	local highlight = Instance.new("Highlight")
@@ -3670,6 +3672,7 @@ end
 	pcall(function()
 		selBox = Instance.new("SelectionBox")
 		selBox.Name = "AioveEspSel"
+		selBox.Adornee = root          -- 必须绑定到角色，否则什么都不画
 		selBox.LineThickness = 0.012
 		selBox.Color3 = esColor
 		selBox.SurfaceColor3 = esColor
@@ -6739,6 +6742,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:27", Title = "修透视", Desc = "补回 esColor 定义和 SelectionBox 的 Adornee，之前两者丢失导致透视完全不显示", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 22:25", Title = "拉回改询问", Desc = "连续拉回弹出对话框询问是否关闭，不再自动关", Image = "message-circle-warning", ImageSize = 24 },
 
     { Time = "12-05 22:23", Title = "防回拉不再拉锯", Desc = "被服务器强拉时跟随它的位置，连续3次自动停用，避免来回闪", Image = "shield-off", ImageSize = 24 },
