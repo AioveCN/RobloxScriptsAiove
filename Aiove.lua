@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.132"
+M.VERSION = "v.LFG.0.1.133"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -359,9 +359,9 @@ end
 			closeBtn.BackgroundTransparency = 0.25
 			closeBtn.BorderSizePixel = 0
 			closeBtn.Font = Enum.Font.GothamBold
-			closeBtn.TextSize = 14
+			closeBtn.TextSize = 13
 			closeBtn.TextColor3 = Color3.fromRGB(226, 232, 240)
-			closeBtn.Text = "✕"
+			closeBtn.Text = "X"
 			closeBtn.Parent = card
 			Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(1, 0)
 			closeBtn.MouseButton1Click:Connect(function()
@@ -8772,6 +8772,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:13", Title = "关闭按钮改X", Desc = "引导页右上角关闭按钮显示为 X", Image = "x", ImageSize = 24 },
+
     { Time = "12-05 18:12", Title = "内嵌UI库", Desc = "WindUI 直接内嵌脚本，不联网也能出完整界面（SSL失败不再进拯救模式）", Image = "package", ImageSize = 24 },
 
     { Time = "12-05 18:10", Title = "引导次数修正", Desc = "第几次改为按进度算，完成时正好5/5", Image = "clock", ImageSize = 24 },
