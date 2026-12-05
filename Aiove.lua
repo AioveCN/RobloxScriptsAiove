@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.128"
+M.VERSION = "v.LFG.0.1.129"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -4241,8 +4241,8 @@ function M.createUniPanel()
 
 	-- 尺寸：加了上升/下降两行
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromOffset(108, 310)
-	frame.Position = UDim2.new(0, 20, 0.35, -155)
+	frame.Size = UDim2.fromOffset(96, 230)
+	frame.Position = UDim2.new(0, 20, 0.35, -115)
 	frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
@@ -4298,23 +4298,32 @@ function M.createUniPanel()
 		if M.uniIsRunning() then M.uniStop() else M.uniStart() end
 	end)
 
-	btn("上升 ↑", 26, function()
-		local _, _, r = M.GetCharacter(M.LocalPlayer)
-		if r then
-			pcall(function()
-				r.CFrame = r.CFrame + Vector3.new(0, 6, 0)
+	-- 上升 / 下降 并排，高度只占一行
+	do
+		local rowY = y
+		y = y + 24
+		local function mini(text, dx, delta)
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.new(0.5, -9, 0, 22)
+			b.Position = UDim2.fromOffset(dx, rowY)
+			b.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+			b.BorderSizePixel = 0
+			b.Font = Enum.Font.GothamSemibold
+			b.TextSize = 11
+			b.TextColor3 = Color3.fromRGB(232, 232, 238)
+			b.Text = text
+			b.Parent = frame
+			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+			b.MouseButton1Click:Connect(function()
+				pcall(function()
+					local _, _, r = M.GetCharacter(M.LocalPlayer)
+					if r then r.CFrame = r.CFrame + Vector3.new(0, delta, 0) end
+				end)
 			end)
 		end
-	end)
-
-	btn("下降 ↓", 26, function()
-		local _, _, r = M.GetCharacter(M.LocalPlayer)
-		if r then
-			pcall(function()
-				r.CFrame = r.CFrame - Vector3.new(0, 6, 0)
-			end)
-		end
-	end)
+		mini("上升 ↑", 6, 6)
+		mini("下降 ↓", 51, -6)
+	end
 
 	btn("减速 -50", 26, function()
 		M.PlayerConfig.flySpeed = math.clamp(M.PlayerConfig.flySpeed - 50, 10, 10000)
@@ -6522,6 +6531,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 12:13", Title = "尺寸还原", Desc = "统一悬浮窗恢复96x230，上升下降并排一行，标题仍显示速度", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 12:11", Title = "面板加宽", Desc = "统一悬浮窗加宽到108、加高，按钮更清楚", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 12:10", Title = "面板加上升下降", Desc = "统一悬浮窗加上升/下降按钮，标题显示速度数值", Image = "move", ImageSize = 24 },
