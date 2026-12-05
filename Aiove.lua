@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.166"
+M.VERSION = "v.LFG.0.1.167"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4190,6 +4190,7 @@ function M.createUniPanel()
 	head.TextColor3 = Color3.fromRGB(120, 255, 160)
 	head.Text = "速度 " .. tostring(math.floor(M.PlayerConfig.flySpeed))
 	head.Parent = frame
+	pcall(function() M.addCollapse(frame, UDim2.fromOffset(96, 230), 26) end)
 	local y = 22
 	local function btn(text, h, cb)
 		local b = Instance.new("TextButton")
@@ -4299,6 +4300,42 @@ function M.destroyAntiFlyPanel()
 		M.AntiFlyPanel.gui = nil
 	end
 end
+-- 悬浮窗最小化：点 − 收到标题条大小，再点展开
+function M.addCollapse(frame, expandedSize, collapsedHeight)
+	local collapsed = false
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(20, 18)
+	btn.Position = UDim2.new(1, -24, 0, 2)
+	btn.BackgroundTransparency = 1
+	btn.Text = "−"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 16
+	btn.TextColor3 = Color3.fromRGB(200, 206, 218)
+	btn.ZIndex = 6
+	btn.Parent = frame
+	local hidden = {}
+	for _, ch in ipairs(frame:GetChildren()) do
+		if ch ~= btn and ch:IsA("GuiObject") then
+			local keep = false
+			if ch:IsA("TextLabel") and ch.Position.Y.Offset <= 6 then keep = true end
+			if not keep then table.insert(hidden, ch) end
+		end
+	end
+	btn.MouseButton1Click:Connect(function()
+		collapsed = not collapsed
+		if collapsed then
+			frame.Size = UDim2.fromOffset(expandedSize.X.Offset, collapsedHeight or 26)
+			btn.Text = "+"
+			for _, ch in ipairs(hidden) do pcall(function() ch.Visible = false end) end
+		else
+			frame.Size = expandedSize
+			btn.Text = "−"
+			for _, ch in ipairs(hidden) do pcall(function() ch.Visible = true end) end
+		end
+	end)
+	return btn
+end
+
 function M.createAntiFlyPanel()
 	M.destroyAntiFlyPanel()
 	if not M.AntiFlyPanel.shown then return end
@@ -4329,6 +4366,7 @@ function M.createAntiFlyPanel()
 	title.TextColor3 = Color3.fromRGB(120, 255, 160)
 	title.Text = "防回拉飞行"
 	title.Parent = frame
+	pcall(function() M.addCollapse(frame, UDim2.fromOffset(96, 230), 26) end)
 	local function makeBtn(text, y, action)
 		local b = Instance.new("TextButton")
 		b.Size = UDim2.new(1, -12, 0, 30)
@@ -6514,6 +6552,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:13", Title = "悬浮窗可最小化", Desc = "统一悬浮窗与防回拉悬浮窗都能点−收起、点+展开，拖动不变", Image = "minus", ImageSize = 24 },
+
     { Time = "12-05 22:12", Title = "功能开关约定", Desc = "新增 featureOn/setFeature：新功能默认关，老功能保持原默认", Image = "toggle-right", ImageSize = 24 },
 
     { Time = "12-05 22:11", Title = "飞行页分隔", Desc = "飞行设置和悬浮窗之间加分隔线和说明", Image = "move", ImageSize = 24 },
