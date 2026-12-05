@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.175"
+M.VERSION = "v.LFG.0.1.176"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -317,6 +317,23 @@ end
 			closeBtn.TextColor3 = Color3.fromRGB(226, 232, 240)
 			closeBtn.Text = "X"
 			closeBtn.Parent = card
+			-- 左边「关闭脚本」：立即终止并销毁一切
+			local quitBtn = Instance.new("TextButton")
+			quitBtn.Size = UDim2.fromOffset(74, 24)
+			quitBtn.Position = UDim2.new(0, 8, 0, 8)
+			quitBtn.BackgroundColor3 = Color3.fromRGB(120, 40, 46)
+			quitBtn.BackgroundTransparency = 0.15
+			quitBtn.BorderSizePixel = 0
+			quitBtn.Font = Enum.Font.GothamBold
+			quitBtn.TextSize = 11
+			quitBtn.TextColor3 = Color3.fromRGB(255, 226, 226)
+			quitBtn.Text = "关闭脚本"
+			quitBtn.ZIndex = 60
+			quitBtn.Parent = card
+			Instance.new("UICorner", quitBtn).CornerRadius = UDim.new(1, 0)
+			quitBtn.MouseButton1Click:Connect(function()
+				pcall(M.fullShutdown)
+			end)
 			Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(1, 0)
 			closeBtn.MouseButton1Click:Connect(function()
 				pcall(function()
@@ -6742,6 +6759,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:32", Title = "引导页关闭脚本", Desc = "引导页左上角加「关闭脚本」，一键停功能+销毁所有UI并中止后续创建", Image = "power", ImageSize = 24 },
+
     { Time = "12-05 22:30", Title = "引导页再快一点", Desc = "UI库解码前让出一帧，进度条先动起来", Image = "loader", ImageSize = 24 },
 
     { Time = "12-05 22:29", Title = "引导页秒出", Desc = "引导页在最前面创建并让出一帧，UI库解码放到后面", Image = "loader", ImageSize = 24 },
@@ -11939,9 +11958,11 @@ else
 pcall(M.splashStep, 30, "正在加载 UI 库…")
 task.wait(0.2)   -- 让引导页先动一帧，再解码内嵌 UI 库
 pcall(function() windOK = M.loadWindUIAsync() end)
+if M.shutdown then do return end end
 end
 pcall(M.splashStep, 85, "正在创建界面…")
 if windOK then
+	if M.shutdown then do return end end
 	local okWin, errWin = pcall(function()
 		if M.createMainWindow then M.createMainWindow() end
 	end)
@@ -11983,6 +12004,7 @@ else
 	if M.bootLog then M.bootLog("救援模式：发送错误包并启用兼容版") end
 end
 if windOK then
+	if M.shutdown then do return end end
 	if M.settings.alwaysCompat then
 		pcall(AioveShowUI)
 		if M.bootLog then M.bootLog("WindUI 正常，按设置额外显示兼容面板") end
