@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.165"
+M.VERSION = "v.LFG.0.1.166"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2058,7 +2058,23 @@ function M.unpackLib(data)
 	end
 	return table.concat(res, "", 1, n)
 end
--- 统一错误上报：去重、限长，方便定位
+-- 功能开关约定：
+--   * 已经稳定的功能（飞行/ESP/穿墙/自动站起…）保持各自原有默认值，不动
+--   * 新加的实验性功能一律默认关，用户手动打开；崩溃/异常时把开关关掉即可
+--   * 关掉开关必须等于"这段代码不执行"，不能只隐藏 UI
+M.settings = M.settings or {}
+M.settings.feats = M.settings.feats or {}
+function M.featureOn(name, defaultOn)
+	local v = M.settings.feats[name]
+	if v == nil then return defaultOn == true end
+	return v == true
+end
+function M.setFeature(name, on)
+	M.settings.feats[name] = on and true or false
+	pcall(M.saveProfile)
+end
+
+-- 统一错误上报：去重、限长，方便定位-- 统一错误上报：去重、限长，方便定位
 M.__errSeen = {}
 function M.logErr(tag, err)
 	local key = tostring(tag) .. "|" .. tostring(err)
@@ -6498,6 +6514,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:12", Title = "功能开关约定", Desc = "新增 featureOn/setFeature：新功能默认关，老功能保持原默认", Image = "toggle-right", ImageSize = 24 },
+
     { Time = "12-05 22:11", Title = "飞行页分隔", Desc = "飞行设置和悬浮窗之间加分隔线和说明", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 22:09", Title = "批量工具上线", Desc = "新增 batch.sh：快照+体检+发版+changelog 一条命令", Image = "package", ImageSize = 24 },
