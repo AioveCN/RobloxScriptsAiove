@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.137"
+M.VERSION = "v.LFG.0.1.138"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -8868,6 +8868,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:28", Title = "救援模式加强", Desc = "救援面板改滚动列表，新增玩家透视/NPC透视/锁血/穿墙", Image = "shield", ImageSize = 24 },
+
     { Time = "12-05 18:27", Title = "改名救援模式", Desc = "兼容模式统一改叫救援模式，相关按钮文案同步", Image = "shield", ImageSize = 24 },
 
     { Time = "12-05 18:23", Title = "拯救提示", Desc = "拯救模式提示：旧版请更新，新版内嵌库无需联网", Image = "info", ImageSize = 24 },
@@ -13689,7 +13691,20 @@ end
 		.. "（功能全可用）。若是旧版本请更新到 v.LFG.0.1.135 以上，新版已内嵌界面库，断网也能出完整界面"
 	hint.Parent = frame
 
-	local layoutY = 70
+	-- 可滚动列表：按钮多了就在里面滑，不用拖整个面板
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "AioveCompatList"
+	list.Size = UDim2.new(1, -16, 1, -80)
+	list.Position = UDim2.fromOffset(8, 70)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 3
+	list.ScrollBarImageColor3 = Color3.fromRGB(120, 255, 160)
+	list.CanvasSize = UDim2.new(0, 0, 0, 0)
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.Parent = frame
+
+	local layoutY = 4
 	local buttons = {}
 	local function refresh()
 		for _, item in ipairs(buttons) do
@@ -13700,14 +13715,14 @@ end
 	local function makeButton(label, state, on, action)
 		local b = Instance.new("TextButton")
 		b.Size = UDim2.new(1, -20, 0, 30)
-		b.Position = UDim2.fromOffset(10, layoutY)
+		b.Position = UDim2.fromOffset(2, layoutY)
 		b.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
 		b.BorderSizePixel = 0
 		b.Font = Enum.Font.GothamSemibold
 		b.TextSize = 12
 		b.TextColor3 = Color3.fromRGB(230, 230, 235)
 		b.Text = label .. "：" .. state()
-		b.Parent = frame
+		b.Parent = list
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(0, 6)
 		c.Parent = b
@@ -13812,6 +13827,51 @@ end
 	end, function()
 		M.PlayerConfig.walkEnabled = not M.PlayerConfig.walkEnabled
 		if M.PlayerConfig.walkEnabled then M.startWalkLoop() else M.stopWalkLoop() end
+	end)
+
+	makeButton("玩家透视", function()
+		return (M.ESP and M.ESP.enabled) and "开" or "关"
+	end, function()
+		return M.ESP and M.ESP.enabled
+	end, function()
+		if not M.ESP then return end
+		M.ESP.enabled = not M.ESP.enabled
+		if not M.ESP.enabled then
+			for pl in pairs(M.ESP.trackers or {}) do
+				pcall(function() M.removeESP(pl) end)
+			end
+		end
+	end)
+
+	makeButton("NPC透视", function()
+		return (M.NpcESP and M.NpcESP.enabled) and "开" or "关"
+	end, function()
+		return M.NpcESP and M.NpcESP.enabled
+	end, function()
+		if not M.NpcESP then return end
+		M.NpcESP.enabled = not M.NpcESP.enabled
+		pcall(function() if M.npcRefresh then M.npcRefresh() end end)
+	end)
+
+	makeButton("锁血", function()
+		return (M.God and M.God.enabled) and "开" or "关"
+	end, function()
+		return M.God and M.God.enabled
+	end, function()
+		if not M.God then return end
+		M.God.enabled = not M.God.enabled
+		pcall(function()
+			if M.God.enabled then M.God.Start() else M.God.Stop() end
+		end)
+	end)
+
+	makeButton("穿墙(备用)", function()
+		return (M.PlayerConfig and M.PlayerConfig.noclip) and "开" or "关"
+	end, function()
+		return M.PlayerConfig and M.PlayerConfig.noclip
+	end, function()
+		M.PlayerConfig.noclip = not M.PlayerConfig.noclip
+		if M.PlayerConfig.noclip then M.startNoclip() else M.stopNoclip() end
 	end)
 
 	makeButton("隐藏面板", function()
