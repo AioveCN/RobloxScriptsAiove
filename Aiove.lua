@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.178"
+M.VERSION = "v.LFG.0.1.179"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3778,7 +3778,9 @@ M.RunService.Heartbeat:Connect(function(dt)
 			pcall(function() isFriend = M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) or false end)
 			local color
 			if isFriend then
+				color = Color3.fromRGB(120, 240, 140)   -- 好友：绿
 			else
+				color = Color3.fromRGB(255, 70, 70)     -- 敌人：红
 			end
 			local teamName = fug and "逃犯" or M.TeamNames[team] or (team or "未知")
 			local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
@@ -6777,6 +6779,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:42", Title = "透视颜色修复", Desc = "ESP循环里color赋值为空导致每轮报错、名字不更新；已补回红/绿", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 22:39", Title = "一键开启透视", Desc = "FPS视觉页加「一键开启透视」，总开关+名字+距离+方框一起打开", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 22:34", Title = "透视自检", Desc = "ESP创建包pcall并记录错误，FPS视觉页加「透视自检」按钮", Image = "bug", ImageSize = 24 },
