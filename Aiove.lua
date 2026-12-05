@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.154"
+M.VERSION = "v.LFG.0.1.155"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4382,20 +4382,26 @@ end
 	if M.PlayerConfig.flyByCamera and cam then
 		dir = cam.CFrame.LookVector
 	end
-	local step = dir * M.Guard.SpeedCap(M.PlayerConfig.flySpeed) * dt
-	local base = M.AntiFly.expected or root.Position
-	local target = base + step
+	-- V3 式：给速度而不是每帧改坐标，动作更顺、更像原版飞行
+	local spd = M.Guard.SpeedCap(M.PlayerConfig.flySpeed)
+	if M.PlayerConfig.flySmooth then spd = math.min(spd, 120) end
+	local target = dir * spd
+	pcall(function()
+		if M.PlayerConfig.flySmooth then
+			root.AssemblyLinearVelocity = root.AssemblyLinearVelocity:Lerp(target, 0.45)
+		else
+			root.AssemblyLinearVelocity = target
+		end
+		root.AssemblyAngularVelocity = Vector3.zero
+	end)
+	-- 仍然记录期望位置，用于检测被服务器拉回
 	if M.AntiFly.expected then
 		local drift = (root.Position - M.AntiFly.expected).Magnitude
 		if drift > M.ANTIFLY_REPULL_THRESHOLD then
 			M.AntiFly.repull = M.AntiFly.repull + 1
 		end
 	end
-	local rot = root.CFrame - root.CFrame.Position
-	root.CFrame = CFrame.new(target) * rot
-	M.AntiFly.expected = target
-	root.AssemblyLinearVelocity = Vector3.zero
-	root.AssemblyAngularVelocity = Vector3.zero
+	M.AntiFly.expected = root.Position
 	hum.PlatformStand = false
 	hum.Sit = false
 	hum.AutoRotate = false
@@ -6247,6 +6253,8 @@ end
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:21", Title = "防回拉改V3", Desc = "防回拉飞行改成 V3 视角控制 + 速度驱动，仍保留拉回检测", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 21:18", Title = "彩虹与版本", Desc = "标题彩虹默认关（可开关）；不再强弹救援面板；信息页加读取当前版本", Image = "star", ImageSize = 24 },
 
     { Time = "12-05 21:12", Title = "性能与体积优化", Desc = "刷新频率下调、注释精简，脚本590KB降到536KB", Image = "zap", ImageSize = 24 },
