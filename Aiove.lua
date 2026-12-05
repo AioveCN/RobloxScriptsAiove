@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.145"
+M.VERSION = "v.LFG.0.1.146"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -8912,6 +8912,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:51", Title = "救援加FPS", Desc = "救援面板新增：碰撞箱、自瞄、FPS视角切换", Image = "crosshair", ImageSize = 24 },
+
     { Time = "12-05 18:49", Title = "去掉粗框", Desc = "移除3D方块，只保留1px细线方框，尺寸再收紧", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:46", Title = "框更细更贴身", Desc = "方框线宽1px，尺寸收紧贴合人物", Image = "eye", ImageSize = 24 },
@@ -13930,6 +13932,42 @@ end
 	end, function()
 		M.PlayerConfig.noclip = not M.PlayerConfig.noclip
 		if M.PlayerConfig.noclip then M.startNoclip() else M.stopNoclip() end
+	end)
+
+	makeButton("碰撞箱", function()
+		return (M.HitboxConfig and M.HitboxConfig.active) and "开" or "关"
+	end, function()
+		return M.HitboxConfig and M.HitboxConfig.active
+	end, function()
+		if not M.HitboxConfig then return end
+		M.HitboxConfig.active = not M.HitboxConfig.active
+		if not M.HitboxConfig.active then
+			pcall(function()
+				for ch in pairs(M.hitboxParts or {}) do
+					M.resetHitbox(ch)
+				end
+			end)
+		end
+	end)
+
+	makeButton("自瞄", function()
+		return (M.AimConfig and M.AimConfig.enabled) and "开" or "关"
+	end, function()
+		return M.AimConfig and M.AimConfig.enabled
+	end, function()
+		if not M.AimConfig then return end
+		M.AimConfig.enabled = not M.AimConfig.enabled
+	end)
+
+	makeButton("FPS 视角", function()
+		return "切换"
+	end, function()
+		return false
+	end, function()
+		local cam = M.Workspace.CurrentCamera
+		if cam then
+			cam.FieldOfView = (cam.FieldOfView >= 100) and 70 or (cam.FieldOfView + 15)
+		end
 	end)
 
 	makeButton("隐藏面板", function()
