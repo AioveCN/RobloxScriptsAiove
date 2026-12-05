@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.153"
+M.VERSION = "v.LFG.0.1.154"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -5988,6 +5988,7 @@ end
 			hue = (hue + 0.03) % 1
 			pcall(function()
 				if M.__titleRainbowPaused then return end
+				if not (M.settings and M.settings.titleRainbow) then return end
 				if titleLabel and titleLabel.Parent then
 					if (titleLabel.Text or "") ~= "<i>Aiove HUB</i>" then
 						pcall(function()
@@ -6216,9 +6217,38 @@ end
 		Icon = "search",
 		Callback = function() pcall(M.searchOpen) end
 	})
+	InfoTopSection:Button({
+		Title = "读取当前版本",
+		Desc = "对比线上是否最新",
+		Icon = "download",
+		Callback = function()
+			local cur = tostring(M.VERSION or "?")
+			local latest, ok = nil, false
+			pcall(function()
+				local body = game:HttpGet("https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time()))
+				if type(body) == "string" then
+					latest = body:match("%S+")
+					ok = latest ~= nil
+				end
+			end)
+			local text
+			if not ok or not latest then
+				text = "当前：" .. cur .. "\n读取失败（网络不通）"
+			elseif latest == cur then
+				text = "当前：" .. cur .. "\n状态：已是最新版"
+			else
+				text = "当前：" .. cur .. "\n最新：" .. tostring(latest) .. "\n状态：有新版本，可更新"
+			end
+			pcall(function()
+				M.WindUI:Notify({Title = "版本信息", Content = text, Duration = 8})
+			end)
+		end
+	})
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:18", Title = "彩虹与版本", Desc = "标题彩虹默认关（可开关）；不再强弹救援面板；信息页加读取当前版本", Image = "star", ImageSize = 24 },
+
     { Time = "12-05 21:12", Title = "性能与体积优化", Desc = "刷新频率下调、注释精简，脚本590KB降到536KB", Image = "zap", ImageSize = 24 },
 
     { Time = "12-05 21:10", Title = "半截界面兜底", Desc = "构建中途出错会自动弹出救援面板并显示错误原文，不再留半截空界面", Image = "shield", ImageSize = 24 },
