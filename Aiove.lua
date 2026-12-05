@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.158"
+M.VERSION = "v.LFG.0.1.159"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3649,7 +3649,7 @@ M.RunService.Heartbeat:Connect(function(dt)
 	if M.espAccumulator < espInterval then return end
 	M.espAccumulator = 0
 	M.__espSweep = (M.__espSweep or 0) + 1
-	if M.__espSweep >= 4 then
+	if M.__espSweep >= 1 then
 		M.__espSweep = 0
 		pcall(function()
 			for _, pl in ipairs(M.Players:GetPlayers()) do
@@ -4219,7 +4219,7 @@ function M.createUniPanel()
 	Instance.new("UICorner", input).CornerRadius = UDim.new(0, 6)
 	input.FocusLost:Connect(function()
 		local n = tonumber(input.Text)
-		if n then M.PlayerConfig.flySpeed = math.clamp(n, 10, 10000) end
+		if n then M.PlayerConfig.flySpeed = math.clamp(n, 10, 400) end
 		input.Text = ""
 	end)
 	btn("关闭", 26, function()
@@ -4348,7 +4348,7 @@ function M.createAntiFlyPanel()
 	input.FocusLost:Connect(function()
 		local n = tonumber(input.Text)
 		if n then
-			M.PlayerConfig.flySpeed = math.clamp(n, 10, 10000)
+			M.PlayerConfig.flySpeed = math.clamp(n, 10, 400)
 			refreshSpeed()
 		end
 		input.Text = ""
@@ -6079,6 +6079,32 @@ end
 							titleLabel.Text = "<i>Aiove HUB</i>"
 						end)
 					end
+					-- 顶部悬浮条上的 Aiove HUB 也要上色
+					pcall(function()
+						local rootGui = M.mainWindow and M.mainWindow.Parent
+						if rootGui then
+							for _, d in ipairs(rootGui:GetDescendants()) do
+								if d:IsA("TextLabel") and (d.Text == "Aiove HUB" or d.Text == "<i>Aiove HUB</i>") then
+									local gg = d:FindFirstChild("AioveRainbow")
+									if not gg then
+										gg = Instance.new("UIGradient")
+										gg.Name = "AioveRainbow"
+										gg.Parent = d
+										d.TextColor3 = Color3.fromRGB(255, 255, 255)
+									end
+									gg.Color = ColorSequence.new({
+										ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 92, 92)),
+										ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 196, 92)),
+										ColorSequenceKeypoint.new(0.40, Color3.fromRGB(120, 255, 140)),
+										ColorSequenceKeypoint.new(0.60, Color3.fromRGB(96, 214, 255)),
+										ColorSequenceKeypoint.new(0.80, Color3.fromRGB(150, 140, 255)),
+										ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 120, 220)),
+									})
+									gg.Offset = Vector2.new((hue * 2) % 1, 0)
+								end
+							end
+						end
+					end)
 					-- 彩虹渐变（UIGradient），比纯变色更像"彩色标题"
 					local grad = titleLabel:FindFirstChild("AioveRainbow")
 					if not grad then
@@ -6347,6 +6373,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:48", Title = "三项修正", Desc = "彩虹上顶部条/ESP每轮补建漏掉的玩家/飞行速度上限400避免拉满卡死", Image = "settings", ImageSize = 24 },
+
     { Time = "12-05 21:39", Title = "彩虹渐变标题", Desc = "标题改用UIGradient彩虹；救援面板改为手动（设置里可开自动）", Image = "star", ImageSize = 24 },
 
     { Time = "12-05 21:32", Title = "四项修复", Desc = "救援面板不再误弹/标题渐变默认开/背景有渐变兜底/读取版本移到公告上", Image = "settings", ImageSize = 24 },
@@ -8895,10 +8923,10 @@ local announcements = {
 		})
 		Flight:Slider({
 			Title = "飞行速度",
-			Value = {Min = 10, Max = 1000, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 1000)},
+			Value = {Min = 10, Max = 400, Default = math.clamp(M.PlayerConfig.flySpeed, 10, 400)},
 			Step = 1,
 			Callback = function(v)
-				M.PlayerConfig.flySpeed = math.clamp(v, 10, 1000)
+				M.PlayerConfig.flySpeed = math.clamp(v, 10, 400)
 				M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
 				pcall(function()
 					M.UniPanel.shown = true
@@ -8914,7 +8942,7 @@ local announcements = {
 			Callback = function(text)
 				local n = tonumber(text)
 				if n then
-					M.PlayerConfig.flySpeed = math.clamp(n, 10, 10000)
+					M.PlayerConfig.flySpeed = math.clamp(n, 10, 400)
 					M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
 				end
 			end
