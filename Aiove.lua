@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.174"
+M.VERSION = "v.LFG.0.1.175"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6742,6 +6742,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:30", Title = "引导页再快一点", Desc = "UI库解码前让出一帧，进度条先动起来", Image = "loader", ImageSize = 24 },
+
     { Time = "12-05 22:29", Title = "引导页秒出", Desc = "引导页在最前面创建并让出一帧，UI库解码放到后面", Image = "loader", ImageSize = 24 },
 
     { Time = "12-05 22:27", Title = "修透视", Desc = "补回 esColor 定义和 SelectionBox 的 Adornee，之前两者丢失导致透视完全不显示", Image = "eye", ImageSize = 24 },
@@ -11935,6 +11937,7 @@ if skipWind then
 	pcall(M.splashStep, 90, "极速启动：使用内置面板")
 else
 pcall(M.splashStep, 30, "正在加载 UI 库…")
+task.wait(0.2)   -- 让引导页先动一帧，再解码内嵌 UI 库
 pcall(function() windOK = M.loadWindUIAsync() end)
 end
 pcall(M.splashStep, 85, "正在创建界面…")
