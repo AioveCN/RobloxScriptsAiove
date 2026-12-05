@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.177"
+M.VERSION = "v.LFG.0.1.178"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6777,6 +6777,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:39", Title = "一键开启透视", Desc = "FPS视觉页加「一键开启透视」，总开关+名字+距离+方框一起打开", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 22:34", Title = "透视自检", Desc = "ESP创建包pcall并记录错误，FPS视觉页加「透视自检」按钮", Image = "bug", ImageSize = 24 },
 
     { Time = "12-05 22:32", Title = "引导页关闭脚本", Desc = "引导页左上角加「关闭脚本」，一键停功能+销毁所有UI并中止后续创建", Image = "power", ImageSize = 24 },
@@ -9430,6 +9432,26 @@ local announcements = {
 			Locked = false
 		})
 		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
+		Visual:Button({
+			Title = "一键开启透视",
+			Desc = "总开关+名字+距离+方框一起打开，直接用",
+			Icon = "eye",
+			Callback = function()
+				pcall(function()
+					M.ESP.enabled = true
+					M.ESP.name = true
+					M.ESP.distance = true
+					M.ESP.box = true
+					M.ESP.highlight = true
+					M.ESP.onlyAlive = true
+					M.refreshESP()
+					task.delay(0.4, function()
+						pcall(function() M.refreshESP() end)
+					end)
+					M.WindUI:Notify({Title = "透视", Content = M.espDebug(), Duration = 6})
+				end)
+			end
+		})
 		Visual:Button({
 			Title = "透视自检",
 			Desc = "显示开关状态/追踪数量/最近错误",
