@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.129"
+M.VERSION = "v.LFG.0.1.130"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -351,6 +351,26 @@ end
 			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 15)
 
 			M.Splash.gui, M.Splash.bar, M.Splash.pct, M.Splash.sub = g, bar, pct, sub
+			-- 右上角关闭按钮：卡住时能手动收掉引导页
+			local closeBtn = Instance.new("TextButton")
+			closeBtn.Size = UDim2.fromOffset(26, 26)
+			closeBtn.Position = UDim2.new(1, -30, 0, 8)
+			closeBtn.BackgroundColor3 = Color3.fromRGB(46, 52, 66)
+			closeBtn.BackgroundTransparency = 0.25
+			closeBtn.BorderSizePixel = 0
+			closeBtn.Font = Enum.Font.GothamBold
+			closeBtn.TextSize = 14
+			closeBtn.TextColor3 = Color3.fromRGB(226, 232, 240)
+			closeBtn.Text = "✕"
+			closeBtn.Parent = card
+			Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(1, 0)
+			closeBtn.MouseButton1Click:Connect(function()
+				pcall(function()
+					M.splashHide()
+					M.healthHudStart()
+					M.topRightStart()
+				end)
+			end)
 		end)
 	end
 	function M.splashStep(percent, text)
@@ -6531,6 +6551,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:09", Title = "引导可关闭", Desc = "加载卡片右上角加✕，卡住能手动关掉", Image = "x", ImageSize = 24 },
+
     { Time = "12-05 12:13", Title = "尺寸还原", Desc = "统一悬浮窗恢复96x230，上升下降并排一行，标题仍显示速度", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 12:11", Title = "面板加宽", Desc = "统一悬浮窗加宽到108、加高，按钮更清楚", Image = "move", ImageSize = 24 },
@@ -6769,7 +6791,7 @@ local announcements = {
 				"地区：" .. getLocalRegion(),
 				"执行器：" .. getExecutorDisplay(),
 				"本机设备：" .. getLocalPlatform(),
-				"Roblox：" .. getRobloxStoreSource(),
+				"Roblox 商店来源：" .. getRobloxStoreSource(),
 				"当前时间：" .. os.date("%Y-%m-%d %H:%M:%S"),
 				"账号注册时间（估算）：" .. os.date("%Y-%m-%d", os.time() - M.LocalPlayer.AccountAge * 86400),
 				"账号存活时间：" .. tostring(M.LocalPlayer.AccountAge) .. " 天",
