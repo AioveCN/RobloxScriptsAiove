@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.148"
+M.VERSION = "v.LFG.0.1.149"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6010,7 +6010,7 @@ end
 	pcall(function()
 		selBox = Instance.new("SelectionBox")
 		selBox.Name = "AioveEspSel"
-		selBox.Adornee = char
+		selBox.Adornee = root   -- 用 HumanoidRootPart：宽度就是碰撞箱宽度
 		selBox.LineThickness = 0.012
 		selBox.Color3 = esColor
 		selBox.SurfaceColor3 = esColor
@@ -8908,6 +8908,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:55", Title = "方框等宽碰撞箱", Desc = "线框改成挂在 HumanoidRootPart 上，宽度与碰撞箱一致", Image = "eye", ImageSize = 24 },
+
     { Time = "12-05 18:53", Title = "极细线框", Desc = "改用 SelectionBox，线宽0.012，和截图一样细", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 18:52", Title = "透视补建", Desc = "每1.5秒自检一次，新加入/重生的玩家漏掉透视会自动补上", Image = "eye", ImageSize = 24 },
