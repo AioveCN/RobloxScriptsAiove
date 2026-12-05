@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.125"
+M.VERSION = "v.LFG.0.1.126"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -6504,6 +6504,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 12:08", Title = "飞行速度弹窗", Desc = "拉飞行速度时自动弹出统一悬浮窗，和移动速度一样", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 11:56", Title = "恢复+补功能", Desc = "从稳定版恢复：12张背景/去复制按钮/本地脚本扫描/数值兜底", Image = "refresh-cw", ImageSize = 24 },
 
     { Time = "12-05 03:03", Title = "夜脚本置顶", Desc = "执行其它脚本页把夜脚本挪到第一条", Image = "play", ImageSize = 24 },
@@ -9080,6 +9082,11 @@ local announcements = {
 			Callback = function(v)
 				M.PlayerConfig.flySpeed = math.clamp(v, 10, 1000)
 				M.Guard.CheckSpeed("fly", M.PlayerConfig.flySpeed)
+				-- 调飞行速度时自动弹出悬浮窗，和移动速度一致
+				pcall(function()
+					M.UniPanel.shown = true
+					if M.createUniPanel then M.createUniPanel() end
+				end)
 			end
 		})
 		Movement:Input({
