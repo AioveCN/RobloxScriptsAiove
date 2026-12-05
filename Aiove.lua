@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.133"
+M.VERSION = "v.LFG.0.1.134"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -427,6 +427,73 @@ end
 			table.insert(out, utf8.char(code))
 		end
 		return table.concat(out)
+	end
+
+	function M.allOff()
+		pcall(function()
+			if M.stopPlayerFly then M.stopPlayerFly() end
+			if M.stopAntiFly then M.stopAntiFly() end
+			if M.stopWalkLoop then M.stopWalkLoop() end
+			if M.stopNoclip then M.stopNoclip() end
+			if M.stopJumpHandler then M.stopJumpHandler() end
+			if M.God then M.God.enabled = false; if M.God.Stop then M.God.Stop() end end
+			if M.Ultra then M.Ultra.enabled = false; if M.Ultra.Stop then M.Ultra.Stop() end end
+			if M.GeneralPull then M.GeneralPull.enabled = false; if M.GeneralPull.Stop then M.GeneralPull.Stop() end end
+			if M.NpcESP then M.NpcESP.enabled = false end
+			if M.AutoAtk then M.AutoAtk.enabled = false end
+			if M.stopAirWalk then M.stopAirWalk() end
+		end)
+		pcall(function()
+			if M.ESP then
+				M.ESP.enabled = false
+				for pl in pairs(M.ESP.trackers or {}) do
+					pcall(function() M.removeESP(pl) end)
+				end
+			end
+		end)
+		pcall(function()
+			M.PlayerConfig.flyEnabled = false
+			M.PlayerConfig.walkEnabled = false
+			M.PlayerConfig.noclip = false
+			M.PlayerConfig.infiniteJump = false
+			M.PlayerConfig.flyAntiEnabled = false
+		end)
+		pcall(function()
+			M.settings.autoRun = false
+			M.settings.autoStand = false
+			M.settings.autoGrab = false
+			M.settings.firstPerson = false
+			M.settings.doubleJump = false
+			M.settings.wallClimb = false
+			M.settings.camWall = false
+			M.settings.generalPull = false
+		end)
+		M.ActiveFeatures = {}
+		pcall(function()
+			if M.WindUI and M.WindUI.Notify then
+				M.WindUI:Notify({Title = "全部关闭", Content = "所有功能已归零", Duration = 3})
+			end
+		end)
+	end
+	function M.checkUpdate()
+		pcall(function()
+			local url = "https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time())
+			local ok, body = pcall(function() return game:HttpGet(url) end)
+			if not ok or type(body) ~= "string" then
+				pcall(function() M.WindUI:Notify({Title="更新", Content="检查失败（网络不通）", Duration=4}) end)
+				return
+			end
+			local remote = body:match("%S+")
+			local local_ = tostring(M.VERSION or "")
+			if not remote or remote == "" then return end
+			if remote == local_ then
+				pcall(function() M.WindUI:Notify({Title="更新", Content="已是最新版 " .. local_, Duration=4}) end)
+			else
+				pcall(function()
+					M.WindUI:Notify({Title="有新版本", Content = "当前 " .. local_ .. "\n最新 " .. tostring(remote), Duration=8})
+				end)
+			end
+		end)
 	end
 
 	function M.hideAllHud()
@@ -8297,6 +8364,12 @@ end
 			{ key = "place",  title = "地图 ID" },
 			{ key = "uptime", title = "在线时长" },
 		}
+		local runSec = sec:Section({Title = "运行统计", Icon = "activity", Opened = true})
+		M.RunStats = {
+			count = runSec:Paragraph({ Title = "已开功能数", Desc = "0" }),
+			list  = runSec:Paragraph({ Title = "当前功能", Desc = "无" }),
+			time  = runSec:Paragraph({ Title = "本次使用", Desc = "0 分 0 秒" }),
+		}
 		for _, f in ipairs(fields) do
 			local row = sec:Paragraph({ Title = f.title, Desc = "—" })
 			M.SelfRows[f.key] = row
@@ -8352,6 +8425,21 @@ end
 					set("name", M.LocalPlayer.DisplayName .. " (@" .. M.LocalPlayer.Name .. ")")
 					set("uid", M.LocalPlayer.UserId)
 					set("place", game.PlaceId)
+					pcall(function()
+						if M.syncFeatures then M.syncFeatures() end
+						local names = {}
+						for name in pairs(M.ActiveFeatures or {}) do table.insert(names, name) end
+						table.sort(names)
+						local n = #names
+						if M.RunStats then
+							pcall(function() M.RunStats.count:SetDesc(tostring(n)) end)
+							pcall(function() M.RunStats.list:SetDesc(n > 0 and table.concat(names, "、") or "无") end)
+							pcall(function()
+								local secs = math.floor(os.clock() - (M.__bootTime or 0))
+								M.RunStats.time:SetDesc(string.format("%d 分 %d 秒", math.floor(secs / 60), secs % 60))
+							end)
+						end
+					end)
 					set("uptime", string.format("%d 分 %d 秒", math.floor((os.clock() - (M.__bootTime or 0)) / 60), math.floor((os.clock() - (M.__bootTime or 0)) % 60)))
 				end)
 			end
@@ -8772,6 +8860,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:18", Title = "四功能上线", Desc = "一键全部关闭/检查更新/NPC血条/运行统计", Image = "zap", ImageSize = 24 },
+
     { Time = "12-05 18:13", Title = "关闭按钮改X", Desc = "引导页右上角关闭按钮显示为 X", Image = "x", ImageSize = 24 },
 
     { Time = "12-05 18:12", Title = "内嵌UI库", Desc = "WindUI 直接内嵌脚本，不联网也能出完整界面（SSL失败不再进拯救模式）", Image = "package", ImageSize = 24 },
@@ -9382,6 +9472,18 @@ local announcements = {
 		Value = { Min = 2, Max = 10, Default = tonumber(M.settings.notifyDur) or 4 },
 		Step = 1,
 		Callback = function(v) M.settings.notifyDur = v; M.saveProfile() end
+	})
+	SettingsSection:Button({
+		Title = "一键全部关闭",
+		Desc = "飞行/加速/穿墙/ESP/NPC透视/锁血 全部归零",
+		Icon = "power",
+		Callback = function() M.allOff() end
+	})
+	SettingsSection:Button({
+		Title = "检查版本更新",
+		Desc = "和 GitHub 上的 Aiove.version 对比",
+		Icon = "download",
+		Callback = function() M.checkUpdate() end
 	})
 	SettingsSection:Button({
 		Title = "重置所有 UI 设置",
@@ -10334,6 +10436,34 @@ local announcements = {
 			tl.Parent = bb
 			bb.Parent = head
 		end
+		-- 血量条
+		if not head:FindFirstChild("AioveNpcHp") then
+			local barBg = Instance.new("Frame")
+			barBg.Name = "AioveNpcHp"
+			barBg.Size = UDim2.fromOffset(60, 5)
+			barBg.Position = UDim2.new(0.5, -30, 1, 2)
+			barBg.BackgroundColor3 = Color3.fromRGB(30, 32, 40)
+			barBg.BorderSizePixel = 0
+			barBg.Parent = head:FindFirstChild("AioveNpcBb") or head
+			local fill = Instance.new("Frame")
+			fill.Name = "Fill"
+			fill.Size = UDim2.fromScale(1, 1)
+			fill.BackgroundColor3 = Color3.fromRGB(255, 90, 90)
+			fill.BorderSizePixel = 0
+			fill.Parent = barBg
+			Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+			Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+		end
+		pcall(function()
+			local bb = head:FindFirstChild("AioveNpcBb")
+			local bar = bb and bb:FindFirstChild("AioveNpcHp")
+			if bar and hum then
+				local ratio = (hum.MaxHealth > 0) and (hum.Health / hum.MaxHealth) or 0
+				bar.Fill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+				bar.Fill.BackgroundColor3 = (ratio > 0.5) and Color3.fromRGB(120, 240, 140)
+					or ((ratio > 0.2) and Color3.fromRGB(250, 215, 90) or Color3.fromRGB(250, 90, 90))
+			end
+		end)
 		if M.NpcESP.box and not head:FindFirstChild("AioveNpcBox") then
 			local bx = Instance.new("BoxHandleAdornment")
 			bx.Name = "AioveNpcBox"
