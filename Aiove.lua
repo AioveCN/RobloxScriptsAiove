@@ -6769,7 +6769,7 @@ local announcements = {
 				"地区：" .. getLocalRegion(),
 				"执行器：" .. getExecutorDisplay(),
 				"本机设备：" .. getLocalPlatform(),
-				"Roblox 商店来源：" .. getRobloxStoreSource(),
+				"Roblox：" .. getRobloxStoreSource(),
 				"当前时间：" .. os.date("%Y-%m-%d %H:%M:%S"),
 				"账号注册时间（估算）：" .. os.date("%Y-%m-%d", os.time() - M.LocalPlayer.AccountAge * 86400),
 				"账号存活时间：" .. tostring(M.LocalPlayer.AccountAge) .. " 天",
