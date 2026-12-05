@@ -126,7 +126,7 @@ end
 
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.135"
+M.VERSION = "v.LFG.0.1.136"
 M.BUILD = "b1244" -- 顶层变量集中存放（规避 200 局部变量上限）
 --Aiove HUB 开源版本
 --请各位开发者不要用于付费项目
@@ -8868,6 +8868,8 @@ end
 --   { Time = "MM-DD HH:MM", Title = "2~4字标题", Desc = "一句话概括改了什么", Image = "图标", ImageSize = 24 },
 --   最新的放最上面；图标只用已存在的 lucide 名（settings/zap/eye/scan/shield/crosshair/map-pin/user/move/smile/bell/star）。
 local announcements = {
+    { Time = "12-05 18:23", Title = "拯救提示", Desc = "拯救模式提示：旧版请更新，新版内嵌库无需联网", Image = "info", ImageSize = 24 },
+
     { Time = "12-05 18:21", Title = "内嵌诊断", Desc = "拯救模式会显示内嵌库解码长度与失败原因，方便定位", Image = "alert", ImageSize = 24 },
 
     { Time = "12-05 18:18", Title = "四功能上线", Desc = "一键全部关闭/检查更新/NPC血条/运行统计", Image = "zap", ImageSize = 24 },
@@ -13681,7 +13683,8 @@ end
 	hint.TextWrapped = true
 	hint.TextColor3 = Color3.fromRGB(180, 180, 190)
 	hint.TextXAlignment = Enum.TextXAlignment.Left
-	hint.Text = "WindUI 未加载：" .. tostring(M.WINDU_LOAD_ERR or "原因未知") .. "（功能全可用）"
+	hint.Text = "WindUI 未加载：" .. tostring(M.WINDU_LOAD_ERR or "原因未知")
+		.. "（功能全可用）。若是旧版本请更新到 v.LFG.0.1.135 以上，新版已内嵌界面库，断网也能出完整界面"
 	hint.Parent = frame
 
 	local layoutY = 70
