@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.167"
+M.VERSION = "v.LFG.0.1.168"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -1852,7 +1852,22 @@ function M.loadProfile()
 		end
 	end
 	if data then
-		pcall(function() M.applyProfile(M.HttpService:JSONDecode(data)) end)
+		local okDec, decoded = pcall(function() return M.HttpService:JSONDecode(data) end)
+		if okDec and type(decoded) == "table" then
+			pcall(function() M.applyProfile(decoded) end)
+			return
+		end
+		-- 配置损坏：备份坏文件，用默认配置继续跑，不让脚本因为配置崩掉
+		pcall(function()
+			local bad = tostring(M.profilePath or "AioveHUB_Profile.json")
+			if type(writefile) == "function" then
+				writefile("AioveProfile_bad_" .. tostring(os.time()) .. ".json", tostring(data))
+			end
+			if type(appendfile) == "function" then
+				appendfile("AioveError.log", "配置解析失败，已备份并回退默认: " .. bad .. "\n")
+			end
+		end)
+		pcall(M.logErr, "配置", "解析失败已回退默认")
 		return
 	end
 	pcall(function()
@@ -4301,36 +4316,103 @@ function M.destroyAntiFlyPanel()
 	end
 end
 -- 悬浮窗最小化：点 − 收到标题条大小，再点展开
+-- 给控件的 Callback 套一层 pcall：单个功能报错不会把界面/脚本带崩
+M.__cbWrapped = setmetatable({}, { __mode = "k" })
+function M.wrapCallback(cfg, tag)
+	if type(cfg) ~= "table" then return cfg end
+	local cb = cfg.Callback
+	if type(cb) == "function" and not M.__cbWrapped[cb] then
+		M.__cbWrapped[cb] = true
+		cfg.Callback = function(...)
+			local ok, err = pcall(cb, ...)
+			if not ok then pcall(M.logErr, tag or "回调", err) end
+		end
+	end
+	return cfg
+end
+function M.wrapSection(sec, tag)
+	if type(sec) ~= "table" then return sec end
+	if sec.__aioveWrapped then return sec end
+	local names = { "Toggle", "Slider", "Button", "Input", "Dropdown", "Paragraph", "Divider", "Keybind", "Colorpicker" }
+	for _, name in ipairs(names) do
+		local orig = sec[name]
+		if type(orig) == "function" then
+			sec[name] = function(self, cfg, ...)
+				if type(cfg) == "table" then M.wrapCallback(cfg, tag) end
+				return orig(self, cfg, ...)
+			end
+		end
+	end
+	sec.__aioveWrapped = true
+	return sec
+end
+
+-- 看门狗：主界面被误销毁/异常消失时，自动重建一次（只重建一次，避免死循环）
+M.watchdogStarted = false
+function M.startWatchdog()
+	if M.watchdogStarted then return end
+	M.watchdogStarted = true
+	local rebuilt = false
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			local alive = false
+			pcall(function()
+				local gui = M.mainWindow and M.mainWindow.Parent
+				alive = gui ~= nil and gui.Parent ~= nil
+			end)
+			if not alive and not rebuilt and M.WindUI then
+				rebuilt = true
+				pcall(M.logErr, "看门狗", "主界面消失，重建一次")
+				pcall(function()
+					M.mainWindow = nil
+					M.createMainWindow()
+				end)
+			end
+		end
+	end)
+end
+
 function M.addCollapse(frame, expandedSize, collapsedHeight)
 	local collapsed = false
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.fromOffset(20, 18)
-	btn.Position = UDim2.new(1, -24, 0, 2)
-	btn.BackgroundTransparency = 1
+	btn.Size = UDim2.fromOffset(22, 20)
+	btn.Position = UDim2.new(1, -26, 0, 1)
+	btn.BackgroundColor3 = Color3.fromRGB(46, 52, 66)
+	btn.BackgroundTransparency = 0.3
+	btn.BorderSizePixel = 0
 	btn.Text = "−"
 	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 16
-	btn.TextColor3 = Color3.fromRGB(200, 206, 218)
-	btn.ZIndex = 6
+	btn.TextSize = 14
+	btn.TextColor3 = Color3.fromRGB(226, 232, 240)
+	btn.ZIndex = 20
 	btn.Parent = frame
-	local hidden = {}
-	for _, ch in ipairs(frame:GetChildren()) do
-		if ch ~= btn and ch:IsA("GuiObject") then
-			local keep = false
-			if ch:IsA("TextLabel") and ch.Position.Y.Offset <= 6 then keep = true end
-			if not keep then table.insert(hidden, ch) end
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
+
+	-- 点击时才收集子控件（此时按钮已经建好）
+	local function collect()
+		local list = {}
+		for _, ch in ipairs(frame:GetChildren()) do
+			if ch ~= btn and ch:IsA("GuiObject") then
+				local isTitle = (ch:IsA("TextLabel") or ch:IsA("TextButton")) and ch.Position.Y.Offset <= 6
+				if not isTitle then table.insert(list, ch) end
+			end
 		end
+		return list
 	end
+
 	btn.MouseButton1Click:Connect(function()
 		collapsed = not collapsed
 		if collapsed then
 			frame.Size = UDim2.fromOffset(expandedSize.X.Offset, collapsedHeight or 26)
 			btn.Text = "+"
-			for _, ch in ipairs(hidden) do pcall(function() ch.Visible = false end) end
+			for _, ch in ipairs(collect()) do pcall(function() ch.Visible = false end) end
 		else
 			frame.Size = expandedSize
 			btn.Text = "−"
-			for _, ch in ipairs(hidden) do pcall(function() ch.Visible = true end) end
+			for _, ch in ipairs(frame:GetChildren()) do
+				if ch:IsA("GuiObject") then pcall(function() ch.Visible = true end) end
+			end
 		end
 	end)
 	return btn
@@ -5729,6 +5811,16 @@ end
 					return orig(self, cfg)
 				end)
 			end
+			-- 其余控件也套 pcall，避免回调报错把界面带崩
+			for _, nm in ipairs({ "Slider", "Button", "Input", "Dropdown" }) do
+				local fn = sec[nm]
+				if type(fn) == "function" then
+					rawset(sec, nm, function(self, cfg, ...)
+						if type(cfg) == "table" then M.wrapCallback(cfg, nm) end
+						return fn(self, cfg, ...)
+					end)
+				end
+			end
 			return sec
 		end
 		local function wrapTab(tab)
@@ -6552,6 +6644,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:18", Title = "崩溃防护层", Desc = "回调pcall/配置损坏回退/界面看门狗自动重建", Image = "shield-check", ImageSize = 24 },
+
     { Time = "12-05 22:13", Title = "悬浮窗可最小化", Desc = "统一悬浮窗与防回拉悬浮窗都能点−收起、点+展开，拖动不变", Image = "minus", ImageSize = 24 },
 
     { Time = "12-05 22:12", Title = "功能开关约定", Desc = "新增 featureOn/setFeature：新功能默认关，老功能保持原默认", Image = "toggle-right", ImageSize = 24 },
@@ -11420,6 +11514,7 @@ end
 pcall(function()
 	M.loadProfile()
 	pcall(function() if M.normalizeSettings then M.normalizeSettings() end end)
+	pcall(function() if M.startWatchdog then M.startWatchdog() end end)
 	if M.ESP and M.ESP.enabled then M.refreshESP() end
 	if M.PlayerConfig and M.PlayerConfig.walkEnabled then M.startWalkLoop() end
 	if M.PlayerConfig and M.PlayerConfig.jumpEnabled then M.startJumpHandler() end
