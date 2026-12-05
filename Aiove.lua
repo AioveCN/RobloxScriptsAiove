@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.182"
+M.VERSION = "v.LFG.0.1.183"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3806,9 +3806,17 @@ function M.createESP(player)
 		boxPart.CanQuery = false
 		boxPart.CanTouch = false
 		boxPart.Massless = true
-		boxPart.Anchored = true
+		boxPart.Anchored = false
 		boxPart.CFrame = root.CFrame * CFrame.new(0, 1.2, 0)
 		boxPart.Parent = workspace
+		-- 焊在角色上，物理每帧自动跟随，不会落后于跑步
+		pcall(function()
+			local weld = Instance.new("WeldConstraint")
+			weld.Name = "AioveEspWeld"
+			weld.Part0 = root
+			weld.Part1 = boxPart
+			weld.Parent = boxPart
+		end)
 
 		selBox = Instance.new("SelectionBox")
 		selBox.Name = "AioveEspSel"
@@ -3917,8 +3925,11 @@ M.RunService.Heartbeat:Connect(function(dt)
 			end
 			if t.boxPart and t.boxPart.Parent then
 				pcall(function()
-					local h = hum and hum.HumanoidRootPart
-					t.boxPart.CFrame = (h and h.CFrame or root.CFrame) * CFrame.new(0, 1.2, 0)
+					local okWeld = t.boxPart:FindFirstChild("AioveEspWeld")
+					if not okWeld then
+						-- 焊缝丢了就手动跟随
+						t.boxPart.CFrame = root.CFrame * CFrame.new(0, 1.2, 0)
+					end
 				end)
 			end
 			if t.boxGui then
@@ -6830,6 +6841,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:59", Title = "方框跟随", Desc = "方框改成焊在角色上的代理部件，物理层每帧跟随不落后", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 22:57", Title = "方框全身+关闭透视", Desc = "方框改用全身代理部件；新增「关闭透视」一键清干净", Image = "eye", ImageSize = 24 },
 
     { Time = "12-05 22:49", Title = "统计接通", Desc = "trackLaunch 调用在重构时丢失，重新接到启动流程", Image = "users", ImageSize = 24 },
