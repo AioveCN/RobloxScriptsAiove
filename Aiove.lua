@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.170"
+M.VERSION = "v.LFG.0.1.171"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4573,6 +4573,21 @@ end
 			end)
 			local base = M.AntiFlyPro.expected or r.Position
 			-- 位置校验提前到本帧：被拉回就直接写回，不等心跳
+			if (r.Position - base).Magnitude > 60 then
+				M.AntiFlyPro.expected = r.Position
+				M.AntiFlyPro.teleported = (M.AntiFlyPro.teleported or 0) + 1
+				if M.AntiFlyPro.teleported >= 4 then
+					M.AntiFlyPro.teleported = 0
+					pcall(function()
+						M.stopAntiFlyPro()
+						if M.WindUI and M.WindUI.Notify then
+							M.WindUI:Notify({Title = "进阶防回拉已暂停", Content = "该地图强制传送，已自动关闭以免来回闪", Duration = 6})
+						end
+					end)
+					return
+				end
+				return
+			end
 			if (r.Position - base).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
 				M.AntiFlyPro.repull = (M.AntiFlyPro.repull or 0) + 1
 				pcall(function()
@@ -4767,36 +4782,47 @@ end
 	local _, hum, root = M.GetCharacter(M.LocalPlayer)
 	if not root or not hum then return end
 	local exp = M.AntiFly.expected
-	if exp then
-		local drift = (root.Position - exp).Magnitude
-		-- 被传送回去（后退方向的大跳变）→ 立刻复位，并进入高频纠正窗口
-		local movedBack = false
-		if drift > M.ANTIFLY_REPULL_THRESHOLD then
-			movedBack = true
-		elseif M.AntiFly.lastPos and (root.Position - M.AntiFly.lastPos).Magnitude > 30 then
-			-- 位置瞬间跳了 30 格以上，通常是被服务器拉回
-			local back = (root.Position - exp)
-			if back.Magnitude > 8 then movedBack = true end
-		end
-		if movedBack then
-			M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
-			M.AntiFly.guardUntil = os.clock() + 2      -- 之后 2 秒内每帧都校验
-			pcall(function()
-				root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
-				root.AssemblyLinearVelocity = Vector3.zero
-			end)
-		elseif M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil then
-			-- 高频纠正窗口：持续压住位置
-			pcall(function()
-				root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
-			end)
-		end
+	if not exp then return end
+
+	local drift = (root.Position - exp).Magnitude
+	-- 位移极大 = 服务器强制传送：跟随它，别来回拉锯
+	if drift > 60 then
+		M.AntiFly.tp = (M.AntiFly.tp or 0) + 1
+		M.AntiFly.expected = root.Position
 		M.AntiFly.lastPos = root.Position
+		M.AntiFly.guardUntil = nil
+		if (M.AntiFly.tp or 0) >= 3 then
+			M.AntiFly.tp = 0
+			pcall(function()
+				M.stopAntiFly()
+				if M.WindUI and M.WindUI.Notify then
+					M.WindUI:Notify({
+						Title = "防回拉已暂停",
+						Content = "这张地图会强制传回原位，硬顶只会来回闪。已自动关闭，换个方式再试。",
+						Duration = 6,
+					})
+				end
+			end)
+		end
+		return
 	end
-	if root.AssemblyLinearVelocity.Magnitude > 1 and not (M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil) then
-		root.AssemblyLinearVelocity = Vector3.zero
+
+	-- 普通抖动：小纠正
+	if drift > M.ANTIFLY_REPULL_THRESHOLD then
+		M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
+		M.AntiFly.guardUntil = os.clock() + 1
+		pcall(function()
+			root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
+			root.AssemblyLinearVelocity = Vector3.zero
+		end)
+	elseif M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil then
+		pcall(function()
+			root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
+		end)
 	end
+	M.AntiFly.lastPos = root.Position
 end
+
         function M.startAntiFly()
 	if M.PlayerConfig.flyEnabled then
 		M.stopPlayerFly()
@@ -6685,6 +6711,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:23", Title = "防回拉不再拉锯", Desc = "被服务器强拉时跟随它的位置，连续3次自动停用，避免来回闪", Image = "shield-off", ImageSize = 24 },
+
     { Time = "12-05 22:21", Title = "防回拉加强", Desc = "跳变检测+2秒高频纠正窗口+进阶三路纠偏", Image = "shield", ImageSize = 24 },
 
     { Time = "12-05 22:19", Title = "最小化修好", Desc = "最小化改为点击时才收集子控件，之前列表是空的所以没收起", Image = "minus", ImageSize = 24 },
