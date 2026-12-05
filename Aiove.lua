@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.162"
+M.VERSION = "v.LFG.0.1.163"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2058,6 +2058,41 @@ function M.unpackLib(data)
 	end
 	return table.concat(res, "", 1, n)
 end
+-- 统一错误上报：去重、限长，方便定位
+M.__errSeen = {}
+function M.logErr(tag, err)
+	local key = tostring(tag) .. "|" .. tostring(err)
+	if M.__errSeen[key] then return end
+	M.__errSeen[key] = true
+	local msg = "[" .. os.date("%H:%M:%S") .. "] " .. key
+	pcall(function() if M.bootLog then M.bootLog(msg) end end)
+	pcall(function()
+		if type(appendfile) == "function" then
+			appendfile("AioveError.log", msg .. "\n")
+		elseif type(writefile) == "function" then
+			writefile("AioveError.log", msg .. "\n")
+		end
+	end)
+end
+
+-- 配置兜底：缺字段就补默认值，避免 nil 参与运算
+function M.normalizeSettings()
+	local pc = M.PlayerConfig
+	if pc then
+		pc.walkSpeed = tonumber(pc.walkSpeed) or 200
+		pc.jumpPower = tonumber(pc.jumpPower) or 50
+		pc.flySpeed = math.clamp(tonumber(pc.flySpeed) or 30, 10, 400)
+		pc.flyAntiSpeed = math.clamp(tonumber(pc.flyAntiSpeed) or 30, 10, 400)
+		if pc.flyVersion == nil then pc.flyVersion = "飞行 V1" end
+	end
+	local st = M.settings
+	if st then
+		st.windowTransparency = tonumber(st.windowTransparency) or 15
+		st.extUiScale = tonumber(st.extUiScale) or 1
+		st.bgIndex = tonumber(st.bgIndex) or 1
+	end
+end
+
 M.BG_GRADS = {
 		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
 		{ name = "暗紫月色", a = Color3.fromRGB(30, 20, 44),  b = Color3.fromRGB(70, 45, 105) },
@@ -6463,6 +6498,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 22:06", Title = "稳定性优化", Desc = "统一错误上报、配置兜底归一化、新增体检脚本，去掉重复函数", Image = "shield", ImageSize = 24 },
+
     { Time = "12-05 21:57", Title = "V3显示速度+飞行页重排", Desc = "V3悬浮窗显示速度；飞行页把滑条放上、悬浮窗放下", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 21:55", Title = "V3极简悬浮窗", Desc = "飞行页最下面加 V3 悬浮窗，只有一个开启/关闭按钮", Image = "move", ImageSize = 24 },
@@ -8265,37 +8302,6 @@ local announcements = {
 		M.saveProfile()
 		return ok
 	end
-	function M.applyGrad(index)
-		local g = M.BG_GRADS and M.BG_GRADS[index]
-		if not g then return false end
-		local ok = false
-		pcall(function()
-			local main = M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main
-			if typeof(main) == "table" then
-				for _, k in ipairs({ "Main", "Frame", "Root" }) do
-					if typeof(main[k]) == "Instance" then main = main[k] break end
-				end
-			end
-			if typeof(main) ~= "Instance" then return end
-			local old2 = main:FindFirstChild("AioveBgOverlay")
-			if old2 then old2:Destroy() end
-			local holder = Instance.new("Frame")
-			holder.Name = "AioveBgOverlay"
-			holder.Size = UDim2.fromScale(1, 1)
-			holder.BackgroundColor3 = g.a
-			holder.BorderSizePixel = 0
-			holder.ZIndex = 1
-			holder.Parent = main
-			Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 12)
-			local grad = Instance.new("UIGradient")
-			grad.Color = ColorSequence.new(g.a, g.b)
-			grad.Rotation = 90
-			grad.Parent = holder
-			holder.BackgroundTransparency = math.clamp((tonumber(M.settings.windowTransparency) or 15) / 100, 0, 1) * 0.6
-			ok = true
-		end)
-		return ok
-	end
 	function M.applyBg(index)
 		if not M.BG_LIST or not M.BG_LIST[index] then
 			pcall(function() M.mainWindow:SetBackgroundImage("") end)
@@ -8886,8 +8892,7 @@ local announcements = {
 	local __gok, __gerr = pcall(__buildGeneral)
 	if not __gok then
 		M.__buildErr = "通用页: " .. tostring(__gerr)
-		if M.bootLog then M.bootLog("通用页错误: " .. tostring(__gerr)) end
-		warn("[Aiove] 通用页构建失败: " .. tostring(__gerr))
+		pcall(M.logErr, "通用页", __gerr)
 	end
 	local function __buildRestTabs()
 		local FlightTab = M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
@@ -10824,7 +10829,7 @@ local announcements = {
 		local ok, err = pcall(__buildRestTabs)
 		if not ok then
 			M.__buildErr = "其余标签: " .. tostring(err)
-			if M.bootLog then M.bootLog("其余标签构建失败: " .. tostring(err)) end
+			pcall(M.logErr, "其余标签", err)
 		end
 	end)
 		local FeedbackTab = M.mainWindow:Tab({
@@ -11347,6 +11352,7 @@ end
 end
 pcall(function()
 	M.loadProfile()
+	pcall(function() if M.normalizeSettings then M.normalizeSettings() end end)
 	if M.ESP and M.ESP.enabled then M.refreshESP() end
 	if M.PlayerConfig and M.PlayerConfig.walkEnabled then M.startWalkLoop() end
 	if M.PlayerConfig and M.PlayerConfig.jumpEnabled then M.startJumpHandler() end
