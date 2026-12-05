@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.160"
+M.VERSION = "v.LFG.0.1.161"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4431,6 +4431,82 @@ end
 			end)
 		end)
 	end
+	-- 飞行 V3 兼容版：极简悬浮窗，只有一个开关
+	M.V3Quick = M.V3Quick or { shown = false, gui = nil }
+	function M.createV3Quick()
+		if M.V3Quick.gui then M.V3Quick.gui:Destroy(); M.V3Quick.gui = nil end
+		if not M.V3Quick.shown then return end
+		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+		if not parent then return end
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "AioveV3Quick"
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 995
+		gui.Parent = parent
+		M.V3Quick.gui = gui
+
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromOffset(96, 62)
+		frame.Position = UDim2.new(0, 20, 0.62, 0)
+		frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+		frame.BackgroundTransparency = 0.15
+		frame.BorderSizePixel = 0
+		frame.Active = true
+		M.enableSafeDrag(frame)
+		frame.Parent = gui
+		Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+		local head = Instance.new("TextLabel")
+		head.Size = UDim2.new(1, -8, 0, 16)
+		head.Position = UDim2.fromOffset(4, 0)
+		head.BackgroundTransparency = 1
+		head.Font = Enum.Font.GothamBold
+		head.TextSize = 10
+		head.TextColor3 = Color3.fromRGB(120, 255, 160)
+		head.Text = "V3 飞行"
+		head.Parent = frame
+
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, -12, 0, 34)
+		btn.Position = UDim2.fromOffset(6, 20)
+		btn.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+		btn.BorderSizePixel = 0
+		btn.Font = Enum.Font.GothamSemibold
+		btn.TextSize = 12
+		btn.TextColor3 = Color3.fromRGB(232, 232, 238)
+		btn.Parent = frame
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+
+		local function refresh()
+			local on = M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion == "飞行 V3（兼容）"
+			btn.Text = on and "关闭" or "开启"
+			btn.TextColor3 = on and Color3.fromRGB(120, 255, 160) or Color3.fromRGB(232, 232, 238)
+		end
+		refresh()
+		btn.MouseButton1Click:Connect(function()
+			local on = M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion == "飞行 V3（兼容）"
+			pcall(function()
+				if on then
+					M.stopPlayerFly()
+				else
+					M.PlayerConfig.flyVersion = "飞行 V3（兼容）"
+					M.startPlayerFly()
+				end
+			end)
+			task.wait(0.1)
+			refresh()
+		end)
+		task.spawn(function()
+			while M.V3Quick.gui and M.V3Quick.gui.Parent do
+				task.wait(0.4)
+				pcall(refresh)
+			end
+		end)
+	end
+	function M.destroyV3Quick()
+		if M.V3Quick.gui then M.V3Quick.gui:Destroy(); M.V3Quick.gui = nil end
+	end
+
 	function M.stopAntiFlyPro()
 		M.AntiFlyPro = M.AntiFlyPro or { conns = {} }
 		M.AntiFlyPro.active = false
@@ -6374,6 +6450,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:55", Title = "V3极简悬浮窗", Desc = "飞行页最下面加 V3 悬浮窗，只有一个开启/关闭按钮", Image = "move", ImageSize = 24 },
+
     { Time = "12-05 21:53", Title = "防回拉独立速度", Desc = "新增防回拉飞行速度，和普通飞行速度互不影响", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 21:48", Title = "三项修正", Desc = "彩虹上顶部条/ESP每轮补建漏掉的玩家/飞行速度上限400避免拉满卡死", Image = "settings", ImageSize = 24 },
@@ -8998,6 +9076,16 @@ local announcements = {
 				if M.PlayerConfig.flyVersion == "飞行 V2" then
 					if v then M.createPlayerV2Quick() else M.destroyPlayerV2Quick() end
 				end
+			end
+		})
+		Flight:Toggle({
+			Title = "V3 悬浮窗",
+			Desc = "只有一个开启/关闭按钮，专门给飞行 V3（兼容）用",
+			Default = M.V3Quick and M.V3Quick.shown or false,
+			Callback = function(v)
+				M.V3Quick = M.V3Quick or {}
+				M.V3Quick.shown = v and true or false
+				if v then M.createV3Quick() else M.destroyV3Quick() end
 			end
 		})
 		Movement:Paragraph({
