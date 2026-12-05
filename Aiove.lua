@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.155"
+M.VERSION = "v.LFG.0.1.156"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4360,7 +4360,84 @@ function M.createAntiFlyPanel()
 	end)
 	refreshFlyBtn()
 end
-        function M.antiFlyMove(_, dt)
+        -- 进阶防回拉：速度 + 位置双写 + 所有权抢占 + 拉回即纠偏
+	M.AntiFlyPro = M.AntiFlyPro or { active = false, expected = nil, conns = {}, repull = 0 }
+	function M.startAntiFlyPro()
+		if M.PlayerConfig.flyEnabled then M.stopPlayerFly() end
+		if M.PlayerConfig.flyAntiEnabled then M.stopAntiFly() end
+		M.stopAntiFlyPro()
+		local _, hum, root = M.GetCharacter(M.LocalPlayer)
+		if not root or not hum then
+			M.PlayerConfig.flyProEnabled = true
+			M.whenCharacterReady(M.startAntiFlyPro)
+			return
+		end
+		M.AntiFlyPro.active = true
+		M.AntiFlyPro.expected = root.Position
+		M.PlayerConfig.flyProEnabled = true
+		hum.PlatformStand = false
+		hum.Sit = false
+		hum.AutoRotate = false
+		pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
+		M.AntiFlyPro.conns[#M.AntiFlyPro.conns + 1] = M.RunService.RenderStepped:Connect(function(dt)
+			if not M.AntiFlyPro.active then return end
+			local _, h, r = M.GetCharacter(M.LocalPlayer)
+			if not r or not h then return end
+			pcall(function() r:SetNetworkOwner(M.LocalPlayer) end)
+			local cam = M.Workspace.CurrentCamera
+			local move = M.getMoveVector()
+			local dir = Vector3.zero
+			if cam then
+				dir = cam.CFrame.RightVector * move.X + cam.CFrame.LookVector * (-move.Z)
+				if dir.Magnitude > 1 then dir = dir.Unit end
+			end
+			if M.AntiFlyPro.vertical and M.AntiFlyPro.vertical ~= 0 then
+				dir = dir + Vector3.new(0, M.AntiFlyPro.vertical, 0)
+			end
+			local target = dir * M.Guard.SpeedCap(M.PlayerConfig.flySpeed)
+			pcall(function()
+				r.AssemblyLinearVelocity = target
+				r.AssemblyAngularVelocity = Vector3.zero
+			end)
+			local base = M.AntiFlyPro.expected or r.Position
+			local want = base + target * dt
+			if (r.Position - base).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
+				M.AntiFlyPro.repull = M.AntiFlyPro.repull + 1
+				pcall(function()
+					local rot2 = r.CFrame - r.CFrame.Position
+					r.CFrame = CFrame.new(want) * rot2
+					r.AssemblyLinearVelocity = target
+				end)
+			end
+			M.AntiFlyPro.expected = want
+		end)
+		M.AntiFlyPro.conns[#M.AntiFlyPro.conns + 1] = M.RunService.Heartbeat:Connect(function()
+			if not M.AntiFlyPro.active then return end
+			local _, h, r = M.GetCharacter(M.LocalPlayer)
+			if not r then return end
+			pcall(function()
+				r:SetNetworkOwner(M.LocalPlayer)
+				local exp = M.AntiFlyPro.expected
+				if exp and (r.Position - exp).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
+					local rot3 = r.CFrame - r.CFrame.Position
+					r.CFrame = CFrame.new(exp) * rot3
+				end
+				if h then
+					h.PlatformStand = false
+					h.Sit = false
+					h.AutoRotate = false
+				end
+			end)
+		end)
+	end
+	function M.stopAntiFlyPro()
+		M.AntiFlyPro = M.AntiFlyPro or { conns = {} }
+		M.AntiFlyPro.active = false
+		for _, c in ipairs(M.AntiFlyPro.conns or {}) do pcall(function() c:Disconnect() end) end
+		M.AntiFlyPro.conns = {}
+		M.PlayerConfig.flyProEnabled = false
+	end
+	function M.antiFlyMove(_, dt)
 	if not M.AntiFly.active then return end
 	local _, hum, root = M.GetCharacter(M.LocalPlayer)
 	if not root or not hum or hum.Health <= 0 then return end
@@ -6253,6 +6330,8 @@ end
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-05 21:24", Title = "进阶防回拉", Desc = "飞行页新增进阶防回拉：速度+位置双写、抢占所有权、拉回即纠正", Image = "shield", ImageSize = 24 },
+
     { Time = "12-05 21:21", Title = "防回拉改V3", Desc = "防回拉飞行改成 V3 视角控制 + 速度驱动，仍保留拉回检测", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 21:18", Title = "彩虹与版本", Desc = "标题彩虹默认关（可开关）；不再强弹救援面板；信息页加读取当前版本", Image = "star", ImageSize = 24 },
@@ -8747,6 +8826,14 @@ local announcements = {
 				else
 					M.stopAntiFly()
 				end
+			end
+		})
+		Flight:Toggle({
+			Title = "进阶防回拉",
+			Desc = "比普通防回拉更硬：速度+位置双写、抢占网络所有权、拉回即纠正（成功率更高）",
+			Default = M.PlayerConfig.flyProEnabled or false,
+			Callback = function(v)
+				if v then M.startAntiFlyPro() else M.stopAntiFlyPro() end
 			end
 		})
 		Flight:Slider({
