@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.184"
+M.VERSION = "v.LFG.0.1.185"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3730,6 +3730,50 @@ function M.showLogViewer(titleText, bodyText)
 	end)
 end
 
+-- 视角转移：把镜头切到目标玩家的第一人称
+M.Spec = { enabled = false, target = nil, conn = nil, oldType = nil, oldSubject = nil }
+function M.startSpectate(player)
+	M.stopSpectate()
+	local cam = workspace.CurrentCamera
+	if not cam or not player then return end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	M.Spec.enabled = true
+	M.Spec.target = player
+	pcall(function()
+		M.Spec.oldType = cam.CameraType
+		M.Spec.oldSubject = cam.CameraSubject
+	end)
+	cam.CameraType = Enum.CameraType.Scriptable
+	M.Spec.conn = M.RunService.RenderStepped:Connect(function()
+		if not M.Spec.enabled then return end
+		local p = M.Spec.target
+		local c = p and p.Character
+		local h = c and c:FindFirstChild("Head")
+		if not h then
+			-- 目标没了就自动退出
+			M.stopSpectate()
+			return
+		end
+		pcall(function()
+			cam.CFrame = h.CFrame * CFrame.new(0, 0.1, 0.6) * CFrame.Angles(0, math.pi, 0)
+		end)
+	end)
+end
+function M.stopSpectate()
+	M.Spec.enabled = false
+	M.Spec.target = nil
+	if M.Spec.conn then pcall(function() M.Spec.conn:Disconnect() end); M.Spec.conn = nil end
+	pcall(function()
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam.CameraType = M.Spec.oldType or Enum.CameraType.Custom
+			if M.Spec.oldSubject then cam.CameraSubject = M.Spec.oldSubject end
+		end
+	end)
+end
+
 function M.espDebug()
 	local n = 0
 	for _ in pairs(M.ESP.trackers or {}) do n = n + 1 end
@@ -3891,10 +3935,17 @@ M.RunService.Heartbeat:Connect(function(dt)
 			local isFriend = false
 			pcall(function() isFriend = M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) or false end)
 			local color
-			if isFriend then
-				color = Color3.fromRGB(120, 240, 140)   -- 好友：绿
+			local teamColor = nil
+			pcall(function()
+				if player.Team and player.Team.TeamColor then teamColor = player.Team.TeamColor.Color end
+				if not teamColor and player.TeamColor then teamColor = player.TeamColor.Color end
+			end)
+			if M.ESP.teamColor ~= false and teamColor then
+				color = teamColor                          -- 按队伍上色
+			elseif isFriend then
+				color = Color3.fromRGB(120, 240, 140)      -- 好友：绿
 			else
-				color = Color3.fromRGB(255, 70, 70)     -- 敌人：红
+				color = Color3.fromRGB(255, 70, 70)        -- 敌人：红
 			end
 			local teamName = fug and "逃犯" or M.TeamNames[team] or (team or "未知")
 			local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
@@ -3903,7 +3954,15 @@ M.RunService.Heartbeat:Connect(function(dt)
 				t.bill.Enabled = M.ESP.name or M.ESP.distance or M.ESP.health
 				local n = t.nameLabel
 				local inf = t.infoLabel
-				if n then n.Text = player.DisplayName; n.TextColor3=color; n.Visible=M.ESP.name end
+				if n then
+					local prefix = ""
+					if M.ESP.showTeam ~= false and teamName and teamName ~= "" and teamName ~= "未知" then
+						prefix = "[" .. tostring(teamName) .. "] "
+					end
+					n.Text = prefix .. player.DisplayName
+					n.TextColor3 = color
+					n.Visible = M.ESP.name
+				end
 				if inf then
 					local parts={}
 					if M.ESP.distance then parts[#parts+1]=distance.."m" end
@@ -6858,6 +6917,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-06 14:28", Title = "视角转移与队伍配色", Desc = "新增视角转移（看最近玩家）、按队伍上色、显示队伍名", Image = "video", ImageSize = 24 },
+
     { Time = "12-06 00:07", Title = "飞行页整理+防回拉优化", Desc = "飞行/防回拉/悬浮窗三块分开；防回拉悬浮窗加进阶按钮；回拉改比例拉回更平顺", Image = "move", ImageSize = 24 },
 
     { Time = "12-05 22:59", Title = "方框跟随", Desc = "方框改成焊在角色上的代理部件，物理层每帧跟随不落后", Image = "move", ImageSize = 24 },
@@ -9525,6 +9586,51 @@ local announcements = {
 			Locked = false
 		})
 		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
+		Visual:Toggle({
+			Title = "按队伍上色",
+			Desc = "不同队伍不同颜色（关掉则敌人红/好友绿）",
+			Default = M.ESP.teamColor ~= false,
+			Callback = function(v) M.ESP.teamColor = v and true or false end
+		})
+		Visual:Toggle({
+			Title = "显示队伍名",
+			Desc = "名字前加 [队伍]",
+			Default = M.ESP.showTeam ~= false,
+			Callback = function(v) M.ESP.showTeam = v and true or false end
+		})
+		Visual:Button({
+			Title = "视角转移（看某个人）",
+			Desc = "点开后自动选最近的其他玩家，可从他的视角看",
+			Icon = "video",
+			Callback = function()
+				pcall(function()
+					if M.Spec and M.Spec.enabled then
+						M.stopSpectate()
+						M.WindUI:Notify({Title = "视角", Content = "已恢复自己视角", Duration = 3})
+						return
+					end
+					local best, bestD = nil, math.huge
+					local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
+					for _, pl in ipairs(M.Players:GetPlayers()) do
+						if pl ~= M.LocalPlayer and pl.Character then
+							local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
+							if hrp and myRoot then
+								local d = (hrp.Position - myRoot.Position).Magnitude
+								if d < bestD then best, bestD = pl, d end
+							elseif hrp then
+								best = pl
+							end
+						end
+					end
+					if not best then
+						M.WindUI:Notify({Title = "视角", Content = "场上没有其他玩家", Duration = 3})
+						return
+					end
+					M.startSpectate(best)
+					M.WindUI:Notify({Title = "视角转移", Content = "正在看 " .. best.DisplayName .. "（再点一次返回）", Duration = 4})
+				end)
+			end
+		})
 		Visual:Button({
 			Title = "关闭透视",
 			Desc = "总开关关掉并清掉所有方框/名字",
