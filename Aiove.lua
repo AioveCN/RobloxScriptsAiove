@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.186"
+M.VERSION = "v.LFG.0.1.188"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3933,6 +3933,130 @@ function M.dumpGameScripts()
 	return n, fail
 end
 
+-- 快捷键绑定（参考 VAPE Bind 的思路，自写简版）
+M.binds = M.binds or {}
+function M.bindKey(action, code)
+	M.binds[action] = code
+	pcall(M.saveProfile)
+end
+function M.startBinds()
+	if M.__bindsStarted then return end
+	M.__bindsStarted = true
+	local UIS = game:GetService("UserInputService")
+	UIS.InputBegan:Connect(function(input, gp)
+		if gp then return end
+		if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		local code = input.KeyCode
+		if not code then return end
+		for action, bound in pairs(M.binds or {}) do
+			if bound == code then
+				pcall(function()
+					if action == "飞行" then
+						M.PlayerConfig.flyEnabled = not M.PlayerConfig.flyEnabled
+						if M.PlayerConfig.flyEnabled then M.startPlayerFly() else M.stopPlayerFly() end
+					elseif action == "透视" then
+						M.ESP.enabled = not M.ESP.enabled
+						if M.ESP.enabled then M.refreshESP() else
+							for p in pairs(M.ESP.trackers or {}) do M.removeESP(p) end
+							M.ESP.trackers = {}
+						end
+					elseif action == "穿墙" then
+						M.PlayerConfig.noclip = not M.PlayerConfig.noclip
+						if M.PlayerConfig.noclip then M.startNoclip() else M.stopNoclip() end
+					elseif action == "悬浮窗" then
+						M.UniPanel = M.UniPanel or {}
+						M.UniPanel.shown = not M.UniPanel.shown
+						if M.UniPanel.shown then M.createUniPanel() else M.destroyUniPanel() end
+					end
+				end)
+			end
+		end
+	end)
+end
+
+-- ESP 自定义颜色
+function M.setEspColor(r, g, b)
+	M.ESP.customColor = Color3.fromRGB(r, g, b)
+	M.ESP.teamColor = false
+end
+
+-- 通用自动点击（按界面文字匹配，参考 rob 投喂源 的 VIM 点按思路）
+M.AutoTap = { on = false, patterns = {}, conns = {}, seen = {}, hit = {} }
+local function vimTap(x, y)
+	local VIM = game:GetService("VirtualInputManager")
+	local ok = pcall(function()
+		VIM:SendTouchEvent(0, Vector2.new(x, y), true, game)
+		task.wait(0.04)
+		VIM:SendTouchEvent(0, Vector2.new(x, y), false, game)
+	end)
+	if ok then return true end
+	ok = pcall(function()
+		VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
+		task.wait(0.04)
+		VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+	end)
+	if ok then return true end
+	pcall(function() if type(mouse1click) == "function" then mouse1click(x, y) end end)
+	return false
+end
+function M.autoTapSetText(txt)
+	M.AutoTap.patterns = {}
+	for part in tostring(txt or ""):gmatch("[^,，%s]+") do
+		if #part >= 1 then table.insert(M.AutoTap.patterns, part) end
+	end
+end
+function M.autoTapCheck(obj)
+	if not M.AutoTap.on then return end
+	if not obj or not obj.Parent then return end
+	local okv = pcall(function() return obj.Visible end)
+	if okv and obj.Visible == false then return end
+	local ok, val = pcall(function() return obj.Text end)
+	if not ok or type(val) ~= "string" or val == "" then return end
+	for _, pat in ipairs(M.AutoTap.patterns) do
+		if string.find(val, pat, 1, true) then
+			local pos = obj.AbsolutePosition + obj.AbsoluteSize / 2
+			if pos.X > 0 and pos.Y > 0 then
+				pcall(vimTap, pos.X, pos.Y)
+				M.AutoTap.hit.count = (M.AutoTap.hit.count or 0) + 1
+			end
+			return
+		end
+	end
+end
+function M.autoTapStart()
+	M.autoTapStop()
+	M.AutoTap.on = true
+	local function reg(obj)
+		if not (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then return end
+		if M.AutoTap.seen[obj] then return end
+		M.AutoTap.seen[obj] = true
+		table.insert(M.AutoTap.conns, obj:GetPropertyChangedSignal("Text"):Connect(function()
+			pcall(M.autoTapCheck, obj)
+		end))
+	end
+	pcall(function()
+		for _, obj in ipairs(game:GetDescendants()) do reg(obj) end
+	end)
+	table.insert(M.AutoTap.conns, game.DescendantAdded:Connect(function(obj)
+		pcall(reg, obj)
+	end))
+	M.AutoTap.loopConn = M.RunService.Heartbeat:Connect(function()
+		if not M.AutoTap.on then return end
+		pcall(function()
+			for obj in pairs(M.AutoTap.seen) do
+				if not obj.Parent then M.AutoTap.seen[obj] = nil else M.autoTapCheck(obj) end
+			end
+		end)
+	end)
+end
+function M.autoTapStop()
+	M.AutoTap.on = false
+	for _, c in ipairs(M.AutoTap.conns) do pcall(function() c:Disconnect() end) end
+	M.AutoTap.conns = {}
+	M.AutoTap.seen = {}
+	if M.AutoTap.loopConn then pcall(function() M.AutoTap.loopConn:Disconnect() end); M.AutoTap.loopConn = nil end
+end
+
 function M.espDebug()
 	local n = 0
 	for _ in pairs(M.ESP.trackers or {}) do n = n + 1 end
@@ -4099,7 +4223,9 @@ M.RunService.Heartbeat:Connect(function(dt)
 				if player.Team and player.Team.TeamColor then teamColor = player.Team.TeamColor.Color end
 				if not teamColor and player.TeamColor then teamColor = player.TeamColor.Color end
 			end)
-			if M.ESP.teamColor ~= false and teamColor then
+			if M.ESP.customColor then
+				color = M.ESP.customColor
+			elseif M.ESP.teamColor ~= false and teamColor then
 				color = teamColor                          -- 按队伍上色
 			elseif isFriend then
 				color = Color3.fromRGB(120, 240, 140)      -- 好友：绿
@@ -7076,6 +7202,10 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:25", Title = "自动点击上线", Desc = "借鉴 rob 投喂源：按界面文字自动点击（VIM 触摸，兼容鼠标兜底）", Image = "mouse-pointer-click", ImageSize = 24 },
+
+    { Time = "12-11 21:21", Title = "借鉴源码：颜色与快捷键", Desc = "新增透视自定义颜色(RGB)、快捷键系统；提取 VAPE UI 与恐脚本源码备查", Image = "palette", ImageSize = 24 },
+
     { Time = "12-11 21:03", Title = "工具页上线", Desc = "借鉴外部源码新增：低画质模式、小地图、导出游戏脚本", Image = "wrench", ImageSize = 24 },
 
     { Time = "12-06 14:28", Title = "视角转移与队伍配色", Desc = "新增视角转移（看最近玩家）、按队伍上色、显示队伍名", Image = "video", ImageSize = 24 },
@@ -11330,6 +11460,67 @@ local announcements = {
 						if v then M.minimapStart() else M.minimapStop() end
 					end
 				})
+				TS:Toggle({
+					Title = "自动点击（按文字）",
+					Desc = "界面上出现包含指定文字的按钮就自动点它，比如 +20 / 领取 / 投喂",
+					Default = false,
+					Callback = function(v)
+						if v then
+							if #(M.AutoTap.patterns or {}) == 0 then M.autoTapSetText("+20,领取,投喂,CLAIM") end
+							M.autoTapStart()
+							pcall(function() M.WindUI:Notify({Title="自动点击", Content="已开始匹配：" .. table.concat(M.AutoTap.patterns, " / "), Duration=4}) end)
+						else
+							M.autoTapStop()
+						end
+					end
+				})
+				TS:Input({
+					Title = "自动点击关键词",
+					Desc = "多个用逗号分隔",
+					Placeholder = "+20,领取,投喂",
+					Value = "",
+					Callback = function(txt)
+						M.autoTapSetText(txt)
+						pcall(function() M.WindUI:Notify({Title="自动点击", Content="关键词：" .. table.concat(M.AutoTap.patterns, " / "), Duration=3}) end)
+					end
+				})
+				TS:Slider({
+					Title = "透视颜色 R",
+					Value = {Min = 0, Max = 255, Default = 255},
+					Step = 1,
+					Callback = function(v)
+						M.__cR = v
+						M.setEspColor(v, M.__cG or 70, M.__cB or 70)
+					end
+				})
+				TS:Slider({
+					Title = "透视颜色 G",
+					Value = {Min = 0, Max = 255, Default = 70},
+					Step = 1,
+					Callback = function(v)
+						M.__cG = v
+						M.setEspColor(M.__cR or 255, v, M.__cB or 70)
+					end
+				})
+				TS:Slider({
+					Title = "透视颜色 B",
+					Value = {Min = 0, Max = 255, Default = 70},
+					Step = 1,
+					Callback = function(v)
+						M.__cB = v
+						M.setEspColor(M.__cR or 255, M.__cG or 70, v)
+					end
+				})
+				TS:Button({
+					Title = "恢复队伍配色",
+					Desc = "取消自定义颜色，回到按队伍/敌友上色",
+					Icon = "rotate-ccw",
+					Callback = function()
+						M.ESP.customColor = nil
+						M.ESP.teamColor = true
+						pcall(function() M.WindUI:Notify({Title="透视", Content="已恢复队伍配色", Duration=3}) end)
+					end
+				})
 				TS:Button({
 					Title = "导出游戏脚本",
 					Desc = "把地图里的 LocalScript/ModuleScript 源码写到 AioveDump 文件夹",
@@ -12452,6 +12643,7 @@ end)
 pcall(M.resetRuntimeFeatures)
 if M.settings.showSplash ~= false then pcall(M.splashShow) end
 pcall(M.trackLaunch)   -- 启动计数（静默，失败不影响）
+pcall(function() if M.startBinds then M.startBinds() end end)
 task.wait(0.05)   -- 让这一帧先把引导页画出来
 if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
 pcall(M.splashStep, 12, "正在准备…")
