@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.2"
+M.VERSION = "1.2.3"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7220,6 +7220,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:46", Title = "精简飞行飞车", Desc = "飞行页防回拉合并成一个下拉、高级选项收折叠；飞车去掉版本选择", Image = "minimize-2", ImageSize = 24 },
+
     { Time = "12-11 21:44", Title = "版本检查修正", Desc = "检查更新改为数值比较，并自动清洗线上版本文件格式", Image = "refresh-cw", ImageSize = 24 },
 
     { Time = "12-11 21:43", Title = "版本规则升级", Desc = "版本改为 X.Y.Z：末位 0-9 循环，满10进一位（当前 1.2.0）", Image = "tag", ImageSize = 24 },
@@ -9828,13 +9830,14 @@ local announcements = {
 				end
 			end
 		})
-		Flight:Toggle({
+		local Adv = FlightTab:Section({ Title = "高级选项", Icon = "settings", Opened = false })
+		Adv:Toggle({
 			Title = "低速平滑飞行（防拉回）",
 			Desc = "把速度压到 120 以内并做平滑插值，服务器看到的是连续小步移动，不容易被拉回",
 			Default = M.PlayerConfig.flySmooth,
 			Callback = function(v) M.PlayerConfig.flySmooth = v end
 		})
-		Flight:Toggle({
+		Adv:Toggle({
 			Title = "按镜头方向飞（自定义控制兼容）",
 			Desc = "游戏换了控制模块、摇杆读不到时打开，抬头就往前飞",
 			Default = M.PlayerConfig.flyByCamera,
@@ -9849,14 +9852,6 @@ local announcements = {
 			Callback = function(v)
 				M.PlayerConfig.flyAntiSpeed = math.clamp(v, 10, 400)
 				pcall(M.saveProfile)
-			end
-		})
-		Flight:Toggle({
-			Title = "进阶防回拉",
-			Desc = "比普通防回拉更硬：速度+位置双写、抢占网络所有权、拉回即纠正（成功率更高）",
-			Default = M.PlayerConfig.flyProEnabled or false,
-			Callback = function(v)
-				if v then M.startAntiFlyPro() else M.stopAntiFlyPro() end
 			end
 		})
 		Flight:Paragraph({
@@ -9881,15 +9876,23 @@ local announcements = {
 				if v then M.createAntiFlyPanel() else M.destroyAntiFlyPanel() end
 			end
 		})
-		antiFlyToggle = Flight:Toggle({
-			Title = "飞行（防回拉）",
-			Default = M.PlayerConfig.flyAntiEnabled,
+		antiFlyToggle = Flight:Dropdown({
+			Title = "防回拉模式",
+			Desc = "关闭 / 普通 / 进阶（进阶更硬，风险也更高）",
+			Values = { "关闭", "普通", "进阶" },
+			Value = (M.PlayerConfig.flyProEnabled and "进阶") or (M.PlayerConfig.flyAntiEnabled and "普通") or "关闭",
 			Callback = function(v)
-				if v then
-					M.startAntiFly()
-				else
-					M.stopAntiFly()
-				end
+				pcall(function()
+					if v == "进阶" then
+						M.startAntiFlyPro()
+					elseif v == "普通" then
+						if M.stopAntiFlyPro then M.stopAntiFlyPro() end
+						M.startAntiFly()
+					else
+						if M.stopAntiFlyPro then M.stopAntiFlyPro() end
+						M.stopAntiFly()
+					end
+				end)
 			end
 		})
 		Flight:Toggle({
