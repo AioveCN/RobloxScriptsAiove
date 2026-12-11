@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.3.5"
+M.VERSION = "1.3.6"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -1430,7 +1430,55 @@ function M.AC.Enable(on)
 		M.AC.HideGuis(false)
 	end
 end
-M.AirWalk = { enabled = false, conn = nil, floorY = nil }
+M.AntiRagdoll = { enabled = false, conns = {}, charConn = nil }
+function M.AntiRagdoll.apply()
+	local _, hum, root = M.GetCharacter(M.LocalPlayer)
+	if not hum then return end
+	pcall(function()
+		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Physics, false)
+		hum.BreakJointsOnDeath = false
+	end)
+	if not M.AntiRagdoll.stateConn then
+		M.AntiRagdoll.stateConn = hum.StateChanged:Connect(function(_, new)
+			if not M.AntiRagdoll.enabled then return end
+			if new == Enum.HumanoidStateType.Ragdoll
+				or new == Enum.HumanoidStateType.FallingDown
+				or new == Enum.HumanoidStateType.Physics then
+				pcall(function()
+					hum:ChangeState(Enum.HumanoidStateType.Running)
+					if hum.PlatformStand then hum.PlatformStand = false end
+					if hum.Sit then hum.Sit = false end
+				end)
+			end
+		end)
+	end
+end
+function M.AntiRagdoll.start()
+	M.AntiRagdoll.enabled = true
+	M.AntiRagdoll.apply()
+	if not M.AntiRagdoll.charConn then
+		M.AntiRagdoll.charConn = M.LocalPlayer.CharacterAdded:Connect(function()
+			task.wait(0.6)
+			if M.AntiRagdoll.enabled then M.AntiRagdoll.apply() end
+		end)
+	end
+end
+function M.AntiRagdoll.stop()
+	M.AntiRagdoll.enabled = false
+	if M.AntiRagdoll.stateConn then pcall(function() M.AntiRagdoll.stateConn:Disconnect() end); M.AntiRagdoll.stateConn = nil end
+	if M.AntiRagdoll.charConn then pcall(function() M.AntiRagdoll.charConn:Disconnect() end); M.AntiRagdoll.charConn = nil end
+	pcall(function()
+		local _, hum = M.GetCharacter(M.LocalPlayer)
+		if hum then
+			hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
+		end
+	end)
+end
+M.AirWalk = { enabled = false, conn = nil, floorY = nil }M.AirWalk = { enabled = false, conn = nil, floorY = nil }
 function M.stopAirWalk()
 	M.AirWalk.enabled = false
 	if M.AirWalk.conn then
@@ -7253,8 +7301,9 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
-    { Time = "12-11 23:23", Title = "清理死代码hook", Desc = "删除未使用的免摔伤/战斗拦截 hook，脚本默认完全不碰 metatable", Image = "shield-off", ImageSize = 24 },
+    { Time = "12-11 23:25", Title = "通用加防布娃娃", Desc = "新增防布娃娃：禁止 Ragdoll/Physics 状态并自动拉回站立", Image = "person-standing", ImageSize = 24 },
 
+    { Time = "12-11 23:23", Title = "清理死代码hook", Desc = "删除未使用的免摔伤/战斗拦截 hook，脚本默认完全不碰 metatable", Image = "shield-off", ImageSize = 24 },
     { Time = "12-11 23:20", Title = "去掉无条件hook", Desc = "启动不再改写 metatable（Byfron 最敏感点），hook 类功能需手动解锁", Image = "shield-off", ImageSize = 24 },
     { Time = "12-11 23:17", Title = "版本更新归到信息页", Desc = "检查更新/当前版本统一放信息页，扩展到只剩启动与维护", Image = "info", ImageSize = 24 },
     { Time = "12-11 23:16", Title = "UI设置瘦身", Desc = "18 项启动/维护开关移到扩展页「启动与维护」", Image = "layers", ImageSize = 24 },
@@ -8240,6 +8289,14 @@ local announcements = {
 			Locked = false
 		})
 		local BodySection = GeneralTab:Section({Title = "人物与视角", Icon = "user", Opened = false})
+		BodySection:Toggle({
+			Title = "防布娃娃",
+			Desc = "被撞/被击退时不进入瘫痪/物理状态，保持可控",
+			Default = false,
+			Callback = function(v)
+				if v then M.AntiRagdoll.start() else M.AntiRagdoll.stop() end
+			end
+		})
 		BodySection:Slider({
 			Title = "人物隐身（本地）",
 			Desc = "只在自己屏幕上把自己变透明",
