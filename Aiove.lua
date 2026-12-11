@@ -3250,6 +3250,16 @@ function M.SilentAim.install()
 	return okAll
 end
 function M.SilentAim.setEnabled(on)
+	if on and (M.settings and M.settings.blockHooks ~= false) then
+		pcall(function()
+			M.WindUI:Notify({
+				Title = "静默自瞄已停用",
+				Content = "hook 类功能会触发 Byfron 检测（BAC 系列封禁）。如需使用，请先在 UI设置 打开「允许 hook 类功能」。",
+				Duration = 8,
+			})
+		end)
+		return
+	end
 	M.SilentAim.enabled = on and true or false
 	if M.SilentAim.enabled then
 		local ok = M.SilentAim.install()
@@ -7279,7 +7289,6 @@ end
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
     { Time = "12-11 23:10", Title = "启动防护加强", Desc = "所有GUI改用随机名、启动加随机抖动，降低特征匹配", Image = "shield-check", ImageSize = 24 },
-
     { Time = "12-11 23:07", Title = "辅助显示默认关", Desc = "自瞄的FOV/准心/追踪线/预判/锁朝向一律默认关，FPS分区默认折叠", Image = "eye-off", ImageSize = 24 },
     { Time = "12-11 23:01", Title = "静默自瞄", Desc = "新增静默自瞄（hook 鼠标命中点/射线），自瞄加近战锁朝向；瘦身到 588KB", Image = "crosshair", ImageSize = 24 },
     { Time = "12-11 22:57", Title = "自瞄支持刀战", Desc = "自瞄新增近战锁朝向：同时转动角色，刀战/决斗服务器可用", Image = "crosshair", ImageSize = 24 },
@@ -7905,6 +7914,22 @@ local announcements = {
 				if M.mainWindow then M.mainWindow:Destroy() end
 				M.mainWindow = nil
 				if M.WindUI then M.createMainWindow() end
+			end)
+		end
+	})
+	SettingsSection:Toggle({
+		Title = "允许 hook 类功能（高风险）",
+		Desc = "静默自瞄需要改写 metatable；这类操作正是 Byfron 检测的重点，默认禁止",
+		Default = (M.settings and M.settings.blockHooks == false),
+		Callback = function(v)
+			M.settings.blockHooks = not v
+			pcall(M.saveProfile)
+			pcall(function()
+				M.WindUI:Notify({
+					Title = "hook 类功能",
+					Content = v and "已允许（自己承担风险）" or "已禁止（推荐）",
+					Duration = 4,
+				})
 			end)
 		end
 	})
