@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.5"
+M.VERSION = "1.2.6"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7257,6 +7257,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 22:34", Title = "左栏合并", Desc = "飞行/移动提前创建，与飞车/传送/原地复活连成一块", Image = "layout-list", ImageSize = 24 },
+
     { Time = "12-11 22:32", Title = "低风险模式+标点并入传送", Desc = "新增低风险模式；标点传送并入传送页；防止严格反作弊图被封", Image = "shield-alert", ImageSize = 24 },
 
     { Time = "12-11 21:49", Title = "全面精简", Desc = "绕过反作弊加「防护强度」三档；其余次级分区默认折叠", Image = "minimize-2", ImageSize = 24 },
@@ -9195,6 +9197,9 @@ local announcements = {
 		M.saveProfile()
 	end
 		pcall(function() M.mainWindow:Divider() end)
+		-- 飞行/移动 提前建，保证左栏「飞行 移动 飞车 传送 原地复活」连成一块
+		M.FlightTab = M.FlightTab or M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
+		M.MoveTab = M.MoveTab or M.mainWindow:Tab({Title = "移动", Icon = "move", Locked = false})
 		local VehicleTab = M.mainWindow:Tab({Title = "飞车", Icon = "car", Locked = false})
 		local VehicleSection = VehicleTab:Section({Title = "飞车", Icon = "car", Opened = true})
 		VehicleSection:Dropdown({
@@ -9751,10 +9756,10 @@ local announcements = {
 		pcall(M.logErr, "通用页", __gerr)
 	end
 	local function __buildRestTabs()
-		local FlightTab = M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
+		local FlightTab = M.FlightTab or M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
 		local antiFlyToggle
 		local Flight = FlightTab:Section({Title = "飞行", Icon = "zap", Opened = true})
-		local MoveTab = M.mainWindow:Tab({Title = "移动", Icon = "move", Locked = false})
+		local MoveTab = M.MoveTab or M.mainWindow:Tab({Title = "移动", Icon = "move", Locked = false})
 		local Movement = MoveTab:Section({Title = "移动", Icon = "move", Opened = true})
 		noclipToggle = Movement:Toggle({
 			Title = "穿墙",
