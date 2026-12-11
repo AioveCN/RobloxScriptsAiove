@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.188"
+M.VERSION = "v.LFG.0.1.189"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7202,6 +7202,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:37", Title = "传送独立成栏", Desc = "传送与定位移到左栏独立标签；关闭透视提示改为已关闭", Image = "map-pin", ImageSize = 24 },
+
     { Time = "12-11 21:25", Title = "自动点击上线", Desc = "借鉴 rob 投喂源：按界面文字自动点击（VIM 触摸，兼容鼠标兜底）", Image = "mouse-pointer-click", ImageSize = 24 },
 
     { Time = "12-11 21:21", Title = "借鉴源码：颜色与快捷键", Desc = "新增透视自定义颜色(RGB)、快捷键系统；提取 VAPE UI 与恐脚本源码备查", Image = "palette", ImageSize = 24 },
@@ -9373,7 +9375,9 @@ local announcements = {
 				if M.FastInteractConfig.enabled then M.setFastInteract(true, M.FastInteractConfig.distance, v) end
 			end
 		})
-		local TeleportTools = GeneralTab:Section({Title = "传送", Icon = "map-pin", Opened = false})
+		-- 传送单独一栏（放到飞车/原地复活旁边）
+		local TeleportTab = M.mainWindow:Tab({Title = "传送", Icon = "map-pin", Locked = false})
+		local TeleportTools = TeleportTab:Section({Title = "传送与定位", Icon = "map-pin", Opened = true})
 		local TeleportTargetDropdown = TeleportTools:Dropdown({
 			Title = "选择玩家",
 			Values = (function()
@@ -9932,7 +9936,7 @@ local announcements = {
 					for p in pairs(M.ESP.trackers or {}) do M.removeESP(p) end
 					M.ESP.trackers = {}
 					M.__espSweep = 0
-					M.WindUI:Notify({Title = "透视", Content = M.espDebug(), Duration = 5})
+					M.WindUI:Notify({Title = "透视", Content = "已关闭所有透视", Duration = 4})
 				end)
 			end
 		})
