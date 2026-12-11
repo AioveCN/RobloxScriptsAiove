@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.6"
+M.VERSION = "1.2.7"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7257,6 +7257,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 22:37", Title = "FPS并入玩法块", Desc = "FPS 页提前创建，与飞行/移动/飞车/传送/原地复活连在一起", Image = "layout-list", ImageSize = 24 },
+
     { Time = "12-11 22:34", Title = "左栏合并", Desc = "飞行/移动提前创建，与飞车/传送/原地复活连成一块", Image = "layout-list", ImageSize = 24 },
 
     { Time = "12-11 22:32", Title = "低风险模式+标点并入传送", Desc = "新增低风险模式；标点传送并入传送页；防止严格反作弊图被封", Image = "shield-alert", ImageSize = 24 },
@@ -9200,6 +9202,7 @@ local announcements = {
 		-- 飞行/移动 提前建，保证左栏「飞行 移动 飞车 传送 原地复活」连成一块
 		M.FlightTab = M.FlightTab or M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
 		M.MoveTab = M.MoveTab or M.mainWindow:Tab({Title = "移动", Icon = "move", Locked = false})
+		M.FPSTab = M.FPSTab or M.mainWindow:Tab({Title = "FPS", Icon = "crosshair", Locked = false})
 		local VehicleTab = M.mainWindow:Tab({Title = "飞车", Icon = "car", Locked = false})
 		local VehicleSection = VehicleTab:Section({Title = "飞车", Icon = "car", Opened = true})
 		VehicleSection:Dropdown({
@@ -9979,7 +9982,7 @@ local announcements = {
 			Title = "飞行版本说明",
 			Desc = "V1：摇杆控制方向＋悬浮面板控制上升/下降。\nV2：完全使用手机摇杆，镜头俯仰控制上升/下降；可选飞行 V2 悬浮窗。"
 		})
-		local FPSTab = M.mainWindow:Tab({
+		local FPSTab = M.FPSTab or M.mainWindow:Tab({
 			Title = "FPS",
 			Icon = "crosshair",
 			Locked = false
