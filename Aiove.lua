@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.4"
+M.VERSION = "1.2.5"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -466,7 +466,44 @@ end
 		return 0
 	end
 
-	function M.checkUpdate()
+	-- 低风险模式：关掉最容易被行为检测抓的功能，只留"看着能用"的部分
+function M.applyLowRisk(on)
+	if on then
+		pcall(function()
+			-- 速度类：压到阈值内
+			M.PlayerConfig.flySpeed = math.min(tonumber(M.PlayerConfig.flySpeed) or 30, 120)
+			M.PlayerConfig.flyAntiSpeed = math.min(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 120)
+			M.PlayerConfig.walkSpeed = math.min(tonumber(M.PlayerConfig.walkSpeed) or 200, 120)
+			-- 高风险功能：直接关
+			if M.stopAntiFlyPro then M.stopAntiFlyPro() end
+			if M.stopAntiFly then M.stopAntiFly() end
+			if M.stopStick then M.stopStick() end
+			if M.stopPlayerFly then M.stopPlayerFly() end
+			if M.stopWalkLoop then M.stopWalkLoop() end
+			if M.AutoAtk then M.AutoAtk.enabled = false end
+			if M.HitboxConfig then M.HitboxConfig.active = false end
+			if M.AimConfig then M.AimConfig.enabled = false end
+			if M.God then M.God.enabled = false end
+			if M.Ultra then M.Ultra.enabled = false end
+			if M.GeneralPull then M.GeneralPull.enabled = false end
+			-- 只保 ESP（纯客户端渲染）
+			M.settings.lowRisk = true
+		end)
+		pcall(function()
+			M.WindUI:Notify({
+				Title = "低风险模式",
+				Content = "已关闭飞行/防回拉/传送吸引/自瞄/锁血/碰撞箱，速度压到 120 内；只保留透视。",
+				Duration = 6,
+			})
+		end)
+	else
+		M.settings.lowRisk = false
+		pcall(function() M.WindUI:Notify({Title="低风险模式", Content="已关闭", Duration=3}) end)
+	end
+	pcall(M.saveProfile)
+end
+
+function M.checkUpdate()
 		local cur = tostring(M.VERSION or "?")
 		local remote, why = M.getRemoteVersion()
 		if not remote then
@@ -7220,6 +7257,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 22:32", Title = "低风险模式+标点并入传送", Desc = "新增低风险模式；标点传送并入传送页；防止严格反作弊图被封", Image = "shield-alert", ImageSize = 24 },
+
     { Time = "12-11 21:49", Title = "全面精简", Desc = "绕过反作弊加「防护强度」三档；其余次级分区默认折叠", Image = "minimize-2", ImageSize = 24 },
 
     { Time = "12-11 21:46", Title = "精简飞行飞车", Desc = "飞行页防回拉合并成一个下拉、高级选项收折叠；飞车去掉版本选择", Image = "minimize-2", ImageSize = 24 },
@@ -7884,6 +7923,12 @@ local announcements = {
 				if M.WindUI then M.createMainWindow() end
 			end)
 		end
+	})
+	SettingsSection:Toggle({
+		Title = "低风险模式",
+		Desc = "严格反作弊的图（如喂养黑洞）开了它就只留透视，别用飞行/传送/自瞄",
+		Default = (M.settings and M.settings.lowRisk) and true or false,
+		Callback = function(v) pcall(M.applyLowRisk, v) end
 	})
 	SettingsSection:Button({
 		Title = "一键全部关闭",
@@ -9256,7 +9301,9 @@ local announcements = {
 			Title = "说明",
 			Desc = "复制、删除和恢复均为客户端本地操作，不修改服务器库存，也不删除服务器地图数据。"
 		})
-		local WaypointTools = GeneralTab:Section({Title = "标点传送", Icon = "map-pin", Opened = false})
+		-- 标点传送并入「传送」页
+		local TeleportTab = M.mainWindow:Tab({Title = "传送", Icon = "map-pin", Locked = false})
+		local WaypointTools = TeleportTab:Section({Title = "标点传送（存点/循环）", Icon = "map-pin", Opened = false})
 		WaypointTools:Paragraph({
 			Title = "标点传送",
 			Desc = "点击“增加标点位置”会保存当前坐标，并按增加次数依次生成：传送标点1、传送标点2、传送标点3……"
@@ -9405,8 +9452,6 @@ local announcements = {
 				if M.FastInteractConfig.enabled then M.setFastInteract(true, M.FastInteractConfig.distance, v) end
 			end
 		})
-		-- 传送单独一栏（放到飞车/原地复活旁边）
-		local TeleportTab = M.mainWindow:Tab({Title = "传送", Icon = "map-pin", Locked = false})
 		local TeleportTools = TeleportTab:Section({Title = "传送与定位", Icon = "map-pin", Opened = true})
 		local TeleportTargetDropdown = TeleportTools:Dropdown({
 			Title = "选择玩家",
