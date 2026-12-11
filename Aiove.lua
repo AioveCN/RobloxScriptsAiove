@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.7"
+M.VERSION = "1.2.8"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -483,6 +483,10 @@ function M.applyLowRisk(on)
 			if M.AutoAtk then M.AutoAtk.enabled = false end
 			if M.HitboxConfig then M.HitboxConfig.active = false end
 			if M.AimConfig then M.AimConfig.enabled = false end
+			pcall(function()
+				local _, hum = M.GetCharacter(M.LocalPlayer)
+				if hum then hum.AutoRotate = true end
+			end)
 			if M.God then M.God.enabled = false end
 			if M.Ultra then M.Ultra.enabled = false end
 			if M.GeneralPull then M.GeneralPull.enabled = false end
@@ -3174,6 +3178,7 @@ end)
 	fovThickness = 2,
 	maxDistance = 800,
 	ignoreDead = true,
+	faceTarget = true,      -- 近战锁朝向（刀战/决斗用）
 }
         M.AimFOV = M.DrawingSafe.new("Circle")
 M.AimFOV.Filled = false
@@ -3344,6 +3349,19 @@ M.RunService.RenderStepped:Connect(function(dt)
 			end
 			local targetCF = CFrame.new(camera.CFrame.Position, targetPos)
 			camera.CFrame = M.AimConfig.smoothness >= 1 and targetCF or camera.CFrame:Lerp(targetCF, M.AimConfig.smoothness)
+			-- 近战锁朝向：很多刀战图只认角色朝向，不认镜头
+			if M.AimConfig.faceTarget ~= false then
+				pcall(function()
+					local _, hum, root = M.GetCharacter(M.LocalPlayer)
+					if not root or not hum then return end
+					hum.AutoRotate = false
+					local flat = Vector3.new(targetPos.X, root.Position.Y, targetPos.Z)
+					if (flat - root.Position).Magnitude > 0.1 then
+						local want = CFrame.lookAt(root.Position, flat)
+						root.CFrame = M.AimConfig.smoothness >= 1 and want or root.CFrame:Lerp(want, M.AimConfig.smoothness)
+					end
+				end)
+			end
 		end
 	end
 end)
@@ -7257,6 +7275,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 22:57", Title = "自瞄支持刀战", Desc = "自瞄新增近战锁朝向：同时转动角色，刀战/决斗服务器可用", Image = "crosshair", ImageSize = 24 },
+
     { Time = "12-11 22:37", Title = "FPS并入玩法块", Desc = "FPS 页提前创建，与飞行/移动/飞车/传送/原地复活连在一起", Image = "layout-list", ImageSize = 24 },
 
     { Time = "12-11 22:34", Title = "左栏合并", Desc = "飞行/移动提前创建，与飞车/传送/原地复活连成一块", Image = "layout-list", ImageSize = 24 },
@@ -10317,6 +10337,7 @@ local announcements = {
 		})
 		local CombatQuick = FPSTab:Section({Title = "战斗辅助", Icon = "crosshair", Opened = false})
 		CombatQuick:Toggle({Title = "自瞄", Default = M.AimConfig.enabled, Callback = function(v) M.AimConfig.enabled = v end})
+		CombatQuick:Toggle({Title = "近战锁朝向", Desc = "刀战/决斗必开：把人转向目标，不只是转镜头", Default = M.AimConfig.faceTarget ~= false, Callback = function(v) M.AimConfig.faceTarget = v and true or false end})
 		CombatQuick:Toggle({Title = "自瞄 FOV", Default = M.AimConfig.showFov, Callback = function(v) M.AimConfig.showFov = v end})
 		CombatQuick:Toggle({Title = "队伍检测", Default = M.AimConfig.teamCheck, Callback = function(v) M.AimConfig.teamCheck = v end})
 		CombatQuick:Toggle({Title = "好友检测", Default = M.AimConfig.friendCheck, Callback = function(v) M.AimConfig.friendCheck = v end})
