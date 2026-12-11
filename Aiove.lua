@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.189"
+M.VERSION = "v.LFG.0.1.191"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6288,6 +6288,22 @@ function M.aioveSpawnWaypointMarker(slot, cf)
     M.AioveWaypoint.markers[slot] = part
     return part
 end
+-- 彻底删掉一个 WindUI 控件（不同版本方法名不一样，全都试一遍）
+function M.killUIElement(el)
+	if not el then return end
+	pcall(function() el:Destroy() end)
+	pcall(function() el:Remove() end)
+	for _, key in ipairs({ "Frame", "Object", "Instance", "Gui", "Element", "Main" }) do
+		pcall(function()
+			local inst = el[key]
+			if typeof(inst) == "Instance" then inst:Destroy() end
+		end)
+	end
+	pcall(function() el:SetVisible(false) end)
+	pcall(function() el.Visible = false end)
+	pcall(function() el:SetParent(nil) end)
+end
+
 function M.aioveClearWaypoints()
     for slot, part in pairs(M.AioveWaypoint.markers or {}) do
         pcall(function()
@@ -7202,6 +7218,10 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:41", Title = "贴合跟随", Desc = "传送页新增「贴合跟随」：每帧贴住目标，无传送后摇", Image = "user-check", ImageSize = 24 },
+
+    { Time = "12-11 21:39", Title = "清空标点彻底", Desc = "清空标点时用统一删除（Destroy/Remove/隐藏三路），不再残留传送标点按钮", Image = "trash", ImageSize = 24 },
+
     { Time = "12-11 21:37", Title = "传送独立成栏", Desc = "传送与定位移到左栏独立标签；关闭透视提示改为已关闭", Image = "map-pin", ImageSize = 24 },
 
     { Time = "12-11 21:25", Title = "自动点击上线", Desc = "借鉴 rob 投喂源：按界面文字自动点击（VIM 触摸，兼容鼠标兜底）", Image = "mouse-pointer-click", ImageSize = 24 },
@@ -9268,10 +9288,10 @@ local announcements = {
 			Callback = function()
 				M.aioveClearWaypoints()
 				for slot, btn in pairs(waypointButtons) do
-					pcall(function() btn:Destroy() end)
-					pcall(function() btn:Remove() end)
+					pcall(M.killUIElement, btn)
 					waypointButtons[slot] = nil
 				end
+				waypointButtons = {}
 				waypointNotify("已清空全部标点（含标记与格子）")
 			end
 		})
@@ -9446,6 +9466,29 @@ local announcements = {
 					pcall(function() M.WindUI:Notify({Title="传送", Content="已传送到 " .. target.Name .. " 附近", Duration=2}) end)
 				else
 					pcall(function() M.WindUI:Notify({Title="传送", Content="找不到目标玩家或目标太远未加载", Duration=2.5}) end)
+				end
+			end
+		})
+		TeleportTools:Toggle({
+			Title = "贴合跟随（贴住目标）",
+			Desc = "开启后每帧贴住选中的玩家，没有传送后摇；关掉立刻停",
+			Default = false,
+			Callback = function(v)
+				if v then
+					local name = M.TeleportPlayerConfig.targetName
+					if not name or name == "" or name == "暂无其他玩家" then
+						local pl = M.getTeleportPlayers()[1]
+						name = pl
+					end
+					if not name then
+						pcall(function() M.WindUI:Notify({Title="贴合", Content="场上没有其他玩家", Duration=3}) end)
+						return
+					end
+					M.startStick(name, M.TeleportPlayerConfig.offsetMode, M.TeleportPlayerConfig.offsetDistance)
+					pcall(function() M.WindUI:Notify({Title="贴合跟随", Content="已贴住 " .. tostring(name), Duration=3}) end)
+				else
+					M.stopStick()
+					pcall(function() M.WindUI:Notify({Title="贴合跟随", Content="已停止", Duration=2}) end)
 				end
 			end
 		})
