@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.8"
+M.VERSION = "1.2.9"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -317,7 +317,6 @@ end
 			closeBtn.TextColor3 = Color3.fromRGB(226, 232, 240)
 			closeBtn.Text = "X"
 			closeBtn.Parent = card
-			-- 左边「关闭脚本」：立即终止并销毁一切
 			local quitBtn = Instance.new("TextButton")
 			quitBtn.Size = UDim2.fromOffset(74, 24)
 			quitBtn.Position = UDim2.new(0, 8, 0, 8)
@@ -442,13 +441,11 @@ end
 			end
 		end)
 	end
-	-- 取线上版本号（文件里可能带换行/空格/日期格式，统一清洗）
 	function M.getRemoteVersion()
 		local ok, body = pcall(function()
 			return game:HttpGet("https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time()))
 		end)
 		if not ok or type(body) ~= "string" then return nil, "网络不通" end
-		local v = body:match("[%d%.]+")          -- 只取数字和点
 		if not v or v == "" then return nil, "线上版本文件格式异常（内容：" .. tostring(body:sub(1, 24)) .. "）" end
 		return v
 	end
@@ -465,16 +462,12 @@ end
 		end
 		return 0
 	end
-
-	-- 低风险模式：关掉最容易被行为检测抓的功能，只留"看着能用"的部分
 function M.applyLowRisk(on)
 	if on then
 		pcall(function()
-			-- 速度类：压到阈值内
 			M.PlayerConfig.flySpeed = math.min(tonumber(M.PlayerConfig.flySpeed) or 30, 120)
 			M.PlayerConfig.flyAntiSpeed = math.min(tonumber(M.PlayerConfig.flyAntiSpeed) or 30, 120)
 			M.PlayerConfig.walkSpeed = math.min(tonumber(M.PlayerConfig.walkSpeed) or 200, 120)
-			-- 高风险功能：直接关
 			if M.stopAntiFlyPro then M.stopAntiFlyPro() end
 			if M.stopAntiFly then M.stopAntiFly() end
 			if M.stopStick then M.stopStick() end
@@ -490,7 +483,6 @@ function M.applyLowRisk(on)
 			if M.God then M.God.enabled = false end
 			if M.Ultra then M.Ultra.enabled = false end
 			if M.GeneralPull then M.GeneralPull.enabled = false end
-			-- 只保 ESP（纯客户端渲染）
 			M.settings.lowRisk = true
 		end)
 		pcall(function()
@@ -506,7 +498,6 @@ function M.applyLowRisk(on)
 	end
 	pcall(M.saveProfile)
 end
-
 function M.checkUpdate()
 		local cur = tostring(M.VERSION or "?")
 		local remote, why = M.getRemoteVersion()
@@ -525,7 +516,6 @@ function M.checkUpdate()
 		end
 		pcall(function() M.WindUI:Notify({Title="更新检查", Content=msg, Duration=8}) end)
 	end
-
 	function M.hideAllHud()
 		pcall(function() if M.HealthHud and M.HealthHud.gui then M.HealthHud.gui.Enabled = false end end)
 		pcall(function() if M.TopRight and M.TopRight.gui then M.TopRight.gui.Enabled = false end end)
@@ -1938,7 +1928,6 @@ function M.loadProfile()
 			pcall(function() M.applyProfile(decoded) end)
 			return
 		end
-		-- 配置损坏：备份坏文件，用默认配置继续跑，不让脚本因为配置崩掉
 		pcall(function()
 			local bad = tostring(M.profilePath or "AioveHUB_Profile.json")
 			if type(writefile) == "function" then
@@ -2154,10 +2143,6 @@ function M.unpackLib(data)
 	end
 	return table.concat(res, "", 1, n)
 end
--- 功能开关约定：
---   * 已经稳定的功能（飞行/ESP/穿墙/自动站起…）保持各自原有默认值，不动
---   * 新加的实验性功能一律默认关，用户手动打开；崩溃/异常时把开关关掉即可
---   * 关掉开关必须等于"这段代码不执行"，不能只隐藏 UI
 M.settings = M.settings or {}
 M.settings.feats = M.settings.feats or {}
 function M.featureOn(name, defaultOn)
@@ -2169,8 +2154,6 @@ function M.setFeature(name, on)
 	M.settings.feats[name] = on and true or false
 	pcall(M.saveProfile)
 end
-
--- 统一错误上报：去重、限长，方便定位-- 统一错误上报：去重、限长，方便定位
 M.__errSeen = {}
 function M.logErr(tag, err)
 	local key = tostring(tag) .. "|" .. tostring(err)
@@ -2186,8 +2169,6 @@ function M.logErr(tag, err)
 		end
 	end)
 end
-
--- 配置兜底：缺字段就补默认值，避免 nil 参与运算
 function M.normalizeSettings()
 	local pc = M.PlayerConfig
 	if pc then
@@ -2204,7 +2185,6 @@ function M.normalizeSettings()
 		st.bgIndex = tonumber(st.bgIndex) or 1
 	end
 end
-
 M.BG_GRADS = {
 		{ name = "深夜蓝",   a = Color3.fromRGB(18, 24, 38),  b = Color3.fromRGB(40, 58, 92) },
 		{ name = "暗紫月色", a = Color3.fromRGB(30, 20, 44),  b = Color3.fromRGB(70, 45, 105) },
@@ -3178,9 +3158,90 @@ end)
 	fovThickness = 2,
 	maxDistance = 800,
 	ignoreDead = true,
-	faceTarget = true,      -- 近战锁朝向（刀战/决斗用）
 }
-        M.AimFOV = M.DrawingSafe.new("Circle")
+M.SilentAim = { enabled = false, part = "Head", hooked = false, hits = 0, lastTarget = nil }
+function M.SilentAim.getTargetPos()
+	local target = M.getBestAimTarget and M.getBestAimTarget()
+	if not target then return nil end
+	local part = target.part
+	if not part or not part.Parent then return nil end
+	M.SilentAim.lastTarget = target
+	return part.Position
+end
+function M.SilentAim.install()
+	if M.SilentAim.hooked then return true end
+	local okAll = false
+	pcall(function()
+		local player = M.LocalPlayer
+		local mouse = player:GetMouse()
+		if not mouse then return end
+		local mt = getrawmetatable and getrawmetatable(game)
+		if not mt then return end
+		local oldIndex = mt.__index
+		if not oldIndex then return end
+		setreadonly(mt, false)
+		mt.__index = newcclosure(function(self, key)
+			if self == mouse and M.SilentAim.enabled then
+				local pos = M.SilentAim.getTargetPos()
+				if pos then
+					if key == "Hit" then
+						M.SilentAim.hits = (M.SilentAim.hits or 0) + 1
+						return CFrame.new(pos)
+					elseif key == "Target" then
+						local t = M.SilentAim.lastTarget
+						return t and t.part or nil
+					elseif key == "UnitRay" then
+						local origin = M.Workspace.CurrentCamera.CFrame.Position
+						return Ray.new(origin, (pos - origin).Unit * 1000)
+					end
+				end
+			end
+			return oldIndex(self, key)
+		end)
+		setreadonly(mt, true)
+		okAll = true
+	end)
+	pcall(function()
+		local cam = M.Workspace.CurrentCamera
+		if not cam then return end
+		local mt = getrawmetatable and getrawmetatable(cam)
+		if not mt then return end
+		local oldIndex = mt.__index
+		if not oldIndex then return end
+		setreadonly(mt, false)
+		mt.__index = newcclosure(function(self, key)
+			if self == cam and M.SilentAim.enabled and key == "ScreenPointToRay" then
+				return function(_, x, y)
+					local pos = M.SilentAim.getTargetPos()
+					if pos then
+						local origin = cam.CFrame.Position
+						return Ray.new(origin, (pos - origin).Unit * 1000)
+					end
+					return oldIndex(self, key)(cam, x, y)
+				end
+			end
+			return oldIndex(self, key)
+		end)
+		setreadonly(mt, true)
+		okAll = true
+	end)
+	M.SilentAim.hooked = okAll
+	return okAll
+end
+function M.SilentAim.setEnabled(on)
+	M.SilentAim.enabled = on and true or false
+	if M.SilentAim.enabled then
+		local ok = M.SilentAim.install()
+		pcall(function()
+			M.WindUI:Notify({
+				Title = "静默自瞄",
+				Content = ok and "已注入（鼠标命中点被重定向）" or "当前执行器不支持 hook，静默模式不可用，请用普通自瞄",
+				Duration = 5,
+			})
+		end)
+	end
+end
+M.AimFOV = M.DrawingSafe.new("Circle")M.AimFOV = M.DrawingSafe.new("Circle")
 M.AimFOV.Filled = false
 M.AimFOV.NumSides = 64
         M.AimTracer = M.DrawingSafe.new("Line")
@@ -3349,7 +3410,6 @@ M.RunService.RenderStepped:Connect(function(dt)
 			end
 			local targetCF = CFrame.new(camera.CFrame.Position, targetPos)
 			camera.CFrame = M.AimConfig.smoothness >= 1 and targetCF or camera.CFrame:Lerp(targetCF, M.AimConfig.smoothness)
-			-- 近战锁朝向：很多刀战图只认角色朝向，不认镜头
 			if M.AimConfig.faceTarget ~= false then
 				pcall(function()
 					local _, hum, root = M.GetCharacter(M.LocalPlayer)
@@ -3717,7 +3777,6 @@ end
 	if t.tracer then pcall(function() t.tracer:Remove() end) end
 	M.ESP.trackers[player] = nil
 end
-        -- 日志查看器：显示 AioveError.log / AioveBoot.log
 function M.readLog(name, maxLines)
 	local txt = ""
 	pcall(function()
@@ -3735,7 +3794,6 @@ function M.readLog(name, maxLines)
 	end
 	return table.concat(lines, "\n")
 end
-
 function M.showLogViewer(titleText, bodyText)
 	pcall(function()
 		if M.LogGui then M.LogGui:Destroy(); M.LogGui = nil end
@@ -3747,7 +3805,6 @@ function M.showLogViewer(titleText, bodyText)
 		gui.DisplayOrder = 1000
 		gui.Parent = parent
 		M.LogGui = gui
-
 		local frame = Instance.new("Frame")
 		frame.Size = UDim2.new(0.86, 0, 0.6, 0)
 		frame.Position = UDim2.new(0.07, 0, 0.2, 0)
@@ -3757,7 +3814,6 @@ function M.showLogViewer(titleText, bodyText)
 		frame.Active = true
 		frame.Parent = gui
 		Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
-
 		local head = Instance.new("TextLabel")
 		head.Size = UDim2.new(1, -44, 0, 28)
 		head.Position = UDim2.fromOffset(10, 4)
@@ -3768,7 +3824,6 @@ function M.showLogViewer(titleText, bodyText)
 		head.TextXAlignment = Enum.TextXAlignment.Left
 		head.Text = titleText or "日志"
 		head.Parent = frame
-
 		local close = Instance.new("TextButton")
 		close.Size = UDim2.fromOffset(30, 26)
 		close.Position = UDim2.new(1, -36, 0, 3)
@@ -3782,7 +3837,6 @@ function M.showLogViewer(titleText, bodyText)
 		close.Parent = frame
 		Instance.new("UICorner", close).CornerRadius = UDim.new(1, 0)
 		close.MouseButton1Click:Connect(function() gui:Destroy() end)
-
 		local scroll = Instance.new("ScrollingFrame")
 		scroll.Size = UDim2.new(1, -16, 1, -40)
 		scroll.Position = UDim2.fromOffset(8, 34)
@@ -3792,7 +3846,6 @@ function M.showLogViewer(titleText, bodyText)
 		scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 		scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		scroll.Parent = frame
-
 		local body = Instance.new("TextLabel")
 		body.Size = UDim2.new(1, -8, 0, 0)
 		body.AutomaticSize = Enum.AutomaticSize.Y
@@ -3807,8 +3860,6 @@ function M.showLogViewer(titleText, bodyText)
 		body.Parent = scroll
 	end)
 end
-
--- 视角转移：把镜头切到目标玩家的第一人称
 M.Spec = { enabled = false, target = nil, conn = nil, oldType = nil, oldSubject = nil }
 function M.startSpectate(player)
 	M.stopSpectate()
@@ -3830,7 +3881,6 @@ function M.startSpectate(player)
 		local c = p and p.Character
 		local h = c and c:FindFirstChild("Head")
 		if not h then
-			-- 目标没了就自动退出
 			M.stopSpectate()
 			return
 		end
@@ -3851,9 +3901,6 @@ function M.stopSpectate()
 		end
 	end)
 end
-
--- ===== 实用工具（借鉴外部源码思路重写）=====
--- 低画质：把所有部件材质降为塑料并关阴影，提升帧率；可还原
 M.Quality = { off = false, saved = nil }
 function M.lowQuality(on)
 	if on then
@@ -3890,8 +3937,6 @@ function M.lowQuality(on)
 		end)
 	end
 end
-
--- 小地图：右下角圆盘，显示自己与周围玩家的相对位置
 M.MiniMap = { gui = nil, conn = nil, shown = false }
 function M.minimapStart()
 	M.minimapStop()
@@ -3903,7 +3948,6 @@ function M.minimapStart()
 	gui.DisplayOrder = 998
 	gui.Parent = parent
 	M.MiniMap.gui = gui
-
 	local size = 120
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromOffset(size, size)
@@ -3919,8 +3963,6 @@ function M.minimapStart()
 	stroke.Thickness = 1
 	stroke.Transparency = 0.4
 	stroke.Parent = frame
-
-	-- 自己
 	local me = Instance.new("Frame")
 	me.Size = UDim2.fromOffset(8, 8)
 	me.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -3929,10 +3971,7 @@ function M.minimapStart()
 	me.BorderSizePixel = 0
 	me.Parent = frame
 	Instance.new("UICorner", me).CornerRadius = UDim.new(1, 0)
-
 	local dots = {}
-	local RANGE = 300   -- 显示 300 格内的玩家
-
 	M.MiniMap.conn = M.RunService.Heartbeat:Connect(function()
 		if not M.MiniMap.gui or not M.MiniMap.gui.Parent then return end
 		local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
@@ -3941,7 +3980,6 @@ function M.minimapStart()
 		local myPos = myRoot.Position
 		local yaw = 0
 		pcall(function() yaw = math.atan2(-cam.CFrame.LookVector.X, -cam.CFrame.LookVector.Z) end)
-		-- 清理旧点
 		for k, d in pairs(dots) do
 			if not d.Parent then dots[k] = nil end
 		end
@@ -3961,7 +3999,6 @@ function M.minimapStart()
 							Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
 							dots[pl] = dot
 						end
-						-- 旋转到镜头朝向
 						local fx = rel.X * math.cos(yaw) - rel.Z * math.sin(yaw)
 						local fz = rel.X * math.sin(yaw) + rel.Z * math.cos(yaw)
 						local px = 0.5 + (fx / RANGE) * 0.5
@@ -3988,8 +4025,6 @@ function M.minimapStop()
 	if M.MiniMap.conn then pcall(function() M.MiniMap.conn:Disconnect() end); M.MiniMap.conn = nil end
 	if M.MiniMap.gui then pcall(function() M.MiniMap.gui:Destroy() end); M.MiniMap.gui = nil end
 end
-
--- 导出游戏内脚本源码（本地分析用）
 function M.dumpGameScripts()
 	local dir = "AioveDump"
 	pcall(function() if type(isfolder) == "function" and not isfolder(dir) then makefolder(dir) end end)
@@ -4000,7 +4035,6 @@ function M.dumpGameScripts()
 				local ok, src = pcall(function() return v.Source end)
 				if ok and type(src) == "string" and #src > 0 then
 					local fname = dir .. "/" .. tostring(n) .. "_" .. v.Name:gsub("[^%w_]", "_") .. ".lua"
-					pcall(function() writefile(fname, "-- " .. v:GetFullName() .. "\n" .. src) end)
 					n = n + 1
 				else
 					fail = fail + 1
@@ -4010,8 +4044,6 @@ function M.dumpGameScripts()
 	end)
 	return n, fail
 end
-
--- 快捷键绑定（参考 VAPE Bind 的思路，自写简版）
 M.binds = M.binds or {}
 function M.bindKey(action, code)
 	M.binds[action] = code
@@ -4051,14 +4083,10 @@ function M.startBinds()
 		end
 	end)
 end
-
--- ESP 自定义颜色
 function M.setEspColor(r, g, b)
 	M.ESP.customColor = Color3.fromRGB(r, g, b)
 	M.ESP.teamColor = false
 end
-
--- 通用自动点击（按界面文字匹配，参考 rob 投喂源 的 VIM 点按思路）
 M.AutoTap = { on = false, patterns = {}, conns = {}, seen = {}, hit = {} }
 local function vimTap(x, y)
 	local VIM = game:GetService("VirtualInputManager")
@@ -4134,7 +4162,6 @@ function M.autoTapStop()
 	M.AutoTap.seen = {}
 	if M.AutoTap.loopConn then pcall(function() M.AutoTap.loopConn:Disconnect() end); M.AutoTap.loopConn = nil end
 end
-
 function M.espDebug()
 	local n = 0
 	for _ in pairs(M.ESP.trackers or {}) do n = n + 1 end
@@ -4151,7 +4178,6 @@ function M.espDebug()
 		tostring(M.ESP.name), tostring(M.ESP.distance), tostring(M.ESP.box),
 		tostring(M.__espErr or "无"))
 end
-
 function M.createESP(player)
 	M.removeESP(player)
 	if not M.espAllowed(player) then return end
@@ -4160,10 +4186,8 @@ function M.createESP(player)
 	if not root then return end
 	local playerGui = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.LocalPlayer:WaitForChild("PlayerGui", 5)
 	if not playerGui then return end
-	local esColor = Color3.fromRGB(255, 70, 70)   -- 敌人：红
 	pcall(function()
 		if M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) then
-			esColor = Color3.fromRGB(120, 240, 140)   -- 好友：绿
 		end
 	end)
 	local highlight = Instance.new("Highlight")
@@ -4202,7 +4226,6 @@ function M.createESP(player)
 	local boxGui, boxFrame
 	local selBox, boxPart
 	pcall(function()
-		-- 用一个透明代理部件当标尺，尺寸=全身（宽/高都够），再挂 SelectionBox
 		boxPart = Instance.new("Part")
 		boxPart.Name = "AioveEspBoxPart"
 		boxPart.Size = Vector3.new(2.6, 5.8, 1.6)
@@ -4214,7 +4237,6 @@ function M.createESP(player)
 		boxPart.Anchored = false
 		boxPart.CFrame = root.CFrame * CFrame.new(0, 1.2, 0)
 		boxPart.Parent = workspace
-		-- 焊在角色上，物理每帧自动跟随，不会落后于跑步
 		pcall(function()
 			local weld = Instance.new("WeldConstraint")
 			weld.Name = "AioveEspWeld"
@@ -4222,7 +4244,6 @@ function M.createESP(player)
 			weld.Part1 = boxPart
 			weld.Parent = boxPart
 		end)
-
 		selBox = Instance.new("SelectionBox")
 		selBox.Name = "AioveEspSel"
 		selBox.Adornee = boxPart
@@ -4304,11 +4325,8 @@ M.RunService.Heartbeat:Connect(function(dt)
 			if M.ESP.customColor then
 				color = M.ESP.customColor
 			elseif M.ESP.teamColor ~= false and teamColor then
-				color = teamColor                          -- 按队伍上色
 			elseif isFriend then
-				color = Color3.fromRGB(120, 240, 140)      -- 好友：绿
 			else
-				color = Color3.fromRGB(255, 70, 70)        -- 敌人：红
 			end
 			local teamName = fug and "逃犯" or M.TeamNames[team] or (team or "未知")
 			local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
@@ -4349,7 +4367,6 @@ M.RunService.Heartbeat:Connect(function(dt)
 				pcall(function()
 					local okWeld = t.boxPart:FindFirstChild("AioveEspWeld")
 					if not okWeld then
-						-- 焊缝丢了就手动跟随
 						t.boxPart.CFrame = root.CFrame * CFrame.new(0, 1.2, 0)
 					end
 				end)
@@ -4900,8 +4917,6 @@ function M.destroyAntiFlyPanel()
 		M.AntiFlyPanel.gui = nil
 	end
 end
--- 悬浮窗最小化：点 − 收到标题条大小，再点展开
--- 给控件的 Callback 套一层 pcall：单个功能报错不会把界面/脚本带崩
 M.__cbWrapped = setmetatable({}, { __mode = "k" })
 function M.wrapCallback(cfg, tag)
 	if type(cfg) ~= "table" then return cfg end
@@ -4931,8 +4946,6 @@ function M.wrapSection(sec, tag)
 	sec.__aioveWrapped = true
 	return sec
 end
-
--- 看门狗：主界面被误销毁/异常消失时，自动重建一次（只重建一次，避免死循环）
 M.watchdogStarted = false
 function M.startWatchdog()
 	if M.watchdogStarted then return end
@@ -4957,7 +4970,6 @@ function M.startWatchdog()
 		end
 	end)
 end
-
 function M.addCollapse(frame, expandedSize, collapsedHeight)
 	local collapsed = false
 	local btn = Instance.new("TextButton")
@@ -4973,8 +4985,6 @@ function M.addCollapse(frame, expandedSize, collapsedHeight)
 	btn.ZIndex = 20
 	btn.Parent = frame
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
-
-	-- 点击时才收集子控件（此时按钮已经建好）
 	local function collect()
 		local list = {}
 		for _, ch in ipairs(frame:GetChildren()) do
@@ -4985,7 +4995,6 @@ function M.addCollapse(frame, expandedSize, collapsedHeight)
 		end
 		return list
 	end
-
 	btn.MouseButton1Click:Connect(function()
 		collapsed = not collapsed
 		if collapsed then
@@ -5002,7 +5011,6 @@ function M.addCollapse(frame, expandedSize, collapsedHeight)
 	end)
 	return btn
 end
-
 function M.createAntiFlyPanel()
 	M.destroyAntiFlyPanel()
 	if not M.AntiFlyPanel.shown then return end
@@ -5124,7 +5132,6 @@ function M.createAntiFlyPanel()
 	end)
 	refreshFlyBtn()
 end
-        -- 进阶防回拉：速度 + 位置双写 + 所有权抢占 + 拉回即纠偏
 	M.AntiFlyPro = M.AntiFlyPro or { active = false, expected = nil, conns = {}, repull = 0 }
 	function M.startAntiFlyPro()
 		if M.PlayerConfig.flyEnabled then M.stopPlayerFly() end
@@ -5164,7 +5171,6 @@ end
 				r.AssemblyAngularVelocity = Vector3.zero
 			end)
 			local base = M.AntiFlyPro.expected or r.Position
-			-- 位置校验提前到本帧：被拉回就直接写回，不等心跳
 			if (r.Position - base).Magnitude > 60 then
 				M.AntiFlyPro.expected = r.Position
 				M.AntiFlyPro.teleported = (M.AntiFlyPro.teleported or 0) + 1
@@ -5220,7 +5226,6 @@ end
 			end)
 		end)
 	end
-	-- 飞行 V3 兼容版：极简悬浮窗，只有一个开关
 	M.V3Quick = M.V3Quick or { shown = false, gui = nil }
 	function M.createV3Quick()
 		if M.V3Quick.gui then M.V3Quick.gui:Destroy(); M.V3Quick.gui = nil end
@@ -5233,7 +5238,6 @@ end
 		gui.DisplayOrder = 995
 		gui.Parent = parent
 		M.V3Quick.gui = gui
-
 		local frame = Instance.new("Frame")
 		frame.Size = UDim2.fromOffset(96, 82)
 		frame.Position = UDim2.new(0, 20, 0.62, 0)
@@ -5244,7 +5248,6 @@ end
 		M.enableSafeDrag(frame)
 		frame.Parent = gui
 		Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
-
 		local head = Instance.new("TextLabel")
 		head.Size = UDim2.new(1, -8, 0, 16)
 		head.Position = UDim2.fromOffset(4, 0)
@@ -5254,7 +5257,6 @@ end
 		head.TextColor3 = Color3.fromRGB(120, 255, 160)
 		head.Text = "V3 飞行"
 		head.Parent = frame
-
 		local spd = Instance.new("TextLabel")
 		spd.Size = UDim2.new(1, -8, 0, 18)
 		spd.Position = UDim2.fromOffset(4, 16)
@@ -5264,7 +5266,6 @@ end
 		spd.TextColor3 = Color3.fromRGB(190, 196, 208)
 		spd.Text = "速度 " .. tostring(math.floor(tonumber(M.PlayerConfig.flySpeed) or 30))
 		spd.Parent = frame
-
 		local btn = Instance.new("TextButton")
 		btn.Size = UDim2.new(1, -12, 0, 34)
 		btn.Position = UDim2.fromOffset(6, 44)
@@ -5275,7 +5276,6 @@ end
 		btn.TextColor3 = Color3.fromRGB(232, 232, 238)
 		btn.Parent = frame
 		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
-
 		local function refresh()
 			local on = M.PlayerConfig.flyEnabled and M.PlayerConfig.flyVersion == "飞行 V3（兼容）"
 			btn.Text = on and "关闭" or "开启"
@@ -5308,7 +5308,6 @@ end
 	function M.destroyV3Quick()
 		if M.V3Quick.gui then M.V3Quick.gui:Destroy(); M.V3Quick.gui = nil end
 	end
-
 	function M.stopAntiFlyPro()
 		M.AntiFlyPro = M.AntiFlyPro or { conns = {} }
 		M.AntiFlyPro.active = false
@@ -5338,7 +5337,6 @@ end
 	if M.PlayerConfig.flyByCamera and cam then
 		dir = cam.CFrame.LookVector
 	end
-	-- V3 式：给速度而不是每帧改坐标，动作更顺、更像原版飞行
 	local spd = M.Guard.SpeedCap(M.PlayerConfig.flySpeed)
 	if M.PlayerConfig.flySmooth then spd = math.min(spd, 120) end
 	local target = dir * spd
@@ -5350,7 +5348,6 @@ end
 		end
 		root.AssemblyAngularVelocity = Vector3.zero
 	end)
-	-- 仍然记录期望位置，用于检测被服务器拉回
 	if M.AntiFly.expected then
 		local drift = (root.Position - M.AntiFly.expected).Magnitude
 		if drift > M.ANTIFLY_REPULL_THRESHOLD then
@@ -5363,7 +5360,6 @@ end
 	hum.AutoRotate = false
 	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
 end
-        -- 被服务器连续拉回时的询问框（不自动关闭，由用户决定）
 M.__tpAsked = false
 function M.askTeleportStop(mode)
 	if M.__tpAsked then return end
@@ -5397,7 +5393,6 @@ function M.askTeleportStop(mode)
 		end
 	end)
 	if not okDialog then
-		-- 没有窗口就退回提示条
 		pcall(function()
 			if M.WindUI and M.WindUI.Notify then
 				M.WindUI:Notify({Title = "被强制拉回多次", Content = "建议关闭防回拉（" .. tostring(mode) .. "）以便落地交互", Duration = 8})
@@ -5405,16 +5400,13 @@ function M.askTeleportStop(mode)
 		end)
 	end
 end
-
 function M.antiFlyPostPhysics()
 	if not M.AntiFly.active then return end
 	local _, hum, root = M.GetCharacter(M.LocalPlayer)
 	if not root or not hum then return end
 	local exp = M.AntiFly.expected
 	if not exp then return end
-
 	local drift = (root.Position - exp).Magnitude
-	-- 位移极大 = 服务器强制传送：跟随它，别来回拉锯
 	if drift > 60 then
 		M.AntiFly.tp = (M.AntiFly.tp or 0) + 1
 		M.AntiFly.expected = root.Position
@@ -5426,17 +5418,13 @@ function M.antiFlyPostPhysics()
 		end
 		return
 	end
-
-	-- 普通抖动：按比例拉回，避免硬拉造成的抖动
 	if drift > M.ANTIFLY_REPULL_THRESHOLD then
 		M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
 		M.AntiFly.guardUntil = os.clock() + 1
 		pcall(function()
-			-- 偏差越大，回拉比例越高（30% ~ 85%）
 			local ratio = math.clamp(drift / 40, 0.3, 0.85)
 			local back = exp - (root.Position - exp) * (1 - ratio)
 			root.CFrame = CFrame.new(back) * (root.CFrame - root.CFrame.Position)
-			-- 速度只清掉向后的分量，保留前进感
 			local v = root.AssemblyLinearVelocity
 			if v.Magnitude > 1 then
 				local dir = (exp - root.Position)
@@ -5452,7 +5440,6 @@ function M.antiFlyPostPhysics()
 	end
 	M.AntiFly.lastPos = root.Position
 end
-
         function M.startAntiFly()
 	if M.PlayerConfig.flyEnabled then
 		M.stopPlayerFly()
@@ -6366,7 +6353,6 @@ function M.aioveSpawnWaypointMarker(slot, cf)
     M.AioveWaypoint.markers[slot] = part
     return part
 end
--- 彻底删掉一个 WindUI 控件（不同版本方法名不一样，全都试一遍）
 function M.killUIElement(el)
 	if not el then return end
 	pcall(function() el:Destroy() end)
@@ -6381,7 +6367,6 @@ function M.killUIElement(el)
 	pcall(function() el.Visible = false end)
 	pcall(function() el:SetParent(nil) end)
 end
-
 function M.aioveClearWaypoints()
     for slot, part in pairs(M.AioveWaypoint.markers or {}) do
         pcall(function()
@@ -6524,7 +6509,6 @@ end
 					return orig(self, cfg)
 				end)
 			end
-			-- 其余控件也套 pcall，避免回调报错把界面带崩
 			for _, nm in ipairs({ "Slider", "Button", "Input", "Dropdown" }) do
 				local fn = sec[nm]
 				if type(fn) == "function" then
@@ -7002,7 +6986,6 @@ end
 							titleLabel.Text = "<i>Aiove HUB</i>"
 						end)
 					end
-					-- 顶部悬浮条上的 Aiove HUB 也要上色
 					pcall(function()
 						local rootGui = M.mainWindow and M.mainWindow.Parent
 						if rootGui then
@@ -7028,7 +7011,6 @@ end
 							end
 						end
 					end)
-					-- 彩虹渐变（UIGradient），比纯变色更像"彩色标题"
 					local grad = titleLabel:FindFirstChild("AioveRainbow")
 					if not grad then
 						grad = Instance.new("UIGradient")
@@ -7275,100 +7257,55 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 23:01", Title = "静默自瞄", Desc = "新增静默自瞄（hook 鼠标命中点/射线），自瞄加近战锁朝向；瘦身到 588KB", Image = "crosshair", ImageSize = 24 },
+
     { Time = "12-11 22:57", Title = "自瞄支持刀战", Desc = "自瞄新增近战锁朝向：同时转动角色，刀战/决斗服务器可用", Image = "crosshair", ImageSize = 24 },
-
     { Time = "12-11 22:37", Title = "FPS并入玩法块", Desc = "FPS 页提前创建，与飞行/移动/飞车/传送/原地复活连在一起", Image = "layout-list", ImageSize = 24 },
-
     { Time = "12-11 22:34", Title = "左栏合并", Desc = "飞行/移动提前创建，与飞车/传送/原地复活连成一块", Image = "layout-list", ImageSize = 24 },
-
     { Time = "12-11 22:32", Title = "低风险模式+标点并入传送", Desc = "新增低风险模式；标点传送并入传送页；防止严格反作弊图被封", Image = "shield-alert", ImageSize = 24 },
-
     { Time = "12-11 21:49", Title = "全面精简", Desc = "绕过反作弊加「防护强度」三档；其余次级分区默认折叠", Image = "minimize-2", ImageSize = 24 },
-
     { Time = "12-11 21:46", Title = "精简飞行飞车", Desc = "飞行页防回拉合并成一个下拉、高级选项收折叠；飞车去掉版本选择", Image = "minimize-2", ImageSize = 24 },
-
     { Time = "12-11 21:44", Title = "版本检查修正", Desc = "检查更新改为数值比较，并自动清洗线上版本文件格式", Image = "refresh-cw", ImageSize = 24 },
-
     { Time = "12-11 21:43", Title = "版本规则升级", Desc = "版本改为 X.Y.Z：末位 0-9 循环，满10进一位（当前 1.2.0）", Image = "tag", ImageSize = 24 },
-
     { Time = "12-11 21:41", Title = "贴合跟随", Desc = "传送页新增「贴合跟随」：每帧贴住目标，无传送后摇", Image = "user-check", ImageSize = 24 },
-
     { Time = "12-11 21:39", Title = "清空标点彻底", Desc = "清空标点时用统一删除（Destroy/Remove/隐藏三路），不再残留传送标点按钮", Image = "trash", ImageSize = 24 },
-
     { Time = "12-11 21:37", Title = "传送独立成栏", Desc = "传送与定位移到左栏独立标签；关闭透视提示改为已关闭", Image = "map-pin", ImageSize = 24 },
-
     { Time = "12-11 21:25", Title = "自动点击上线", Desc = "借鉴 rob 投喂源：按界面文字自动点击（VIM 触摸，兼容鼠标兜底）", Image = "mouse-pointer-click", ImageSize = 24 },
-
     { Time = "12-11 21:21", Title = "借鉴源码：颜色与快捷键", Desc = "新增透视自定义颜色(RGB)、快捷键系统；提取 VAPE UI 与恐脚本源码备查", Image = "palette", ImageSize = 24 },
-
     { Time = "12-11 21:03", Title = "工具页上线", Desc = "借鉴外部源码新增：低画质模式、小地图、导出游戏脚本", Image = "wrench", ImageSize = 24 },
-
     { Time = "12-06 14:28", Title = "视角转移与队伍配色", Desc = "新增视角转移（看最近玩家）、按队伍上色、显示队伍名", Image = "video", ImageSize = 24 },
-
     { Time = "12-06 00:07", Title = "飞行页整理+防回拉优化", Desc = "飞行/防回拉/悬浮窗三块分开；防回拉悬浮窗加进阶按钮；回拉改比例拉回更平顺", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 22:59", Title = "方框跟随", Desc = "方框改成焊在角色上的代理部件，物理层每帧跟随不落后", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 22:57", Title = "方框全身+关闭透视", Desc = "方框改用全身代理部件；新增「关闭透视」一键清干净", Image = "eye", ImageSize = 24 },
-
     { Time = "12-05 22:49", Title = "统计接通", Desc = "trackLaunch 调用在重构时丢失，重新接到启动流程", Image = "users", ImageSize = 24 },
-
     { Time = "12-05 22:47", Title = "日志页+删收藏", Desc = "扩展下面新增日志页（错误日志/启动日志/清空）；删除收藏页", Image = "file-text", ImageSize = 24 },
-
     { Time = "12-05 22:42", Title = "透视颜色修复", Desc = "ESP循环里color赋值为空导致每轮报错、名字不更新；已补回红/绿", Image = "eye", ImageSize = 24 },
-
     { Time = "12-05 22:39", Title = "一键开启透视", Desc = "FPS视觉页加「一键开启透视」，总开关+名字+距离+方框一起打开", Image = "eye", ImageSize = 24 },
-
     { Time = "12-05 22:34", Title = "透视自检", Desc = "ESP创建包pcall并记录错误，FPS视觉页加「透视自检」按钮", Image = "bug", ImageSize = 24 },
-
     { Time = "12-05 22:32", Title = "引导页关闭脚本", Desc = "引导页左上角加「关闭脚本」，一键停功能+销毁所有UI并中止后续创建", Image = "power", ImageSize = 24 },
-
     { Time = "12-05 22:30", Title = "引导页再快一点", Desc = "UI库解码前让出一帧，进度条先动起来", Image = "loader", ImageSize = 24 },
-
     { Time = "12-05 22:29", Title = "引导页秒出", Desc = "引导页在最前面创建并让出一帧，UI库解码放到后面", Image = "loader", ImageSize = 24 },
-
     { Time = "12-05 22:27", Title = "修透视", Desc = "补回 esColor 定义和 SelectionBox 的 Adornee，之前两者丢失导致透视完全不显示", Image = "eye", ImageSize = 24 },
-
     { Time = "12-05 22:25", Title = "拉回改询问", Desc = "连续拉回弹出对话框询问是否关闭，不再自动关", Image = "message-circle-warning", ImageSize = 24 },
-
     { Time = "12-05 22:23", Title = "防回拉不再拉锯", Desc = "被服务器强拉时跟随它的位置，连续3次自动停用，避免来回闪", Image = "shield-off", ImageSize = 24 },
-
     { Time = "12-05 22:21", Title = "防回拉加强", Desc = "跳变检测+2秒高频纠正窗口+进阶三路纠偏", Image = "shield", ImageSize = 24 },
-
     { Time = "12-05 22:19", Title = "最小化修好", Desc = "最小化改为点击时才收集子控件，之前列表是空的所以没收起", Image = "minus", ImageSize = 24 },
-
     { Time = "12-05 22:18", Title = "崩溃防护层", Desc = "回调pcall/配置损坏回退/界面看门狗自动重建", Image = "shield-check", ImageSize = 24 },
-
     { Time = "12-05 22:13", Title = "悬浮窗可最小化", Desc = "统一悬浮窗与防回拉悬浮窗都能点−收起、点+展开，拖动不变", Image = "minus", ImageSize = 24 },
-
     { Time = "12-05 22:12", Title = "功能开关约定", Desc = "新增 featureOn/setFeature：新功能默认关，老功能保持原默认", Image = "toggle-right", ImageSize = 24 },
-
     { Time = "12-05 22:11", Title = "飞行页分隔", Desc = "飞行设置和悬浮窗之间加分隔线和说明", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 22:09", Title = "批量工具上线", Desc = "新增 batch.sh：快照+体检+发版+changelog 一条命令", Image = "package", ImageSize = 24 },
-
     { Time = "12-05 22:06", Title = "稳定性优化", Desc = "统一错误上报、配置兜底归一化、新增体检脚本，去掉重复函数", Image = "shield", ImageSize = 24 },
-
     { Time = "12-05 21:57", Title = "V3显示速度+飞行页重排", Desc = "V3悬浮窗显示速度；飞行页把滑条放上、悬浮窗放下", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 21:55", Title = "V3极简悬浮窗", Desc = "飞行页最下面加 V3 悬浮窗，只有一个开启/关闭按钮", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 21:53", Title = "防回拉独立速度", Desc = "新增防回拉飞行速度，和普通飞行速度互不影响", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 21:48", Title = "三项修正", Desc = "彩虹上顶部条/ESP每轮补建漏掉的玩家/飞行速度上限400避免拉满卡死", Image = "settings", ImageSize = 24 },
-
     { Time = "12-05 21:39", Title = "彩虹渐变标题", Desc = "标题改用UIGradient彩虹；救援面板改为手动（设置里可开自动）", Image = "star", ImageSize = 24 },
-
     { Time = "12-05 21:32", Title = "四项修复", Desc = "救援面板不再误弹/标题渐变默认开/背景有渐变兜底/读取版本移到公告上", Image = "settings", ImageSize = 24 },
-
     { Time = "12-05 21:24", Title = "进阶防回拉", Desc = "飞行页新增进阶防回拉：速度+位置双写、抢占所有权、拉回即纠正", Image = "shield", ImageSize = 24 },
-
     { Time = "12-05 21:21", Title = "防回拉改V3", Desc = "防回拉飞行改成 V3 视角控制 + 速度驱动，仍保留拉回检测", Image = "move", ImageSize = 24 },
-
     { Time = "12-05 21:18", Title = "彩虹与版本", Desc = "标题彩虹默认关（可开关）；不再强弹救援面板；信息页加读取当前版本", Image = "star", ImageSize = 24 },
-
     { Time = "12-05 21:12", Title = "性能与体积优化", Desc = "刷新频率下调、注释精简，脚本590KB降到536KB", Image = "zap", ImageSize = 24 },
-
     { Time = "12-05 21:10", Title = "半截界面兜底", Desc = "构建中途出错会自动弹出救援面板并显示错误原文，不再留半截空界面", Image = "shield", ImageSize = 24 },
     { Time = "12-05 21:09", Title = "重建界面", Desc = "UI设置加「重建界面」，页面空白时一键重build", Image = "refresh-cw", ImageSize = 24 },
     { Time = "12-05 21:01", Title = "体积瘦身", Desc = "内嵌库改 LZ+base64，脚本从881KB降到589KB，避免执行器超限启动不了", Image = "package", ImageSize = 24 },
@@ -9219,7 +9156,6 @@ local announcements = {
 		M.saveProfile()
 	end
 		pcall(function() M.mainWindow:Divider() end)
-		-- 飞行/移动 提前建，保证左栏「飞行 移动 飞车 传送 原地复活」连成一块
 		M.FlightTab = M.FlightTab or M.mainWindow:Tab({Title = "飞行", Icon = "zap", Locked = false})
 		M.MoveTab = M.MoveTab or M.mainWindow:Tab({Title = "移动", Icon = "move", Locked = false})
 		M.FPSTab = M.FPSTab or M.mainWindow:Tab({Title = "FPS", Icon = "crosshair", Locked = false})
@@ -9329,7 +9265,6 @@ local announcements = {
 			Title = "说明",
 			Desc = "复制、删除和恢复均为客户端本地操作，不修改服务器库存，也不删除服务器地图数据。"
 		})
-		-- 标点传送并入「传送」页
 		local TeleportTab = M.mainWindow:Tab({Title = "传送", Icon = "map-pin", Locked = false})
 		local WaypointTools = TeleportTab:Section({Title = "标点传送（存点/循环）", Icon = "map-pin", Opened = false})
 		WaypointTools:Paragraph({
@@ -10337,6 +10272,18 @@ local announcements = {
 		})
 		local CombatQuick = FPSTab:Section({Title = "战斗辅助", Icon = "crosshair", Opened = false})
 		CombatQuick:Toggle({Title = "自瞄", Default = M.AimConfig.enabled, Callback = function(v) M.AimConfig.enabled = v end})
+		CombatQuick:Toggle({
+			Title = "静默自瞄（不改镜头）",
+			Desc = "把鼠标命中点直接改到目标身上，镜头不动；部分执行器不支持 hook 会自动提示",
+			Default = false,
+			Callback = function(v) pcall(M.SilentAim.setEnabled, v) end
+		})
+		CombatQuick:Dropdown({
+			Title = "静默瞄准部位",
+			Values = { "Head", "UpperTorso", "Torso", "HumanoidRootPart" },
+			Value = M.SilentAim.part or "Head",
+			Callback = function(v) M.SilentAim.part = tostring(v) end
+		})
 		CombatQuick:Toggle({Title = "近战锁朝向", Desc = "刀战/决斗必开：把人转向目标，不只是转镜头", Default = M.AimConfig.faceTarget ~= false, Callback = function(v) M.AimConfig.faceTarget = v and true or false end})
 		CombatQuick:Toggle({Title = "自瞄 FOV", Default = M.AimConfig.showFov, Callback = function(v) M.AimConfig.showFov = v end})
 		CombatQuick:Toggle({Title = "队伍检测", Default = M.AimConfig.teamCheck, Callback = function(v) M.AimConfig.teamCheck = v end})
@@ -11605,8 +11552,6 @@ local announcements = {
 			M.isWindowOpen = false
 		end)
 			local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
-
-			-- 实用工具：低画质 / 小地图 / 导出脚本
 			pcall(function()
 				local ToolTab = M.mainWindow:Tab({Title = "工具", Icon = "wrench", Locked = false})
 				local TS = ToolTab:Section({Title = "实用工具", Icon = "wrench", Opened = true})
@@ -11697,8 +11642,6 @@ local announcements = {
 					end
 				})
 			end)
-
-			-- 日志页：把崩溃/失败信息集中显示，方便定位
 			pcall(function()
 				local LogTab = M.mainWindow:Tab({Title = "日志", Icon = "file-text", Locked = false})
 				local LogSec = LogTab:Section({Title = "错误与启动日志", Icon = "file-text", Opened = true})
@@ -12803,12 +12746,9 @@ end)
 			M.ActiveFeatures = {}
 		end)
 	end
-	-- 先出引导页（趁主线程还空），再做重活
 pcall(M.resetRuntimeFeatures)
 if M.settings.showSplash ~= false then pcall(M.splashShow) end
-pcall(M.trackLaunch)   -- 启动计数（静默，失败不影响）
 pcall(function() if M.startBinds then M.startBinds() end end)
-task.wait(0.05)   -- 让这一帧先把引导页画出来
 if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
 pcall(M.splashStep, 12, "正在准备…")
 local windOK = false
@@ -12817,7 +12757,6 @@ if skipWind then
 	pcall(M.splashStep, 90, "极速启动：使用内置面板")
 else
 pcall(M.splashStep, 30, "正在加载 UI 库…")
-task.wait(0.2)   -- 让引导页先动一帧，再解码内嵌 UI 库
 pcall(function() windOK = M.loadWindUIAsync() end)
 if M.shutdown then do return end end
 end
