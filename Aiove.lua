@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.3.3"
+M.VERSION = "1.3.4"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -1423,7 +1423,7 @@ function M.AC.Enable(on)
 		if M.AC.IsSafeMode() then
 			return
 		end
-		M.AC.InstallHook()
+		if M.settings and M.settings.allowHooks == true then M.AC.InstallHook() end
 		M.AC.DisableLocalChecks()
 		if M.AC.hideBase ~= false then M.AC.HideGuis(true) end
 	else
@@ -2415,7 +2415,7 @@ end
         M.oldCombatNamecall = nil
         function M.setCombatBlock(enabled)
 	M.State.combatBlock = enabled
-	if enabled and not M.oldCombatNamecall and hookmetamethod and newcclosure then
+	if enabled and M.settings and M.settings.allowHooks == true and not M.oldCombatNamecall and hookmetamethod and newcclosure then
 		M.oldCombatNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
 			local args = {
 				...
@@ -2599,22 +2599,26 @@ task.spawn(function()
 	end)
 end)
         M.oldDamageNamecall = nil
-pcall(function()
-	local mt = getrawmetatable(game)
-	M.oldDamageNamecall = mt.__namecall
-	setreadonly(mt, false)
-	mt.__namecall = newcclosure(function(self, ...)
-		local args = {
-			...
-		}
-		local method = getnamecallmethod()
-		if M.State.noFallDamage and method == "FireServer" and tostring(self) == "PlayerEvent" and args[1] == "takeDamage" then
-			return nil
-		end
-		return M.oldDamageNamecall(self, ...)
+M.installDamageHook = function()
+	if M.__dmgHooked then return true end
+	if not (M.settings and M.settings.allowHooks == true) then return false end
+	local ok = pcall(function()
+		local mt = getrawmetatable(game)
+		M.oldDamageNamecall = mt.__namecall
+		setreadonly(mt, false)
+		mt.__namecall = newcclosure(function(self, ...)
+			local args = { ... }
+			local method = getnamecallmethod()
+			if M.State.noFallDamage and method == "FireServer" and tostring(self) == "PlayerEvent" and args[1] == "takeDamage" then
+				return nil
+			end
+			if M.oldDamageNamecall then return M.oldDamageNamecall(self, ...) end
+		end)
+		setreadonly(mt, true)
+		M.__dmgHooked = true
 	end)
-	setreadonly(mt, true)
-end)
+	return ok
+end
         M.originalCharPivotTo = nil
         M.originalNotify = nil
         function M.setAntiPrisonPull(enabled)
@@ -7288,8 +7292,9 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
-    { Time = "12-11 23:17", Title = "版本更新归到信息页", Desc = "检查更新/当前版本统一放信息页，扩展到只剩启动与维护", Image = "info", ImageSize = 24 },
+    { Time = "12-11 23:20", Title = "去掉无条件hook", Desc = "启动不再改写 metatable（Byfron 最敏感点），hook 类功能需手动解锁", Image = "shield-off", ImageSize = 24 },
 
+    { Time = "12-11 23:17", Title = "版本更新归到信息页", Desc = "检查更新/当前版本统一放信息页，扩展到只剩启动与维护", Image = "info", ImageSize = 24 },
     { Time = "12-11 23:16", Title = "UI设置瘦身", Desc = "18 项启动/维护开关移到扩展页「启动与维护」", Image = "layers", ImageSize = 24 },
     { Time = "12-11 23:10", Title = "启动防护加强", Desc = "所有GUI改用随机名、启动加随机抖动，降低特征匹配", Image = "shield-check", ImageSize = 24 },
     { Time = "12-11 23:07", Title = "辅助显示默认关", Desc = "自瞄的FOV/准心/追踪线/预判/锁朝向一律默认关，FPS分区默认折叠", Image = "eye-off", ImageSize = 24 },
@@ -11586,6 +11591,7 @@ local announcements = {
 		Default = (M.settings and M.settings.blockHooks == false),
 		Callback = function(v)
 			M.settings.blockHooks = not v
+			M.settings.allowHooks = v and true or false
 			pcall(M.saveProfile)
 			pcall(function()
 				M.WindUI:Notify({
