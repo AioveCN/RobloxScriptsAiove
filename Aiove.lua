@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.3.1"
+M.VERSION = "1.3.3"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7281,13 +7281,16 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "当前版本", Desc = tostring(M.VERSION) .. "   （每次更新末位 +1）"})
 	InfoTopSection:Button({
-		Title = "读取当前版本",
-		Desc = "对比线上是否最新",
+		Title = "检查版本更新",
+		Desc = "当前 " .. tostring(M.VERSION or "?") .. " · 点击对比线上版本",
 		Icon = "download",
 		Callback = function() pcall(M.checkUpdate) end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 23:17", Title = "版本更新归到信息页", Desc = "检查更新/当前版本统一放信息页，扩展到只剩启动与维护", Image = "info", ImageSize = 24 },
+
+    { Time = "12-11 23:16", Title = "UI设置瘦身", Desc = "18 项启动/维护开关移到扩展页「启动与维护」", Image = "layers", ImageSize = 24 },
     { Time = "12-11 23:10", Title = "启动防护加强", Desc = "所有GUI改用随机名、启动加随机抖动，降低特征匹配", Image = "shield-check", ImageSize = 24 },
     { Time = "12-11 23:07", Title = "辅助显示默认关", Desc = "自瞄的FOV/准心/追踪线/预判/锁朝向一律默认关，FPS分区默认折叠", Image = "eye-off", ImageSize = 24 },
     { Time = "12-11 23:01", Title = "静默自瞄", Desc = "新增静默自瞄（hook 鼠标命中点/射线），自瞄加近战锁朝向；瘦身到 588KB", Image = "crosshair", ImageSize = 24 },
@@ -7763,102 +7766,6 @@ local announcements = {
 		Title = "UI设置",
 		Opened = true
 	})
-	SettingsSection:Button({
-		Title = "立即保存配置",
-		Desc = "把当前所有开关写到本地，切后台也会自动存",
-		Icon = "save",
-		Callback = function()
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({
-					Title = "配置",
-					Content = "已保存到：" .. tostring(M.profilePath or "执行器工作目录（/sdcard 不可写）"),
-					Duration = 4,
-				})
-			end)
-		end
-	})
-	SettingsSection:Button({
-		Title = "打开救援面板",
-		Desc = "WindUI 界面之外的内置面板，功能一样能用（救援模式用）",
-		Icon = "box",
-		Callback = function()
-			pcall(function()
-				if M.createFallbackUI and M.settings and M.settings.autoRescue == true then M.createFallbackUI() end
-			end)
-		end
-	})
-	SettingsSection:Button({
-		Title = "关闭救援面板",
-		Icon = "circle-x",
-		Callback = function()
-			pcall(function()
-				if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
-			end)
-		end
-	})
-	SettingsSection:Toggle({
-		Title = "性能模式（省电/提帧）",
-		Desc = "降低 ESP 刷新频率、关闭标题彩虹动画、不加载背景图，帧数明显更高",
-		Default = M.settings.perfMode and true or false,
-		Callback = function(v)
-			M.settings.perfMode = v and true or false
-			if v then
-				pcall(function() M.mainWindow:SetBackgroundImage("") end)
-				M.__titleRainbowPaused = true
-			else
-				M.__titleRainbowPaused = false
-			end
-			M.saveProfile()
-		end
-	})
-	SettingsSection:Toggle({
-		Title = "启动时同时显示救援面板",
-		Desc = "即使 WindUI 正常，也额外显示内置面板",
-		Default = M.settings.alwaysCompat and true or false,
-		Callback = function(v)
-			M.settings.alwaysCompat = v and true or false
-			M.saveProfile()
-		end
-	})
-	SettingsSection:Input({
-		Title = "错误上报地址",
-		Desc = "救援触发时把错误包 POST 到这里；留空只写本地 AioveError.log",
-		Placeholder = "https://formsubmit.co/ajax/你的邮箱",
-		Value = tostring(M.settings.errorReportURL or ""),
-		Callback = function(text)
-			M.settings.errorReportURL = tostring(text or ""):gsub("%s+$", "")
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({ Title = "上报地址", Content = (#M.settings.errorReportURL > 8) and "已保存" or "已清空", Duration = 2 })
-			end)
-		end
-	})
-	SettingsSection:Button({
-		Title = "发送一次测试错误包",
-		Desc = "验证上报地址是否可用",
-		Icon = "send",
-		Callback = function()
-			local pkg = M.rescueReport and M.rescueReport("测试错误包 test")
-			pcall(function()
-				M.WindUI:Notify({ Title = "测试", Content = pkg and "已生成并尝试发送" or "生成失败", Duration = 3 })
-			end)
-		end
-	})
-	SettingsSection:Button({
-		Title = "关闭所有悬浮窗",
-		Desc = "血量 / 右上角功能与名称 / 左下角账号卡 全部隐藏，主界面不受影响",
-		Icon = "eye-closed",
-		Callback = function()
-			M.hideAllHud()
-			pcall(function() M.WindUI:Notify({Title="界面", Content="悬浮窗已隐藏，点「恢复悬浮窗」再显示", Duration=3}) end)
-		end
-	})
-	SettingsSection:Button({
-		Title = "恢复悬浮窗",
-		Icon = "eye",
-		Callback = function() M.showAllHud() end
-	})
 	SettingsSection:Slider({
 		Title = "HUD 文字大小",
 		Desc = "血量 / 右上角名称 / 功能列表",
@@ -7879,77 +7786,6 @@ local announcements = {
 			M.applyHudColor(idx)
 			M.saveProfile()
 		end
-	})
-	SettingsSection:Toggle({
-		Title = "标题彩虹",
-		Desc = "窗口顶部 Aiove HUB 标题一直变色",
-		Default = (M.settings.titleRainbow ~= false),
-		Callback = function(v)
-			M.settings.titleRainbow = v and true or false
-			M.__titleRainbowPaused = not v
-			M.saveProfile()
-		end
-	})
-	SettingsSection:Toggle({
-		Title = "启动时显示引导页",
-		Desc = "关掉就不出现加载卡片",
-		Default = (M.settings.showSplash ~= false),
-		Callback = function(v)
-			M.settings.showSplash = v and true or false
-			M.saveProfile()
-		end
-	})
-	SettingsSection:Slider({
-		Title = "通知停留时长（秒）",
-		Value = { Min = 2, Max = 10, Default = tonumber(M.settings.notifyDur) or 4 },
-		Step = 1,
-		Callback = function(v) M.settings.notifyDur = v; M.saveProfile() end
-	})
-	SettingsSection:Button({
-		Title = "重建界面",
-		Desc = "某个页面空白/加载一半时点这个，重新构建一次",
-		Icon = "refresh-cw",
-		Callback = function()
-			pcall(function()
-				if M.mainWindow then M.mainWindow:Destroy() end
-				M.mainWindow = nil
-				if M.WindUI then M.createMainWindow() end
-			end)
-		end
-	})
-	SettingsSection:Toggle({
-		Title = "允许 hook 类功能（高风险）",
-		Desc = "静默自瞄需要改写 metatable；这类操作正是 Byfron 检测的重点，默认禁止",
-		Default = (M.settings and M.settings.blockHooks == false),
-		Callback = function(v)
-			M.settings.blockHooks = not v
-			pcall(M.saveProfile)
-			pcall(function()
-				M.WindUI:Notify({
-					Title = "hook 类功能",
-					Content = v and "已允许（自己承担风险）" or "已禁止（推荐）",
-					Duration = 4,
-				})
-			end)
-		end
-	})
-	SettingsSection:Toggle({
-		Title = "低风险模式",
-		Desc = "严格反作弊的图（如喂养黑洞）开了它就只留透视，别用飞行/传送/自瞄",
-		Default = (M.settings and M.settings.lowRisk) and true or false,
-		Callback = function(v) pcall(M.applyLowRisk, v) end
-	})
-	SettingsSection:Button({
-		Title = "一键全部关闭",
-		Desc = "飞行/加速/穿墙/ESP/NPC透视/锁血 全部归零",
-		Icon = "power",
-		Callback = function() M.allOff() end
-	})
-	SettingsSection:Button({
-		Title = "检查版本更新",
-		Desc = "和 GitHub 上的 Aiove.version 对比",
-		Icon = "download",
-		Callback = function() M.checkUpdate() end
 	})
 	SettingsSection:Button({
 		Title = "重置所有 UI 设置",
@@ -7978,15 +7814,6 @@ local announcements = {
 	SettingsSection:Paragraph({
 		Title = "保存位置",
 		Desc = "优先 /sdcard/Aivoe脚本/配置.json，失败才退回执行器目录；每 3 秒自动存一次。"
-	})
-	SettingsSection:Toggle({
-		Title = "极速启动（内置面板）",
-		Desc = "跳过 WindUI，0.2 秒出界面；功能一样，只是样式朴素",
-		Default = M.settings.skipWindUI and true or false,
-		Callback = function(v)
-			M.settings.skipWindUI = v and true or false
-			M.saveProfile()
-		end
 	})
 		M.settings.extUiScale = tonumber(M.settings.extUiScale) or 1
 		local function applyScale(percent)
@@ -8109,26 +7936,6 @@ local announcements = {
 			M.settings.windowTransparency = math.floor(v * 100)
 			pcall(function() M.mainWindow:SetBackgroundImageTransparency(v) end)
 			M.saveProfile()
-		end
-	})
-	SettingsSection:Toggle({
-		Title = "极速启动（跳过 WindUI）",
-		Desc = "不加载 300KB 的 WindUI 库，直接用内置面板，启动最快",
-		Default = M.settings.fastBoot and true or false,
-		Callback = function(v)
-			M.settings.fastBoot = v and true or false
-			M.saveProfile()
-			pcall(function()
-				M.WindUI:Notify({Title="极速启动", Content="下次启动生效", Duration=3})
-			end)
-		end
-	})
-	SettingsSection:Button({
-		Title = "重置窗口位置",
-		Icon = "refresh-cw",
-		Callback = function()
-			resetWindowPosition()
-			pcall(function() M.WindUI:Notify({Title="窗口", Content="已回到屏幕中央", Duration=2}) end)
 		end
 	})
 	SettingsSection:Dropdown({
@@ -11600,6 +11407,202 @@ local announcements = {
 			M.isWindowOpen = false
 		end)
 			local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+			pcall(function()
+				local Maint = ExtraTab:Section({ Title = "启动与维护", Icon = "wrench", Opened = false })
+	Maint:Button({
+		Title = "立即保存配置",
+		Desc = "把当前所有开关写到本地，切后台也会自动存",
+		Icon = "save",
+		Callback = function()
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({
+					Title = "配置",
+					Content = "已保存到：" .. tostring(M.profilePath or "执行器工作目录（/sdcard 不可写）"),
+					Duration = 4,
+				})
+			end)
+		end
+	})
+	Maint:Button({
+		Title = "打开救援面板",
+		Desc = "WindUI 界面之外的内置面板，功能一样能用（救援模式用）",
+		Icon = "box",
+		Callback = function()
+			pcall(function()
+				if M.createFallbackUI and M.settings and M.settings.autoRescue == true then M.createFallbackUI() end
+			end)
+		end
+	})
+	Maint:Button({
+		Title = "关闭救援面板",
+		Icon = "circle-x",
+		Callback = function()
+			pcall(function()
+				if M.fallbackGui then M.fallbackGui:Destroy(); M.fallbackGui = nil end
+			end)
+		end
+	})
+	Maint:Toggle({
+		Title = "性能模式（省电/提帧）",
+		Desc = "降低 ESP 刷新频率、关闭标题彩虹动画、不加载背景图，帧数明显更高",
+		Default = M.settings.perfMode and true or false,
+		Callback = function(v)
+			M.settings.perfMode = v and true or false
+			if v then
+				pcall(function() M.mainWindow:SetBackgroundImage("") end)
+				M.__titleRainbowPaused = true
+			else
+				M.__titleRainbowPaused = false
+			end
+			M.saveProfile()
+		end
+	})
+	Maint:Toggle({
+		Title = "启动时同时显示救援面板",
+		Desc = "即使 WindUI 正常，也额外显示内置面板",
+		Default = M.settings.alwaysCompat and true or false,
+		Callback = function(v)
+			M.settings.alwaysCompat = v and true or false
+			M.saveProfile()
+		end
+	})
+	Maint:Input({
+		Title = "错误上报地址",
+		Desc = "救援触发时把错误包 POST 到这里；留空只写本地 AioveError.log",
+		Placeholder = "https://formsubmit.co/ajax/你的邮箱",
+		Value = tostring(M.settings.errorReportURL or ""),
+		Callback = function(text)
+			M.settings.errorReportURL = tostring(text or ""):gsub("%s+$", "")
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({ Title = "上报地址", Content = (#M.settings.errorReportURL > 8) and "已保存" or "已清空", Duration = 2 })
+			end)
+		end
+	})
+	Maint:Button({
+		Title = "发送一次测试错误包",
+		Desc = "验证上报地址是否可用",
+		Icon = "send",
+		Callback = function()
+			local pkg = M.rescueReport and M.rescueReport("测试错误包 test")
+			pcall(function()
+				M.WindUI:Notify({ Title = "测试", Content = pkg and "已生成并尝试发送" or "生成失败", Duration = 3 })
+			end)
+		end
+	})
+	Maint:Button({
+		Title = "关闭所有悬浮窗",
+		Desc = "血量 / 右上角功能与名称 / 左下角账号卡 全部隐藏，主界面不受影响",
+		Icon = "eye-closed",
+		Callback = function()
+			M.hideAllHud()
+			pcall(function() M.WindUI:Notify({Title="界面", Content="悬浮窗已隐藏，点「恢复悬浮窗」再显示", Duration=3}) end)
+		end
+	})
+	Maint:Button({
+		Title = "恢复悬浮窗",
+		Icon = "eye",
+		Callback = function() M.showAllHud() end
+	})
+	Maint:Toggle({
+		Title = "标题彩虹",
+		Desc = "窗口顶部 Aiove HUB 标题一直变色",
+		Default = (M.settings.titleRainbow ~= false),
+		Callback = function(v)
+			M.settings.titleRainbow = v and true or false
+			M.__titleRainbowPaused = not v
+			M.saveProfile()
+		end
+	})
+	Maint:Toggle({
+		Title = "启动时显示引导页",
+		Desc = "关掉就不出现加载卡片",
+		Default = (M.settings.showSplash ~= false),
+		Callback = function(v)
+			M.settings.showSplash = v and true or false
+			M.saveProfile()
+		end
+	})
+	Maint:Slider({
+		Title = "通知停留时长（秒）",
+		Value = { Min = 2, Max = 10, Default = tonumber(M.settings.notifyDur) or 4 },
+		Step = 1,
+		Callback = function(v) M.settings.notifyDur = v; M.saveProfile() end
+	})
+	Maint:Button({
+		Title = "重建界面",
+		Desc = "某个页面空白/加载一半时点这个，重新构建一次",
+		Icon = "refresh-cw",
+		Callback = function()
+			pcall(function()
+				if M.mainWindow then M.mainWindow:Destroy() end
+				M.mainWindow = nil
+				if M.WindUI then M.createMainWindow() end
+			end)
+		end
+	})
+	Maint:Button({
+		Title = "一键全部关闭",
+		Desc = "飞行/加速/穿墙/ESP/NPC透视/锁血 全部归零",
+		Icon = "power",
+		Callback = function() M.allOff() end
+	})
+	Maint:Toggle({
+		Title = "极速启动（内置面板）",
+		Desc = "跳过 WindUI，0.2 秒出界面；功能一样，只是样式朴素",
+		Default = M.settings.skipWindUI and true or false,
+		Callback = function(v)
+			M.settings.skipWindUI = v and true or false
+			M.saveProfile()
+		end
+	})
+	Maint:Toggle({
+		Title = "极速启动（跳过 WindUI）",
+		Desc = "不加载 300KB 的 WindUI 库，直接用内置面板，启动最快",
+		Default = M.settings.fastBoot and true or false,
+		Callback = function(v)
+			M.settings.fastBoot = v and true or false
+			M.saveProfile()
+			pcall(function()
+				M.WindUI:Notify({Title="极速启动", Content="下次启动生效", Duration=3})
+			end)
+		end
+	})
+	Maint:Button({
+		Title = "重置窗口位置",
+		Icon = "refresh-cw",
+		Callback = function()
+			resetWindowPosition()
+			pcall(function() M.WindUI:Notify({Title="窗口", Content="已回到屏幕中央", Duration=2}) end)
+		end
+	})
+			end)
+			pcall(function()
+				local SafeSec = ExtraTab:Section({ Title = "安全与风险", Icon = "shield", Opened = false })
+	SafeSec:Toggle({
+		Title = "允许 hook 类功能（高风险）",
+		Desc = "静默自瞄需要改写 metatable；这类操作正是 Byfron 检测的重点，默认禁止",
+		Default = (M.settings and M.settings.blockHooks == false),
+		Callback = function(v)
+			M.settings.blockHooks = not v
+			pcall(M.saveProfile)
+			pcall(function()
+				M.WindUI:Notify({
+					Title = "hook 类功能",
+					Content = v and "已允许（自己承担风险）" or "已禁止（推荐）",
+					Duration = 4,
+				})
+			end)
+		end
+	})
+	SafeSec:Toggle({
+		Title = "低风险模式",
+		Desc = "严格反作弊的图（如喂养黑洞）开了它就只留透视，别用飞行/传送/自瞄",
+		Default = (M.settings and M.settings.lowRisk) and true or false,
+		Callback = function(v) pcall(M.applyLowRisk, v) end
+	})
+			end)
 			pcall(function()
 				local ToolTab = M.mainWindow:Tab({Title = "工具", Icon = "wrench", Locked = false})
 				local TS = ToolTab:Section({Title = "实用工具", Icon = "wrench", Opened = true})
