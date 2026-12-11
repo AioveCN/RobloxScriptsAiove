@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.3"
+M.VERSION = "1.2.4"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7204,7 +7204,7 @@ end
 			StatsParagraph:SetDesc("累计启动脚本：" .. tostring(TotalUseCount) .. " 次\n本次使用时长：" .. getSessionTimeText())
 		end)
 	end)
-	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = true})
+	local InfoTopSection = InfoTab:Section({Title = "顶栏：右上角 \"-\" 最小化  \"×\" 关闭", Icon = "smile", Opened = false})
 	InfoTopSection:Button({
 		Title = "搜索功能",
 		Desc = "输关键词跳到对应页面（开关/滑条/下拉/按钮都能搜）",
@@ -7220,6 +7220,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:49", Title = "全面精简", Desc = "绕过反作弊加「防护强度」三档；其余次级分区默认折叠", Image = "minimize-2", ImageSize = 24 },
+
     { Time = "12-11 21:46", Title = "精简飞行飞车", Desc = "飞行页防回拉合并成一个下拉、高级选项收折叠；飞车去掉版本选择", Image = "minimize-2", ImageSize = 24 },
 
     { Time = "12-11 21:44", Title = "版本检查修正", Desc = "检查更新改为数值比较，并自动清洗线上版本文件格式", Image = "refresh-cw", ImageSize = 24 },
@@ -7491,7 +7493,7 @@ local announcements = {
 			pcall(function() M.WindUI:Notify({Title="角色读取", Content=M.readRoleInfo(), Duration=3}) end)
 		end
 	})
-	local ServerInfoSection = InfoTab:Section({Title = "服务器与账号", Icon = "server", Opened = true})
+	local ServerInfoSection = InfoTab:Section({Title = "服务器与账号", Icon = "server", Opened = false})
 	local ServerInfoParagraph = ServerInfoSection:Paragraph({Title = "实时信息", Desc = "正在读取..."})
 	ServerInfoSection:Button({
 		Title = "复制完整信息",
@@ -7524,7 +7526,7 @@ local announcements = {
 			pcall(function() ServerInfoParagraph:SetDesc(text) end)
 		end
 	end)
-	local SelfSection = InfoTab:Section({Title = "读取自己", Icon = "user", Opened = true})
+	local SelfSection = InfoTab:Section({Title = "读取自己", Icon = "user", Opened = false})
 	local SelfParagraph = SelfSection:Paragraph({
 		Title = "我",
 		Desc = "点下面「读取自己」获取当前角色与设备信息"
@@ -7641,7 +7643,7 @@ local announcements = {
 			end
 		end
 	})
-	local OthersSection = InfoTab:Section({Title = "读取其他玩家", Icon = "users", Opened = true})
+	local OthersSection = InfoTab:Section({Title = "读取其他玩家", Icon = "users", Opened = false})
 	local OthersParagraph = OthersSection:Paragraph({
 		Title = "其他玩家",
 		Desc = "点下面「刷新其他玩家」"
@@ -10174,7 +10176,7 @@ local announcements = {
 			Title = "当前生效",
 			Desc = "0 = 全图 · 其余为距离（格）。改完立即生效，不需要重开开关。"
 		})
-		local HitBoxSection = FPSTab:Section({Title = "攻击范围（碰撞箱）", Icon = "crosshair", Opened = true})
+		local HitBoxSection = FPSTab:Section({Title = "攻击范围（碰撞箱）", Icon = "crosshair", Opened = false})
 		local function hbRefresh()
 			if M.refreshHitboxes then pcall(M.refreshHitboxes) end
 		end
@@ -10416,7 +10418,39 @@ local announcements = {
 			M.Guard.maxFlySpeed = v
 			M.saveProfile()
 		end)
-		AcSection:Toggle({
+		local AcAdv = BypassTab:Section({ Title = "高级防护开关", Icon = "settings", Opened = false })
+		AcSection:Dropdown({
+			Title = "防护强度",
+			Desc = "一键选择，不用逐个开关",
+			Values = { "标准（推荐）", "极简（少特征）", "全力（最强拦截）" },
+			Value = "标准（推荐）",
+			Callback = function(v)
+				pcall(function()
+					if v == "极简（少特征）" then
+						M.AC.extra = false
+						for k in pairs(M.AC.flags) do M.AC.flags[k] = false end
+						M.settings.stealthGethui = true
+						M.settings.safeMode = true
+					elseif v == "全力（最强拦截）" then
+						M.AC.extra = true
+						for k in pairs(M.AC.flags) do M.AC.flags[k] = true end
+						M.AC.Enable(true)
+						M.AC.Refresh()
+					else
+						M.AC.extra = true
+						for k in pairs(M.AC.flags) do M.AC.flags[k] = false end
+						M.AC.flags.speedFix = true
+						M.AC.flags.stripMarks = true
+						M.AC.Enable(true)
+						M.AC.Refresh()
+					end
+					M.saveProfile()
+					M.WindUI:Notify({Title="防护强度", Content= "已切换：" .. tostring(v), Duration=3})
+				end)
+			end
+		})
+		AcAdv:Paragraph({ Title = "说明", Desc = "这里的开关按需开，一般保持默认即可" })
+		AcAdv:Toggle({
 			Title = "［零痕迹］推荐",
 			Desc = "不 hook __namecall、不扫描/销毁别的脚本、不动 GUI 归属。关掉才会启用基础三项的主动行为",
 			Default = M.AC.IsSafeMode(),
@@ -10437,7 +10471,7 @@ local announcements = {
 				end)
 			end
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［隐身］延迟出界面",
 			Desc = "执行后先不出任何 UI，等到设定时间再显示，避开刚注入就被扫",
 			Default = M.settings.stealthStart and true or false,
@@ -10449,7 +10483,7 @@ local announcements = {
 				M.saveProfile()
 			end
 		})
-		AcSection:Slider({
+		AcAdv:Slider({
 			Title = "［隐身］延迟秒数",
 			Value = {Min = 0, Max = 60, Default = math.clamp(tonumber(M.settings.stealthDelay) or 0, 0, 60)},
 			Step = 1,
@@ -10458,7 +10492,7 @@ local announcements = {
 				M.saveProfile()
 			end
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［GUI］放进 gethui",
 			Desc = "面板不再出现在 PlayerGui，降低被遍历发现概率",
 			Default = M.settings.stealthGethui and true or false,
@@ -10471,7 +10505,7 @@ local announcements = {
 				end
 			end
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［扫描］关停检测脚本",
 			Desc = "遍历整个 game，禁用名字含 anticheat/guard/detect/protect 的脚本",
 			Default = M.settings.stealthScan and true or false,
@@ -10481,13 +10515,13 @@ local announcements = {
 				if v then pcall(M.AC.DisableLocalChecks) end
 			end
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［总防回拉］速度+传送+所有权",
 			Desc = "一键开启三项回拉保护，关掉则全部关闭",
 			Default = (M.AC.flags.speedFix and M.AC.flags.teleportFix and M.AC.flags.keepOwner) and true or false,
 			Callback = function(v) M.AC.SetMasterRubberband(v) end
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［终极］防拉回（飞行被拉回 / 半路暴毙）",
 			Desc = "飞行期间不插手，只在落地移动被拉回时纠正（0.6 秒冷却）；非飞行掉血可抢救一次",
 			Default = (M.settings.ultra == true),
@@ -10498,11 +10532,11 @@ local announcements = {
 				M.saveProfile()
 			end
 		})
-		AcSection:Paragraph({
+		AcAdv:Paragraph({
 			Title = "［终极］统计",
 			Desc = "已纠正拉回 " .. tostring(M.Ultra.corrections or 0) .. " 次 · 掉血抢救 " .. tostring(M.Ultra.saves or 0) .. " 次"
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［锁血］不死（血量顶满 + 禁死亡状态）",
 			Desc = "客户端结算伤害的游戏里完全锁死；纯服务器判定的游戏只能保本地视角。开启后本地血量显示为天文数字属正常",
 			Default = (M.settings.godMode == true),
@@ -10516,11 +10550,11 @@ local announcements = {
 				end)
 			end
 		})
-		AcSection:Paragraph({
+		AcAdv:Paragraph({
 			Title = "［刀战］统计",
 			Desc = "已拦截踢人调用 " .. tostring(M.KickGuard.blocked or 0) .. " 次 · 清除 data 标记 " .. tostring(M.DataGuard.cleaned or 0) .. " 个"
 		})
-		AcSection:Toggle({
+		AcAdv:Toggle({
 			Title = "［额外］总开关（默认关）",
 			Default = M.AC.extra,
 			Callback = function(v) M.AC.SetExtra(v) end
@@ -10538,14 +10572,14 @@ local announcements = {
 			{ key = "hideCharacter", title = "［名称］角色随机", desc = "把自己的角色模型改名，降低被脚本检索概率" },
 		}
 		for _, item in ipairs(ExtraFlagList) do
-			AcSection:Toggle({
+			AcAdv:Toggle({
 				Title = item.title,
 				Desc = item.desc,
 				Default = M.AC.flags[item.key] and true or false,
 				Callback = function(v) M.AC.SetFlag(item.key, v) end
 			})
 		end
-		AcSection:Button({
+		AcAdv:Button({
 			Title = "［全开］额外绕过",
 			Icon = "check",
 			Callback = function()
@@ -10553,7 +10587,7 @@ local announcements = {
 				pcall(function() M.WindUI:Notify({Title="绕过反作弊", Content="额外项已全部开启", Duration=2}) end)
 			end
 		})
-		AcSection:Button({
+		AcAdv:Button({
 			Title = "［全关］额外绕过",
 			Icon = "circle-x",
 			Callback = function()
