@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.185"
+M.VERSION = "v.LFG.0.1.186"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3774,6 +3774,165 @@ function M.stopSpectate()
 	end)
 end
 
+-- ===== 实用工具（借鉴外部源码思路重写）=====
+-- 低画质：把所有部件材质降为塑料并关阴影，提升帧率；可还原
+M.Quality = { off = false, saved = nil }
+function M.lowQuality(on)
+	if on then
+		if M.Quality.off then return end
+		M.Quality.off = true
+		M.Quality.saved = {}
+		local n = 0
+		pcall(function()
+			for _, v in ipairs(workspace:GetDescendants()) do
+				if v:IsA("BasePart") then
+					table.insert(M.Quality.saved, { part = v, mat = v.Material })
+					pcall(function() v.Material = Enum.Material.Plastic end)
+					n = n + 1
+					if n >= 8000 then break end
+				end
+			end
+		end)
+		pcall(function()
+			local L = game:GetService("Lighting")
+			M.Quality.lighting = { shadows = L.GlobalShadows, tech = L.Technology }
+			L.GlobalShadows = false
+		end)
+	else
+		M.Quality.off = false
+		pcall(function()
+			for _, it in ipairs(M.Quality.saved or {}) do
+				pcall(function() if it.part and it.part.Parent then it.part.Material = it.mat end end)
+			end
+		end)
+		M.Quality.saved = {}
+		pcall(function()
+			local L = game:GetService("Lighting")
+			if M.Quality.lighting then L.GlobalShadows = M.Quality.lighting.shadows end
+		end)
+	end
+end
+
+-- 小地图：右下角圆盘，显示自己与周围玩家的相对位置
+M.MiniMap = { gui = nil, conn = nil, shown = false }
+function M.minimapStart()
+	M.minimapStop()
+	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+	if not parent then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AioveMiniMap"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 998
+	gui.Parent = parent
+	M.MiniMap.gui = gui
+
+	local size = 120
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromOffset(size, size)
+	frame.Position = UDim2.new(1, -size - 14, 1, -size - 90)
+	frame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	frame.BackgroundTransparency = 0.35
+	frame.BorderSizePixel = 0
+	frame.ClipsDescendants = true
+	frame.Parent = gui
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(1, 0)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(120, 255, 160)
+	stroke.Thickness = 1
+	stroke.Transparency = 0.4
+	stroke.Parent = frame
+
+	-- 自己
+	local me = Instance.new("Frame")
+	me.Size = UDim2.fromOffset(8, 8)
+	me.AnchorPoint = Vector2.new(0.5, 0.5)
+	me.Position = UDim2.fromScale(0.5, 0.5)
+	me.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+	me.BorderSizePixel = 0
+	me.Parent = frame
+	Instance.new("UICorner", me).CornerRadius = UDim.new(1, 0)
+
+	local dots = {}
+	local RANGE = 300   -- 显示 300 格内的玩家
+
+	M.MiniMap.conn = M.RunService.Heartbeat:Connect(function()
+		if not M.MiniMap.gui or not M.MiniMap.gui.Parent then return end
+		local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
+		if not myRoot then return end
+		local cam = workspace.CurrentCamera
+		local myPos = myRoot.Position
+		local yaw = 0
+		pcall(function() yaw = math.atan2(-cam.CFrame.LookVector.X, -cam.CFrame.LookVector.Z) end)
+		-- 清理旧点
+		for k, d in pairs(dots) do
+			if not d.Parent then dots[k] = nil end
+		end
+		for _, pl in ipairs(M.Players:GetPlayers()) do
+			if pl ~= M.LocalPlayer then
+				local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					local rel = hrp.Position - myPos
+					if rel.Magnitude <= RANGE then
+						local dot = dots[pl]
+						if not dot then
+							dot = Instance.new("Frame")
+							dot.Size = UDim2.fromOffset(6, 6)
+							dot.AnchorPoint = Vector2.new(0.5, 0.5)
+							dot.BorderSizePixel = 0
+							dot.Parent = frame
+							Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+							dots[pl] = dot
+						end
+						-- 旋转到镜头朝向
+						local fx = rel.X * math.cos(yaw) - rel.Z * math.sin(yaw)
+						local fz = rel.X * math.sin(yaw) + rel.Z * math.cos(yaw)
+						local px = 0.5 + (fx / RANGE) * 0.5
+						local py = 0.5 + (fz / RANGE) * 0.5
+						dot.Position = UDim2.fromScale(math.clamp(px, 0.04, 0.96), math.clamp(py, 0.04, 0.96))
+						local c = Color3.fromRGB(255, 90, 90)
+						pcall(function()
+							if pl.Team and pl.Team.TeamColor then c = pl.Team.TeamColor.Color end
+						end)
+						dot.BackgroundColor3 = c
+						dot.Visible = true
+					else
+						local dot = dots[pl]
+						if dot then dot.Visible = false end
+					end
+				end
+			end
+		end
+	end)
+	M.MiniMap.shown = true
+end
+function M.minimapStop()
+	M.MiniMap.shown = false
+	if M.MiniMap.conn then pcall(function() M.MiniMap.conn:Disconnect() end); M.MiniMap.conn = nil end
+	if M.MiniMap.gui then pcall(function() M.MiniMap.gui:Destroy() end); M.MiniMap.gui = nil end
+end
+
+-- 导出游戏内脚本源码（本地分析用）
+function M.dumpGameScripts()
+	local dir = "AioveDump"
+	pcall(function() if type(isfolder) == "function" and not isfolder(dir) then makefolder(dir) end end)
+	local n, fail = 0, 0
+	pcall(function()
+		for _, v in ipairs(game:GetDescendants()) do
+			if v:IsA("LocalScript") or v:IsA("ModuleScript") or v:IsA("Script") then
+				local ok, src = pcall(function() return v.Source end)
+				if ok and type(src) == "string" and #src > 0 then
+					local fname = dir .. "/" .. tostring(n) .. "_" .. v.Name:gsub("[^%w_]", "_") .. ".lua"
+					pcall(function() writefile(fname, "-- " .. v:GetFullName() .. "\n" .. src) end)
+					n = n + 1
+				else
+					fail = fail + 1
+				end
+			end
+		end
+	end)
+	return n, fail
+end
+
 function M.espDebug()
 	local n = 0
 	for _ in pairs(M.ESP.trackers or {}) do n = n + 1 end
@@ -6917,6 +7076,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:03", Title = "工具页上线", Desc = "借鉴外部源码新增：低画质模式、小地图、导出游戏脚本", Image = "wrench", ImageSize = 24 },
+
     { Time = "12-06 14:28", Title = "视角转移与队伍配色", Desc = "新增视角转移（看最近玩家）、按队伍上色、显示队伍名", Image = "video", ImageSize = 24 },
 
     { Time = "12-06 00:07", Title = "飞行页整理+防回拉优化", Desc = "飞行/防回拉/悬浮窗三块分开；防回拉悬浮窗加进阶按钮；回拉改比例拉回更平顺", Image = "move", ImageSize = 24 },
@@ -11150,6 +11311,37 @@ local announcements = {
 			M.isWindowOpen = false
 		end)
 			local ExtraTab = M.ExtTabRef or M.mainWindow:Tab({Title = "扩展", Icon = "plus", Locked = false})
+
+			-- 实用工具：低画质 / 小地图 / 导出脚本
+			pcall(function()
+				local ToolTab = M.mainWindow:Tab({Title = "工具", Icon = "wrench", Locked = false})
+				local TS = ToolTab:Section({Title = "实用工具", Icon = "wrench", Opened = true})
+				TS:Toggle({
+					Title = "低画质模式",
+					Desc = "所有部件改塑料材质并关阴影，帧数明显提升",
+					Default = M.Quality and M.Quality.off or false,
+					Callback = function(v) pcall(M.lowQuality, v) end
+				})
+				TS:Toggle({
+					Title = "小地图",
+					Desc = "右下角圆盘显示周围 300 格内的玩家（按队伍颜色）",
+					Default = M.MiniMap and M.MiniMap.shown or false,
+					Callback = function(v)
+						if v then M.minimapStart() else M.minimapStop() end
+					end
+				})
+				TS:Button({
+					Title = "导出游戏脚本",
+					Desc = "把地图里的 LocalScript/ModuleScript 源码写到 AioveDump 文件夹",
+					Icon = "download",
+					Callback = function()
+						local n, fail = M.dumpGameScripts()
+						pcall(function()
+							M.WindUI:Notify({Title = "导出", Content = "成功 " .. n .. " 个，跳过 " .. fail .. " 个（受保护）", Duration = 5})
+						end)
+					end
+				})
+			end)
 
 			-- 日志页：把崩溃/失败信息集中显示，方便定位
 			pcall(function()
