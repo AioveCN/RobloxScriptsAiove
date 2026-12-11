@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.3.4"
+M.VERSION = "1.3.5"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2334,10 +2334,8 @@ end
         M.State = {
 	stamina = false,
 	food = false,
-	combatBlock = false,
 	ghost = false,
 	noRagdoll = false,
-	noFallDamage = false,
 	antiPrisonPull = false,
 	autoMoney = false,
 	infiniteAmmo = false,
@@ -2410,22 +2408,6 @@ end
 				rawset(tbl, "RPM", math.huge)
 			end
 		end
-	end
-end
-        M.oldCombatNamecall = nil
-        function M.setCombatBlock(enabled)
-	M.State.combatBlock = enabled
-	if enabled and M.settings and M.settings.allowHooks == true and not M.oldCombatNamecall and hookmetamethod and newcclosure then
-		M.oldCombatNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-			local args = {
-				...
-			}
-			local method = getnamecallmethod()
-			if M.State.combatBlock and method == "FireServer" and args[1] == "combatMode" then
-				return nil
-			end
-			return M.oldCombatNamecall(self, ...)
-		end))
 	end
 end
         M.ghostConnections = {}
@@ -2598,27 +2580,6 @@ task.spawn(function()
 		end
 	end)
 end)
-        M.oldDamageNamecall = nil
-M.installDamageHook = function()
-	if M.__dmgHooked then return true end
-	if not (M.settings and M.settings.allowHooks == true) then return false end
-	local ok = pcall(function()
-		local mt = getrawmetatable(game)
-		M.oldDamageNamecall = mt.__namecall
-		setreadonly(mt, false)
-		mt.__namecall = newcclosure(function(self, ...)
-			local args = { ... }
-			local method = getnamecallmethod()
-			if M.State.noFallDamage and method == "FireServer" and tostring(self) == "PlayerEvent" and args[1] == "takeDamage" then
-				return nil
-			end
-			if M.oldDamageNamecall then return M.oldDamageNamecall(self, ...) end
-		end)
-		setreadonly(mt, true)
-		M.__dmgHooked = true
-	end)
-	return ok
-end
         M.originalCharPivotTo = nil
         M.originalNotify = nil
         function M.setAntiPrisonPull(enabled)
@@ -7292,8 +7253,9 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
-    { Time = "12-11 23:20", Title = "去掉无条件hook", Desc = "启动不再改写 metatable（Byfron 最敏感点），hook 类功能需手动解锁", Image = "shield-off", ImageSize = 24 },
+    { Time = "12-11 23:23", Title = "清理死代码hook", Desc = "删除未使用的免摔伤/战斗拦截 hook，脚本默认完全不碰 metatable", Image = "shield-off", ImageSize = 24 },
 
+    { Time = "12-11 23:20", Title = "去掉无条件hook", Desc = "启动不再改写 metatable（Byfron 最敏感点），hook 类功能需手动解锁", Image = "shield-off", ImageSize = 24 },
     { Time = "12-11 23:17", Title = "版本更新归到信息页", Desc = "检查更新/当前版本统一放信息页，扩展到只剩启动与维护", Image = "info", ImageSize = 24 },
     { Time = "12-11 23:16", Title = "UI设置瘦身", Desc = "18 项启动/维护开关移到扩展页「启动与维护」", Image = "layers", ImageSize = 24 },
     { Time = "12-11 23:10", Title = "启动防护加强", Desc = "所有GUI改用随机名、启动加随机抖动，降低特征匹配", Image = "shield-check", ImageSize = 24 },
