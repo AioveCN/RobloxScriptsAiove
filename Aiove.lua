@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "v.LFG.0.1.191"
+M.VERSION = "1.2.2"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -442,26 +442,49 @@ end
 			end
 		end)
 	end
-	function M.checkUpdate()
-		pcall(function()
-			local url = "https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time())
-			local ok, body = pcall(function() return game:HttpGet(url) end)
-			if not ok or type(body) ~= "string" then
-				pcall(function() M.WindUI:Notify({Title="更新", Content="检查失败（网络不通）", Duration=4}) end)
-				return
-			end
-			local remote = body:match("%S+")
-			local local_ = tostring(M.VERSION or "")
-			if not remote or remote == "" then return end
-			if remote == local_ then
-				pcall(function() M.WindUI:Notify({Title="更新", Content="已是最新版 " .. local_, Duration=4}) end)
-			else
-				pcall(function()
-					M.WindUI:Notify({Title="有新版本", Content = "当前 " .. local_ .. "\n最新 " .. tostring(remote), Duration=8})
-				end)
-			end
+	-- 取线上版本号（文件里可能带换行/空格/日期格式，统一清洗）
+	function M.getRemoteVersion()
+		local ok, body = pcall(function()
+			return game:HttpGet("https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time()))
 		end)
+		if not ok or type(body) ~= "string" then return nil, "网络不通" end
+		local v = body:match("[%d%.]+")          -- 只取数字和点
+		if not v or v == "" then return nil, "线上版本文件格式异常（内容：" .. tostring(body:sub(1, 24)) .. "）" end
+		return v
 	end
+	function M.versionCompare(a, b)
+		local function parts(x)
+			local t = {}
+			for n in tostring(x or ""):gmatch("%d+") do table.insert(t, tonumber(n)) end
+			return t
+		end
+		local A, B = parts(a), parts(b)
+		for i = 1, math.max(#A, #B) do
+			local x, y = A[i] or 0, B[i] or 0
+			if x > y then return 1 elseif x < y then return -1 end
+		end
+		return 0
+	end
+
+	function M.checkUpdate()
+		local cur = tostring(M.VERSION or "?")
+		local remote, why = M.getRemoteVersion()
+		if not remote then
+			pcall(function() M.WindUI:Notify({Title="更新", Content="检查失败：" .. tostring(why), Duration=5}) end)
+			return
+		end
+		local cmp = M.versionCompare(cur, remote)
+		local msg
+		if cmp == 0 then
+			msg = "当前：" .. cur .. "\n线上：" .. remote .. "\n状态：已是最新版"
+		elseif cmp < 0 then
+			msg = "当前：" .. cur .. "\n线上：" .. remote .. "\n状态：有新版本，可以更新"
+		else
+			msg = "当前：" .. cur .. "\n线上：" .. remote .. "\n状态：你用的是更新的版本（线上还没发）"
+		end
+		pcall(function() M.WindUI:Notify({Title="更新检查", Content=msg, Duration=8}) end)
+	end
+
 	function M.hideAllHud()
 		pcall(function() if M.HealthHud and M.HealthHud.gui then M.HealthHud.gui.Enabled = false end end)
 		pcall(function() if M.TopRight and M.TopRight.gui then M.TopRight.gui.Enabled = false end end)
@@ -7193,31 +7216,14 @@ end
 		Title = "读取当前版本",
 		Desc = "对比线上是否最新",
 		Icon = "download",
-		Callback = function()
-			local cur = tostring(M.VERSION or "?")
-			local latest, ok = nil, false
-			pcall(function()
-				local body = game:HttpGet("https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time()))
-				if type(body) == "string" then
-					latest = body:match("%S+")
-					ok = latest ~= nil
-				end
-			end)
-			local text
-			if not ok or not latest then
-				text = "当前：" .. cur .. "\n读取失败（网络不通）"
-			elseif latest == cur then
-				text = "当前：" .. cur .. "\n状态：已是最新版"
-			else
-				text = "当前：" .. cur .. "\n最新：" .. tostring(latest) .. "\n状态：有新版本，可更新"
-			end
-			pcall(function()
-				M.WindUI:Notify({Title = "版本信息", Content = text, Duration = 8})
-			end)
-		end
+		Callback = function() pcall(M.checkUpdate) end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-11 21:44", Title = "版本检查修正", Desc = "检查更新改为数值比较，并自动清洗线上版本文件格式", Image = "refresh-cw", ImageSize = 24 },
+
+    { Time = "12-11 21:43", Title = "版本规则升级", Desc = "版本改为 X.Y.Z：末位 0-9 循环，满10进一位（当前 1.2.0）", Image = "tag", ImageSize = 24 },
+
     { Time = "12-11 21:41", Title = "贴合跟随", Desc = "传送页新增「贴合跟随」：每帧贴住目标，无传送后摇", Image = "user-check", ImageSize = 24 },
 
     { Time = "12-11 21:39", Title = "清空标点彻底", Desc = "清空标点时用统一删除（Destroy/Remove/隐藏三路），不再残留传送标点按钮", Image = "trash", ImageSize = 24 },
