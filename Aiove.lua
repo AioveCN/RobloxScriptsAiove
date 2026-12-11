@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.3.0"
+M.VERSION = "1.3.1"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -209,7 +209,7 @@ end
 				return
 			end
 			local g = Instance.new("ScreenGui")
-			g.Name = "AioveSplash"
+			g.Name = M.randName("AioveSplash_")
 			g.DisplayOrder = 2147483000
 			g.IgnoreGuiInset = true
 			g.ResetOnSpawn = false
@@ -536,7 +536,7 @@ function M.checkUpdate()
 			local parent = gethui and gethui() or M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 			if not parent then return end
 			local g = Instance.new("ScreenGui")
-			g.Name = "AioveAccount"
+			g.Name = M.randName("AioveAccount_")
 			g.ResetOnSpawn = false
 			g.DisplayOrder = 899
 			g.Parent = parent
@@ -2155,6 +2155,15 @@ function M.setFeature(name, on)
 	pcall(M.saveProfile)
 end
 M.__errSeen = {}
+function M.randName(prefix)
+	local pool = "abcdefghijklmnopqrstuvwxyz"
+	local t = {}
+	for i = 1, 8 do
+		local n = math.random(1, #pool)
+		t[i] = pool:sub(n, n)
+	end
+	return tostring(prefix or "") .. table.concat(t)
+end
 function M.logErr(tag, err)
 	local key = tostring(tag) .. "|" .. tostring(err)
 	if M.__errSeen[key] then return end
@@ -3812,7 +3821,7 @@ function M.showLogViewer(titleText, bodyText)
 		local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
 		if not parent then return end
 		local gui = Instance.new("ScreenGui")
-		gui.Name = "AioveLogViewer"
+		gui.Name = M.randName("AioveLogViewer_")
 		gui.ResetOnSpawn = false
 		gui.DisplayOrder = 1000
 		gui.Parent = parent
@@ -3955,7 +3964,7 @@ function M.minimapStart()
 	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
 	if not parent then return end
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "AioveMiniMap"
+	gui.Name = M.randName("AioveMiniMap_")
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 998
 	gui.Parent = parent
@@ -4795,7 +4804,7 @@ function M.createUniPanel()
 	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
 	if not parent then return end
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "AioveUniPanel"
+	gui.Name = M.randName("AioveUniPanel_")
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 996
 	gui.Parent = parent
@@ -5029,7 +5038,7 @@ function M.createAntiFlyPanel()
 	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
 	if not parent then return end
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "AioveAntiFlyPanel"
+	gui.Name = M.randName("AioveAntiFlyPanel_")
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 997
 	gui.Parent = parent
@@ -6655,7 +6664,7 @@ end
 			local parent = gethui and gethui() or M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 			if not parent then return end
 			local g = Instance.new("ScreenGui")
-			g.Name = "AioveSearch"
+			g.Name = M.randName("AioveSearch_")
 			g.DisplayOrder = 2147482000
 			g.ResetOnSpawn = false
 			g.IgnoreGuiInset = true
@@ -7006,7 +7015,7 @@ end
 									local gg = d:FindFirstChild("AioveRainbow")
 									if not gg then
 										gg = Instance.new("UIGradient")
-										gg.Name = "AioveRainbow"
+										gg.Name = M.randName("AioveRainbow_")
 										gg.Parent = d
 										d.TextColor3 = Color3.fromRGB(255, 255, 255)
 									end
@@ -7269,8 +7278,9 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
-    { Time = "12-11 23:07", Title = "辅助显示默认关", Desc = "自瞄的FOV/准心/追踪线/预判/锁朝向一律默认关，FPS分区默认折叠", Image = "eye-off", ImageSize = 24 },
+    { Time = "12-11 23:10", Title = "启动防护加强", Desc = "所有GUI改用随机名、启动加随机抖动，降低特征匹配", Image = "shield-check", ImageSize = 24 },
 
+    { Time = "12-11 23:07", Title = "辅助显示默认关", Desc = "自瞄的FOV/准心/追踪线/预判/锁朝向一律默认关，FPS分区默认折叠", Image = "eye-off", ImageSize = 24 },
     { Time = "12-11 23:01", Title = "静默自瞄", Desc = "新增静默自瞄（hook 鼠标命中点/射线），自瞄加近战锁朝向；瘦身到 588KB", Image = "crosshair", ImageSize = 24 },
     { Time = "12-11 22:57", Title = "自瞄支持刀战", Desc = "自瞄新增近战锁朝向：同时转动角色，刀战/决斗服务器可用", Image = "crosshair", ImageSize = 24 },
     { Time = "12-11 22:37", Title = "FPS并入玩法块", Desc = "FPS 页提前创建，与飞行/移动/飞车/传送/原地复活连在一起", Image = "layout-list", ImageSize = 24 },
@@ -8813,7 +8823,7 @@ local announcements = {
 		end
 		if not head:FindFirstChild("AioveNpcHp") then
 			local barBg = Instance.new("Frame")
-			barBg.Name = "AioveNpcHp"
+			barBg.Name = M.randName("AioveNpcHp_")
 			barBg.Size = UDim2.fromOffset(60, 5)
 			barBg.Position = UDim2.new(0.5, -30, 1, 2)
 			barBg.BackgroundColor3 = Color3.fromRGB(30, 32, 40)
@@ -11905,7 +11915,7 @@ local announcements = {
 							local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 							if not parent then return end
 							local g = Instance.new("ScreenGui")
-							g.Name = "AioveCrosshair"
+							g.Name = M.randName("AioveCrosshair_")
 							g.ResetOnSpawn = false
 							g.IgnoreGuiInset = true
 							g.DisplayOrder = 999
@@ -12063,7 +12073,7 @@ end
 			local parent = bestParent()
 			if not parent then return nil end
 			local g = Instance.new("ScreenGui")
-			g.Name = "AioveBootTip" .. tostring(math.random(1000, 9999))
+			g.Name = M.randName("AioveBootTip_") .. tostring(math.random(1000, 9999))
 			g.ResetOnSpawn = false
 			g.DisplayOrder = 2147483000
 			g.IgnoreGuiInset = true
@@ -12534,7 +12544,7 @@ end)
 			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 			if not parent then return end
 			local g = Instance.new("ScreenGui")
-			g.Name = "AioveHealthHud"
+			g.Name = M.randName("AioveHealthHud_")
 			g.ResetOnSpawn = false
 			g.DisplayOrder = 900
 			g.Parent = parent
@@ -12574,7 +12584,7 @@ end)
 			local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 			if not parent then return end
 			local g = Instance.new("ScreenGui")
-			g.Name = "AioveTopRight"
+			g.Name = M.randName("AioveTopRight_")
 			g.ResetOnSpawn = false
 			g.DisplayOrder = 901
 			g.Parent = parent
@@ -12760,6 +12770,7 @@ end)
 		end)
 	end
 pcall(M.resetRuntimeFeatures)
+pcall(function() task.wait(math.random(5, 35) / 100) end)
 if M.settings.showSplash ~= false then pcall(M.splashShow) end
 pcall(function() if M.startBinds then M.startBinds() end end)
 if M.bootLog then M.bootLog("引导页: " .. (M.Splash.gui and "已创建" or "创建失败")) end
