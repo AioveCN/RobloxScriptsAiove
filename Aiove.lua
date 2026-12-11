@@ -106,7 +106,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.2.9"
+M.VERSION = "1.3.0"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2177,6 +2177,18 @@ function M.normalizeSettings()
 		pc.flySpeed = math.clamp(tonumber(pc.flySpeed) or 30, 10, 400)
 		pc.flyAntiSpeed = math.clamp(tonumber(pc.flyAntiSpeed) or 30, 10, 400)
 		if pc.flyVersion == nil then pc.flyVersion = "飞行 V1" end
+	end
+	if M.AimConfig then
+		M.AimConfig.showFov = false
+		M.AimConfig.showCrosshair = false
+		M.AimConfig.showTracer = false
+		M.AimConfig.prediction = false
+		M.AimConfig.faceTarget = false
+	end
+	if M.AimFOV then pcall(function() M.AimFOV.Visible = false end) end
+	if M.AimTracer then pcall(function() M.AimTracer.Visible = false end) end
+	if M.AimCrosshair then
+		for _, line in pairs(M.AimCrosshair) do pcall(function() line.Visible = false end) end
 	end
 	local st = M.settings
 	if st then
@@ -7257,8 +7269,9 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
-    { Time = "12-11 23:01", Title = "静默自瞄", Desc = "新增静默自瞄（hook 鼠标命中点/射线），自瞄加近战锁朝向；瘦身到 588KB", Image = "crosshair", ImageSize = 24 },
+    { Time = "12-11 23:07", Title = "辅助显示默认关", Desc = "自瞄的FOV/准心/追踪线/预判/锁朝向一律默认关，FPS分区默认折叠", Image = "eye-off", ImageSize = 24 },
 
+    { Time = "12-11 23:01", Title = "静默自瞄", Desc = "新增静默自瞄（hook 鼠标命中点/射线），自瞄加近战锁朝向；瘦身到 588KB", Image = "crosshair", ImageSize = 24 },
     { Time = "12-11 22:57", Title = "自瞄支持刀战", Desc = "自瞄新增近战锁朝向：同时转动角色，刀战/决斗服务器可用", Image = "crosshair", ImageSize = 24 },
     { Time = "12-11 22:37", Title = "FPS并入玩法块", Desc = "FPS 页提前创建，与飞行/移动/飞车/传送/原地复活连在一起", Image = "layout-list", ImageSize = 24 },
     { Time = "12-11 22:34", Title = "左栏合并", Desc = "飞行/移动提前创建，与飞车/传送/原地复活连成一块", Image = "layout-list", ImageSize = 24 },
@@ -10152,7 +10165,7 @@ local announcements = {
 		end})
 		pcall(startFpsMeter)
 		PerfSection:Paragraph({Title = "说明", Desc = "显示在屏幕右上角，颜色随帧率变化：绿 ≥50 / 黄 ≥30 / 红 <30。"})
-		local RangeSection = FPSTab:Section({Title = "范围", Icon = "scan", Opened = true})
+		local RangeSection = FPSTab:Section({Title = "范围", Icon = "scan", Opened = false})
 		local function applyRange(v)
 			v = tonumber(v) or 0
 			M.ESP.maxDistance = math.clamp(v, 0, 20000)
@@ -10284,7 +10297,7 @@ local announcements = {
 			Value = M.SilentAim.part or "Head",
 			Callback = function(v) M.SilentAim.part = tostring(v) end
 		})
-		CombatQuick:Toggle({Title = "近战锁朝向", Desc = "刀战/决斗必开：把人转向目标，不只是转镜头", Default = M.AimConfig.faceTarget ~= false, Callback = function(v) M.AimConfig.faceTarget = v and true or false end})
+		CombatQuick:Toggle({Title = "近战锁朝向", Desc = "刀战/决斗必开：把人转向目标，不只是转镜头", Default = false, Callback = function(v) M.AimConfig.faceTarget = v and true or false end})
 		CombatQuick:Toggle({Title = "自瞄 FOV", Default = M.AimConfig.showFov, Callback = function(v) M.AimConfig.showFov = v end})
 		CombatQuick:Toggle({Title = "队伍检测", Default = M.AimConfig.teamCheck, Callback = function(v) M.AimConfig.teamCheck = v end})
 		CombatQuick:Toggle({Title = "好友检测", Default = M.AimConfig.friendCheck, Callback = function(v) M.AimConfig.friendCheck = v end})
