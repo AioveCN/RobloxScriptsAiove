@@ -112,11 +112,11 @@ async function load(){
   const vals = [];
   for(const d of days){ vals.push(await getVal(d.key)); }
 
-  document.getElementById("total").textContent = total ?? "—";
-  document.getElementById("users").textContent = users ?? "—";
-  document.getElementById("today").textContent = vals[vals.length-1] ?? "—";
+  document.getElementById("total").textContent = total ?? 0;
+  document.getElementById("users").textContent = users ?? 0;
+  document.getElementById("today").textContent = vals[vals.length-1] ?? 0;
   const todayUsers = await getVal("dayusers-" + ymd(new Date()));
-  document.getElementById("todayUsers").textContent = todayUsers ?? "—";
+  document.getElementById("todayUsers").textContent = todayUsers ?? 0;
   document.getElementById("upd").textContent = "更新于 " + new Date().toLocaleTimeString();
 
   const max = Math.max(1, ...vals.map(v=>v||0));
