@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.9.4"
+M.VERSION = "1.9.5"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -5541,9 +5541,19 @@ end
 		if not M.PlayerConfig.infiniteJump and not M.isGrounded(hum) then
 			return
 		end
-		pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
-		local height = M.PlayerConfig.jumpPower * M.PlayerConfig.jumpMultiplier * 0.1
-		root.CFrame = root.CFrame + Vector3.new(0, height, 0)
+		pcall(function()
+			hum.UseJumpPower = true
+			local power = tonumber(M.PlayerConfig.jumpPower) or 50
+			if power <= 0 then power = 50 end
+			if hum.JumpPower <= 0 then hum.JumpPower = power end
+			local mult = tonumber(M.PlayerConfig.jumpMultiplier) or 1
+			local up = math.max(55, power * mult * 0.9)
+			local vel = root.AssemblyLinearVelocity
+			if vel.Y < up then
+				root.AssemblyLinearVelocity = Vector3.new(vel.X, up, vel.Z)
+			end
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end)
 	end)
 end
         function M.clearPhysicalFly()
@@ -8566,6 +8576,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 00:26", Title = "无限跳修复", Desc = "改为速度冲量跳跃，空中按跳可继续上升", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 00:24", Title = "源码发布", Desc = "暂不混淆，GitHub 直接发布完整源码", Image = "volume", ImageSize = 24 },
 
     { Time = "12-26 17:41", Title = "女声修复", Desc = "修复欢迎语音设置无效属性导致无法播放", Image = "volume", ImageSize = 24 },
