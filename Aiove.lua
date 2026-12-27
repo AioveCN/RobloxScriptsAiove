@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.9.5"
+M.VERSION = "1.9.6"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -8576,6 +8576,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 00:30", Title = "强制第三人称", Desc = "视觉区加入强制第三人称开关", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 00:26", Title = "无限跳修复", Desc = "改为速度冲量跳跃，空中按跳可继续上升", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 00:24", Title = "源码发布", Desc = "暂不混淆，GitHub 直接发布完整源码", Image = "volume", ImageSize = 24 },
@@ -11249,6 +11251,22 @@ local announcements = {
 			Locked = false
 		})
 		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
+		Visual:Toggle({
+			Title = "强制第三人称",
+			Desc = "阻止游戏切第一人称，锁定第三人称视角",
+			Default = M.settings and M.settings.forceThirdPerson and true or false,
+			Callback = function(v)
+				if v and M.settings and M.settings.firstPerson then
+					M.settings.firstPerson = false
+					pcall(function() M.LocalPlayer.CameraMode = Enum.CameraMode.Classic end)
+				end
+				if M.setForceThirdPerson then
+					M.setForceThirdPerson(v)
+				else
+					M.settings.forceThirdPerson = v and true or false
+				end
+			end
+		})
 		Visual:Toggle({
 			Title = "ESP 总开关",
 			Default = M.ESP.enabled,
