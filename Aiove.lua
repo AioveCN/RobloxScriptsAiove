@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.0.6"
+M.VERSION = "2.0.7"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6591,7 +6591,7 @@ end
 				M.FastInteractConfig.shownConn = M.ProximityPromptService.PromptShown:Connect(function(prompt)
 					if not (M.FastInteractConfig.enabled and M.FastInteractConfig.instant) then return end
 					if M.FastInteractConfig.fired[prompt] then return end
-					M.FastInteractConfig.fired[prompt] = true
+					M.FastInteractConfig.fired[prompt] = os.clock()
 					M.firePrompt(prompt)
 				end)
 			end)
@@ -6601,9 +6601,16 @@ end
 		M.FastInteractConfig.loopRunning = true
 		task.spawn(function()
 			while M.FastInteractConfig.enabled do
-				task.wait((tonumber(M.FastInteractConfig.distance) or 25) > 200 and 0.6 or 0.35)
-				if not M.FastInteractConfig.enabled then break end
 				local rng = math.clamp(tonumber(M.FastInteractConfig.distance) or 25, 5, 2000)
+				task.wait(M.FastInteractConfig.instant and 0.15 or (rng > 200 and 0.6 or 0.35))
+				if not M.FastInteractConfig.enabled then break end
+				rng = math.clamp(tonumber(M.FastInteractConfig.distance) or 25, 5, 2000)
+				-- 游戏有时每帧重写 HoldDuration/视线/距离，这里持续重新施加，保证“取消等待”真的生效
+				pcall(function()
+					for obj in pairs(M.FastInteractConfig.registry) do
+						if obj and obj.Parent then M.applyPromptSettings(obj) end
+					end
+				end)
 				if M.FastInteractConfig.instant or rng > 200 then
 					pcall(function()
 						local _, _, root = M.GetCharacter(M.LocalPlayer)
@@ -6619,21 +6626,21 @@ end
 							else
 								local pos = M.getPromptPosition(obj)
 								if pos and (pos - root.Position).Magnitude <= rng then
-									if obj:IsA("ProximityPrompt") then
-										if obj.Enabled then
-											seen[obj] = true
-											if not M.FastInteractConfig.fired[obj] then
-												M.FastInteractConfig.fired[obj] = true
-												M.firePrompt(obj)
-											end
-										end
-									elseif obj:IsA("ClickDetector") then
+									local active = obj:IsA("ClickDetector") or (obj:IsA("ProximityPrompt") and obj.Enabled)
+									if active then
 										seen[obj] = true
-										if not M.FastInteractConfig.fired[obj] then
-											M.FastInteractConfig.fired[obj] = true
-											pcall(function()
-												if type(fireclickdetector) == "function" then fireclickdetector(obj) end
-											end)
+										local last = M.FastInteractConfig.fired[obj]
+										local now = os.clock()
+										local due = (last == nil) or (M.FastInteractConfig.instant and type(last) == "number" and (now - last) >= 0.15)
+										if due then
+											M.FastInteractConfig.fired[obj] = M.FastInteractConfig.instant and now or true
+											if obj:IsA("ProximityPrompt") then
+												M.firePrompt(obj)
+											else
+												pcall(function()
+													if type(fireclickdetector) == "function" then fireclickdetector(obj) end
+												end)
+											end
 										end
 									end
 								end
@@ -7955,6 +7962,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 06:23", Title = "快速交互加速修复", Desc = "持续强制取消长按等待，并按0.15秒连续触发，解决开启后交互速度不变", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 06:04", Title = "快速交互修复", Desc = "快速交互改为全工作区交互控件登记表扫描，支持提示/点击器、模型/附件父级，开启即自动触发", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 05:52", Title = "个人信息显示当前地图", Desc = "个人信息页新增当前地图名称，并保留地图 ID", Image = "volume", ImageSize = 24 },
