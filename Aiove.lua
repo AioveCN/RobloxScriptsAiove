@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.9.6"
+M.VERSION = "1.9.7"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -8576,6 +8576,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 00:32", Title = "第三人称平滑", Desc = "强制第三人称兼容更多地图并减少相机抢夺与僵硬", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 00:30", Title = "强制第三人称", Desc = "视觉区加入强制第三人称开关", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 00:26", Title = "无限跳修复", Desc = "改为速度冲量跳跃，空中按跳可继续上升", Image = "volume", ImageSize = 24 },
@@ -9698,34 +9700,45 @@ local announcements = {
 				M.saveProfile()
 			end
 		})
-		-- 强制第三人称：多路守护（属性监听 + 高频检查 + 相机模块兜底）
-		M.ForceThirdPerson = { conns = {}, hook = nil, orig = {}, lastLog = 0 }
+		-- 强制第三人称：属性监听 + 相机更新前守护 + 重生重绑；尽量不覆盖正常相机
+		M.ForceThirdPerson = { conns = {}, hook = nil, bindId = "AioveForceThirdPerson" }
 		function M.stopForceThirdPerson()
 			for _, c in ipairs(M.ForceThirdPerson.conns or {}) do pcall(function() c:Disconnect() end) end
 			M.ForceThirdPerson.conns = {}
-			pcall(function()
-				if M.ForceThirdPerson.hook then M.ForceThirdPerson.hook:Disconnect() end
-			end)
-			M.ForceThirdPerson.hook = nil
+			pcall(function() M.RunService:UnbindFromRenderStep(M.ForceThirdPerson.bindId) end)
 		end
 		function M.forceThirdPersonEnforce()
 			if not (M.settings and M.settings.forceThirdPerson) then return end
+			local lp = M.LocalPlayer
+			if not lp or not lp.Parent then return end
 			pcall(function()
-				local lp = M.LocalPlayer
-				if not lp or not lp.Parent then return end
 				if lp.CameraMode ~= Enum.CameraMode.Classic then
 					lp.CameraMode = Enum.CameraMode.Classic
 				end
-				if lp.CameraMinZoomDistance and lp.CameraMinZoomDistance > 8 then lp.CameraMinZoomDistance = 8 end
-				if lp.CameraMaxZoomDistance and lp.CameraMaxZoomDistance < 12 then lp.CameraMaxZoomDistance = 12 end
-				local cam = M.Workspace and M.Workspace.CurrentCamera
-				if cam then
-					if cam.CameraType == Enum.CameraType.LockFirstPerson or cam.CameraType == Enum.CameraType.Scriptable then
-						cam.CameraType = Enum.CameraType.Custom
+			end)
+			pcall(function()
+				if lp.CameraMinZoomDistance and lp.CameraMinZoomDistance > 2 then lp.CameraMinZoomDistance = 0.5 end
+				if lp.CameraMaxZoomDistance and lp.CameraMaxZoomDistance < 12 then lp.CameraMaxZoomDistance = 25 end
+			end)
+			local cam = M.Workspace and M.Workspace.CurrentCamera
+			if not cam then return end
+			pcall(function()
+				local ct = cam.CameraType
+				local ch, hum = M.GetCharacter(lp)
+				if ct == Enum.CameraType.LockFirstPerson then
+					cam.CameraType = Enum.CameraType.Custom
+					if hum then cam.CameraSubject = hum end
+				elseif ct == Enum.CameraType.Scriptable then
+					-- 只处理贴近头部的脚本第一人称相机，其他 Scriptable 过场不动
+					if ch and hum then
+						local head = ch:FindFirstChild("Head") or (M.GetPlayerRig and select(3, M.GetPlayerRig(lp)))
+						if head and (cam.CFrame.Position - head.Position).Magnitude < 6 then
+							cam.CameraType = Enum.CameraType.Custom
+							cam.CameraSubject = hum
+						end
 					end
-					local ch = lp.Character
-					local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-					if hum and cam.CameraSubject ~= hum then cam.CameraSubject = hum end
+				elseif ct == Enum.CameraType.Custom then
+					if hum and cam.CameraSubject == nil then cam.CameraSubject = hum end
 				end
 			end)
 		end
@@ -9736,29 +9749,19 @@ local announcements = {
 				M.LocalPlayer.CameraMode = Enum.CameraMode.Classic
 			end)
 			if on then
-				M.forceThirdPersonEnforce()
-				-- 1) 属性被改立刻写回
+				M.ForceThirdPerson.conns[#M.ForceThirdPerson.conns + 1] = M.LocalPlayer:GetPropertyChangedSignal("CameraMode"):Connect(function()
+					if M.settings.forceThirdPerson then M.forceThirdPersonEnforce() end
+				end)
 				pcall(function()
-					local lp = M.LocalPlayer
-					M.ForceThirdPerson.conns[#M.ForceThirdPerson.conns + 1] = lp:GetPropertyChangedSignal("CameraMode"):Connect(function()
+					M.RunService:BindToRenderStep(M.ForceThirdPerson.bindId, Enum.RenderPriority.Camera.Value - 1, function()
 						if M.settings.forceThirdPerson then M.forceThirdPersonEnforce() end
 					end)
 				end)
-				-- 2) 高频心跳守护
-				M.ForceThirdPerson.conns[#M.ForceThirdPerson.conns + 1] = M.RunService.Heartbeat:Connect(function()
-					if M.settings.forceThirdPerson then M.forceThirdPersonEnforce() end
+				M.ForceThirdPerson.conns[#M.ForceThirdPerson.conns + 1] = M.LocalPlayer.CharacterAdded:Connect(function()
+					task.wait(0.1)
+					M.forceThirdPersonEnforce()
 				end)
-				M.ForceThirdPerson.conns[#M.ForceThirdPerson.conns + 1] = M.RunService.RenderStepped:Connect(function()
-					if M.settings.forceThirdPerson then M.forceThirdPersonEnforce() end
-				end)
-				-- 3) 角色重生后立即再拉回
-				pcall(function()
-					local chConn = M.LocalPlayer.CharacterAdded:Connect(function()
-						task.wait(0.1)
-						M.forceThirdPersonEnforce()
-					end)
-					M.ForceThirdPerson.conns[#M.ForceThirdPerson.conns + 1] = chConn
-				end)
+				M.forceThirdPersonEnforce()
 			end
 			pcall(M.saveProfile)
 		end
@@ -14475,6 +14478,9 @@ if windOK then
 		end)
 	end)
 	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
+	if M.settings and M.settings.forceThirdPerson and M.setForceThirdPerson then
+		pcall(M.setForceThirdPerson, true)
+	end
 	pcall(M.splashStep, 100, "完成")
 	task.delay(2, function() pcall(M.fixScroll) end)
 	task.delay(2, function() pcall(M.fixScroll) end)
