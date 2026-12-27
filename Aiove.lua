@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.0.7"
+M.VERSION = "2.0.8"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3425,6 +3425,43 @@ end
 	if t.tracer then pcall(function() t.tracer:Remove() end) end
 	M.ESP.trackers[player] = nil
 end
+function M.retargetESP(player)
+	local t = M.ESP.trackers[player]
+	if not t then return false end
+	local char, hum, root = M.GetPlayerRig(player)
+	if not char or not root then return false end
+	if t.bill then
+		pcall(function() t.bill.Adornee = root end)
+	end
+	if t.highlight then
+		pcall(function()
+			if t.highlight.Parent == nil then
+				local pg = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
+				if pg then t.highlight.Parent = pg end
+			end
+			t.highlight.Adornee = char
+		end)
+	end
+	if t.box then
+		pcall(function() t.box.Adornee = root end)
+	end
+	return true
+end
+function M.scheduleESPSync(player, delay)
+	M.__espSync = M.__espSync or {}
+	local token = (M.__espSync[player] or 0) + 1
+	M.__espSync[player] = token
+	task.delay(delay or 0.12, function()
+		if M.__espSync[player] ~= token then return end
+		M.__espSync[player] = nil
+		if not (M.ESP and M.ESP.enabled) then return end
+		if M.ESP.trackers[player] then
+			pcall(M.retargetESP, player)
+		elseif M.espAllowed(player) then
+			pcall(M.createESP, player)
+		end
+	end)
+end
 function M.readLog(name, maxLines)
 	local txt = ""
 	pcall(function()
@@ -4079,7 +4116,7 @@ function M.createESP(player)
 	highlight.OutlineColor = esColor
 	highlight.OutlineTransparency = 0
 	highlight.FillTransparency = 1
-	highlight.Parent = char
+	highlight.Parent = playerGui
 
 	local bill = Instance.new("BillboardGui")
 	bill.Name = M.AC.RandomName()
@@ -4088,6 +4125,7 @@ function M.createESP(player)
 	bill.Size = UDim2.fromOffset(150, 34)
 	bill.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)
 	bill.Adornee = root
+	pcall(function() bill.ResetOnSpawn = false end)
 	bill.Parent = playerGui
 
 	local name = Instance.new("TextLabel")
@@ -4129,8 +4167,7 @@ function M.createESP(player)
 	local conns = {}
 	table.insert(conns, player.CharacterAdded:Connect(function()
 		if M.ESP.enabled then
-			task.wait(0.2)
-			M.createESP(player)
+			M.scheduleESPSync(player, 0.05)
 		end
 	end))
 	M.ESP.trackers[player] = {
@@ -4149,7 +4186,7 @@ end
 end
 M.Players.PlayerAdded:Connect(function(player)
 	player.CharacterAdded:Connect(function()
-		if M.ESP.enabled then task.wait(0.15); M.createESP(player) end
+		if M.ESP.enabled then M.scheduleESPSync(player, 0.12) end
 	end)
 end)
 M.Players.PlayerRemoving:Connect(M.removeESP)
@@ -4393,6 +4430,7 @@ M.RunService.Heartbeat:Connect(function(dt)
 				end
 				if t.highlight then
 					pcall(function()
+						if t.highlight.Adornee ~= char then t.highlight.Adornee = char end
 						t.highlight.FillColor = color
 						t.highlight.OutlineColor = color
 						t.highlight.FillTransparency = 1
@@ -4402,6 +4440,7 @@ M.RunService.Heartbeat:Connect(function(dt)
 				end
 				if t.box then
 					pcall(function()
+						if t.box.Adornee ~= root then t.box.Adornee = root end
 						t.box.Color3 = color
 						t.box.Transparency = 0
 						t.box.Visible = (M.ESP.box ~= false)
@@ -7962,6 +8001,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 06:42", Title = "透视复活不掉线", Desc = "复活时透视标记改为原地重新绑定新角色，不再销毁重建，修复每次复活透视掉一次", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 06:23", Title = "快速交互加速修复", Desc = "持续强制取消长按等待，并按0.15秒连续触发，解决开启后交互速度不变", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 06:04", Title = "快速交互修复", Desc = "快速交互改为全工作区交互控件登记表扫描，支持提示/点击器、模型/附件父级，开启即自动触发", Image = "volume", ImageSize = 24 },
