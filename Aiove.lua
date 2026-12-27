@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.0.5"
+M.VERSION = "2.0.6"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2786,21 +2786,27 @@ end
 	if parent:IsA("Attachment") then
 		return parent.WorldPosition
 	end
-	if parent:IsA("Model") then
-		local part = parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart")
+	if parent:IsA("Model") or parent:IsA("Folder") then
+		local part = parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
 		if part then
 			return part.Position
 		end
 	end
 end
         function M.firePrompt(prompt)
-	if not prompt then
+	if not prompt or not prompt.Parent then
+		return
+	end
+	if prompt:IsA("ClickDetector") then
+		pcall(function()
+			if type(fireclickdetector) == "function" then fireclickdetector(prompt) end
+		end)
 		return
 	end
 	pcall(function()
 		prompt.HoldDuration = 0
 		prompt.RequiresLineOfSight = false
-		prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance, 200)
+		prompt.MaxActivationDistance = math.max(tonumber(prompt.MaxActivationDistance) or 0, 200)
 	end)
 	pcall(function()
 		if type(fireproximityprompt) == "function" then
@@ -6497,8 +6503,12 @@ end)
 	enabled = false,
 	distance = 25,
 	instant = false,
+	rangeOn = false,
 	original = {},
 	connection = nil,
+	registryConnection = nil,
+	registry = {},
+	shownConn = nil,
 	fired = {},
 	loopRunning = false,
 }
@@ -6538,30 +6548,39 @@ end
 	M.FastInteractConfig.original = {}
 end
         function M.setFastInteract(enabled, distance, instant)
-	M.FastInteractConfig.enabled = enabled
+	M.FastInteractConfig.enabled = enabled == true
 	M.FastInteractConfig.distance = math.clamp(tonumber(distance) or 25, 5, 2000)
 	M.FastInteractConfig.instant = instant == true
-	if not enabled then
+	if not M.FastInteractConfig.enabled then
+		M.FastInteractConfig.rangeOn = false
 		M.restorePromptSettings()
 		if M.FastInteractConfig.connection then
-			M.FastInteractConfig.connection:Disconnect()
+			pcall(function() M.FastInteractConfig.connection:Disconnect() end)
 			M.FastInteractConfig.connection = nil
+		end
+		if M.FastInteractConfig.registryConnection then
+			pcall(function() M.FastInteractConfig.registryConnection:Disconnect() end)
+			M.FastInteractConfig.registryConnection = nil
 		end
 		if M.FastInteractConfig.shownConn then
 			pcall(function() M.FastInteractConfig.shownConn:Disconnect() end)
 			M.FastInteractConfig.shownConn = nil
 		end
 		M.FastInteractConfig.fired = {}
+		M.FastInteractConfig.registry = {}
 		return
 	end
+	M.FastInteractConfig.registry = {}
 	for _, obj in ipairs(M.Workspace:GetDescendants()) do
 		if obj:IsA("ProximityPrompt") or obj:IsA("ClickDetector") then
+			M.FastInteractConfig.registry[obj] = true
 			M.applyPromptSettings(obj)
 		end
 	end
 	if not M.FastInteractConfig.connection then
 		M.FastInteractConfig.connection = M.Workspace.DescendantAdded:Connect(function(obj)
 			if obj:IsA("ProximityPrompt") or obj:IsA("ClickDetector") then
+				M.FastInteractConfig.registry[obj] = true
 				task.defer(function() M.applyPromptSettings(obj) end)
 			end
 		end)
@@ -6582,47 +6601,41 @@ end
 		M.FastInteractConfig.loopRunning = true
 		task.spawn(function()
 			while M.FastInteractConfig.enabled do
-				local maxRng = tonumber(M.FastInteractConfig.distance) or 25
-				task.wait(maxRng > 200 and 1.0 or 0.5)
-				if M.FastInteractConfig.enabled and (M.FastInteractConfig.instant or maxRng > 200) then
+				task.wait((tonumber(M.FastInteractConfig.distance) or 25) > 200 and 0.6 or 0.35)
+				if not M.FastInteractConfig.enabled then break end
+				local rng = math.clamp(tonumber(M.FastInteractConfig.distance) or 25, 5, 2000)
+				if M.FastInteractConfig.instant or rng > 200 then
 					pcall(function()
 						local _, _, root = M.GetCharacter(M.LocalPlayer)
+						if not root then
+							local _, _, r2 = M.GetPlayerRig(M.LocalPlayer)
+							root = r2
+						end
 						if not root then return end
-						local rng = tonumber(M.FastInteractConfig.distance) or 25
 						local seen = {}
-						local params = OverlapParams.new()
-						params.MaxParts = 80
-						params.FilterType = Enum.RaycastFilterType.Exclude
-						local char = M.LocalPlayer.Character
-						params.FilterDescendantsInstances = char and {char} or {}
-						local parts = M.Workspace:GetPartBoundsInRadius(root.Position, math.min(rng, 1000), params)
-						local function handle(obj)
-							if obj:IsA("ProximityPrompt") and obj.Enabled then
+						for obj in pairs(M.FastInteractConfig.registry) do
+							if not obj or not obj.Parent then
+								M.FastInteractConfig.registry[obj] = nil
+							else
 								local pos = M.getPromptPosition(obj)
 								if pos and (pos - root.Position).Magnitude <= rng then
-									seen[obj] = true
-									if not M.FastInteractConfig.fired[obj] then
-										M.FastInteractConfig.fired[obj] = true
-										M.firePrompt(obj)
+									if obj:IsA("ProximityPrompt") then
+										if obj.Enabled then
+											seen[obj] = true
+											if not M.FastInteractConfig.fired[obj] then
+												M.FastInteractConfig.fired[obj] = true
+												M.firePrompt(obj)
+											end
+										end
+									elseif obj:IsA("ClickDetector") then
+										seen[obj] = true
+										if not M.FastInteractConfig.fired[obj] then
+											M.FastInteractConfig.fired[obj] = true
+											pcall(function()
+												if type(fireclickdetector) == "function" then fireclickdetector(obj) end
+											end)
+										end
 									end
-								end
-							elseif obj:IsA("ClickDetector") then
-								local parent = obj.Parent
-								local pos = parent and parent:IsA("BasePart") and parent.Position
-								if pos and (pos - root.Position).Magnitude <= rng then
-									seen[obj] = true
-									if not M.FastInteractConfig.fired[obj] then
-										M.FastInteractConfig.fired[obj] = true
-										pcall(function() fireclickdetector(obj) end)
-									end
-								end
-							end
-						end
-						for _, part in ipairs(parts) do
-							for _, child in ipairs(part:GetChildren()) do
-								handle(child)
-								if child:IsA("Attachment") then
-									for _, sub in ipairs(child:GetChildren()) do handle(sub) end
 								end
 							end
 						end
@@ -6633,6 +6646,13 @@ end
 				end
 			end
 			M.FastInteractConfig.loopRunning = false
+			if M.FastInteractConfig.enabled then
+				task.defer(function()
+					if M.FastInteractConfig.enabled and not M.FastInteractConfig.loopRunning then
+						M.setFastInteract(true, M.FastInteractConfig.distance, M.FastInteractConfig.instant)
+					end
+				end)
+			end
 		end)
 	end
 end
@@ -7935,6 +7955,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 06:04", Title = "快速交互修复", Desc = "快速交互改为全工作区交互控件登记表扫描，支持提示/点击器、模型/附件父级，开启即自动触发", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 05:52", Title = "个人信息显示当前地图", Desc = "个人信息页新增当前地图名称，并保留地图 ID", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 05:42", Title = "ESP每60秒重扫", Desc = "ESP 开启时每 60 秒清空追踪器并重新扫描所有玩家，修复重载或流送后漏人", Image = "volume", ImageSize = 24 },
@@ -10154,9 +10176,12 @@ local announcements = {
 		local Interaction = GeneralTab:Section({Title = "快速交互", Icon = "hand", Opened = false})
 		Interaction:Toggle({
 			Title = "扩大交互范围",
-			Desc = "超过200格的范围会自动触发提示；配合“快速交互（取消等待）”立即生效",
+			Desc = "按上面的范围扩大触发距离；范围超过 200 格时自动触发",
 			Default = false,
-			Callback = function(v) M.setFastInteract(v, M.FastInteractConfig.distance, M.FastInteractConfig.instant) end
+			Callback = function(v)
+				M.FastInteractConfig.rangeOn = v and true or false
+				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant, M.FastInteractConfig.distance, M.FastInteractConfig.instant)
+			end
 		})
 		M.makeNumberRow(Interaction, "交互范围", 5, 2000, M.FastInteractConfig.distance, 1, function(v)
 			M.FastInteractConfig.distance = v
@@ -10192,11 +10217,12 @@ local announcements = {
 			end
 		})
 		Interaction:Toggle({
-			Title = "快速交互（取消等待）",
+			Title = "快速交互（自动触发）",
+			Desc = "开启后自动触发范围内的按钮/拾取/门，不用点击",
 			Default = false,
 			Callback = function(v)
-				M.FastInteractConfig.instant = v
-				if M.FastInteractConfig.enabled then M.setFastInteract(true, M.FastInteractConfig.distance, v) end
+				M.FastInteractConfig.instant = v and true or false
+				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant, M.FastInteractConfig.distance, M.FastInteractConfig.instant)
 			end
 		})
 		local TeleportTools = TeleportTab:Section({Title = "传送与定位", Icon = "map-pin", Opened = true})
