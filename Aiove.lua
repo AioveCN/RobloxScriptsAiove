@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.10.0"
+M.VERSION = "1.10.1"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -7870,6 +7870,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 05:29", Title = "视角设置归位", Desc = "第一人称/强制第三人称/视角转移移到通用-人物与视角", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 05:06", Title = "清理旧版残留", Desc = "删除旧脚本遗留的农夫、刷钱、战斗等死代码，保留现有功能", Image = "zap", ImageSize = 24 },
 
     { Time = "12-27 04:47", Title = "存档审计修复", Desc = "修复启动覆盖存档、配置探针破坏、重复写盘、跳过过场扫描异常", Image = "volume", ImageSize = 24 },
@@ -8910,83 +8912,7 @@ local announcements = {
 				M.saveProfile()
 			end
 		})
-		local BoostSection = GeneralTab:Section({Title = "增强", Icon = "zap", Opened = false})
-		BoostSection:Toggle({
-			Title = "自动奔跑",
-			Desc = "一直朝镜头方向前进",
-			Default = M.settings.autoRun and true or false,
-			Callback = function(v)
-				M.settings.autoRun = v and true or false
-				if v and not M.__runConn then
-					M.__runConn = M.RunService.RenderStepped:Connect(function()
-						if not M.settings.autoRun then return end
-						local _, hum = M.GetCharacter(M.LocalPlayer)
-						local cam = workspace.CurrentCamera
-						if not hum or not cam then return end
-						local dir = cam.CFrame.LookVector
-						hum:Move(Vector3.new(dir.X, 0, dir.Z).Unit, false)
-					end)
-				end
-				if not v and M.__runConn then
-					M.__runConn:Disconnect(); M.__runConn = nil
-				end
-				M.saveProfile()
-			end
-		})
-		BoostSection:Button({
-			Title = "向前冲刺（10 格）",
-			Icon = "move",
-			Callback = function()
-				local _, _, root = M.GetCharacter(M.LocalPlayer)
-				local cam = workspace.CurrentCamera
-				if not root or not cam then return end
-				local dir = cam.CFrame.LookVector
-				pcall(function()
-					root.CFrame = root.CFrame + Vector3.new(dir.X, 0, dir.Z) * 10
-				end)
-			end
-		})
-		BoostSection:Slider({
-			Title = "人物大小",
-			Desc = "0.5 小 / 1 正常 / 2 巨大（R15 模型）",
-			Value = {Min = 0.5, Max = 2, Default = tonumber(M.settings.scaleValue) or 1},
-			Step = 0.1,
-			Callback = function(v)
-				M.settings.scaleValue = v
-				pcall(function()
-					local ch = M.LocalPlayer.Character
-					if ch and ch.ScaleTo then ch:ScaleTo(v) end
-				end)
-				M.saveProfile()
-			end
-		})
-		BoostSection:Toggle({
-			Title = "自动站起（防倒地）",
-			Desc = "被打倒/摔飞后立刻爬起来",
-			Default = M.settings.autoStand and true or false,
-			Callback = function(v)
-				M.settings.autoStand = v and true or false
-				if v and not M.__standConn then
-					M.__standConn = task.spawn(function()
-						while M.settings.autoStand do
-							task.wait(0.3)
-							pcall(function()
-								local _, hum = M.GetCharacter(M.LocalPlayer)
-								if not hum then return end
-								local st = hum:GetState()
-								if st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.Physics
-									or st == Enum.HumanoidStateType.Ragdoll then
-									hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-								end
-								hum.PlatformStand = false
-							end)
-						end
-					end)
-				end
-				M.saveProfile()
-			end
-		})
-		BoostSection:Toggle({
+		BodySection:Toggle({
 			Title = "第一人称",
 			Default = M.settings.firstPerson and true or false,
 			Callback = function(v)
@@ -9065,7 +8991,7 @@ local announcements = {
 			end
 			pcall(M.saveProfile)
 		end
-		BoostSection:Toggle({
+		BodySection:Toggle({
 			Title = "强制第三人称",
 			Desc = "尽量强制第三人称：属性监听+每帧守护+重生拉回，游戏强制第一人称时也拉回",
 			Default = M.settings.forceThirdPerson and true or false,
@@ -9080,7 +9006,7 @@ local announcements = {
 				M.setForceThirdPerson(v)
 			end
 		})
-		BoostSection:Button({
+		BodySection:Button({
 			Title = "视角翻转 180°",
 			Icon = "eye",
 			Callback = function()
@@ -9088,6 +9014,189 @@ local announcements = {
 					local cam = workspace.CurrentCamera
 					cam.CFrame = cam.CFrame * CFrame.Angles(0, math.pi, 0)
 				end)
+			end
+		})
+		local spectatePlayers = { "自己" }
+		local spectateMap = {}
+		for _, pl in ipairs(M.Players:GetPlayers()) do
+			local label = tostring(pl.DisplayName or pl.Name) .. " (@" .. tostring(pl.Name) .. ")"
+			spectatePlayers[#spectatePlayers + 1] = label
+			spectateMap[label] = pl
+		end
+		local spectateDropdown
+		local spectateRefreshing = false
+		local spectateSig = ""
+		local function refreshSpectateValues()
+			pcall(function()
+				local vals = { "自己" }
+				local map = {}
+				for _, pl in ipairs(M.Players:GetPlayers()) do
+					local label = tostring(pl.DisplayName or pl.Name) .. " (@" .. tostring(pl.Name) .. ")"
+					vals[#vals + 1] = label
+					map[label] = pl
+				end
+				local sig = table.concat(vals, "|")
+				if sig == spectateSig then return end
+				spectateSig = sig
+				spectatePlayers = vals
+				spectateMap = map
+				spectateRefreshing = true
+				spectateDropdown.Values = vals
+				pcall(function() spectateDropdown:Refresh(vals) end)
+				spectateRefreshing = false
+			end)
+		end
+		spectateDropdown = BodySection:Dropdown({
+			Title = "查看谁的视角",
+			Desc = "选择要观战的玩家（自己 = 返回自己的视角）",
+			Values = spectatePlayers,
+			Value = "自己",
+			Callback = function(v)
+				if spectateRefreshing then return end
+				if v == "自己" then
+					if M.Spec and M.Spec.enabled then
+						M.stopSpectate()
+						pcall(function() M.WindUI:Notify({Title = "视角", Content = "已恢复自己视角", Duration = 3}) end)
+					end
+					return
+				end
+				local pl = spectateMap[v]
+				if pl then
+					if pl.Character then
+						M.startSpectate(pl)
+						pcall(function() M.WindUI:Notify({Title = "视角转移", Content = "正在看 " .. pl.DisplayName .. "（选自己返回）", Duration = 4}) end)
+					else
+						pcall(function() M.WindUI:Notify({Title = "视角", Content = "该玩家角色还没刷新", Duration = 3}) end)
+					end
+				end
+			end
+		})
+		BodySection:Button({
+			Title = "视角转移（看某个人）",
+			Desc = "点开后自动选最近的其他玩家，可从他的视角看",
+			Icon = "video",
+			Callback = function()
+				pcall(function()
+					if M.Spec and M.Spec.enabled then
+						M.stopSpectate()
+						M.WindUI:Notify({Title = "视角", Content = "已恢复自己视角", Duration = 3})
+						return
+					end
+					local best, bestD = nil, math.huge
+					local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
+					for _, pl in ipairs(M.Players:GetPlayers()) do
+						if pl ~= M.LocalPlayer and pl.Character then
+							local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
+							if hrp and myRoot then
+								local d = (hrp.Position - myRoot.Position).Magnitude
+								if d < bestD then best, bestD = pl, d end
+							elseif hrp then
+								best = pl
+							end
+						end
+					end
+					if not best then
+						M.WindUI:Notify({Title = "视角", Content = "场上没有其他玩家", Duration = 3})
+						return
+					end
+					M.startSpectate(best)
+					M.WindUI:Notify({Title = "视角转移", Content = "正在看 " .. best.DisplayName .. "（再点一次返回）", Duration = 4})
+				end)
+			end
+		})
+		do
+			local origOpen = spectateDropdown and spectateDropdown.Open
+			if type(origOpen) == "function" then
+				spectateDropdown.Open = function(self, ...)
+					refreshSpectateValues()
+					return origOpen(self, ...)
+				end
+			end
+		end
+		pcall(function()
+			if spectateDropdown and spectateDropdown.Refresh then
+				task.spawn(function()
+					while M.mainWindow do
+						task.wait(1)
+						if spectateDropdown.Opened then refreshSpectateValues() end
+					end
+				end)
+			end
+		end)
+		local BoostSection = GeneralTab:Section({Title = "增强", Icon = "zap", Opened = false})
+		BoostSection:Toggle({
+			Title = "自动奔跑",
+			Desc = "一直朝镜头方向前进",
+			Default = M.settings.autoRun and true or false,
+			Callback = function(v)
+				M.settings.autoRun = v and true or false
+				if v and not M.__runConn then
+					M.__runConn = M.RunService.RenderStepped:Connect(function()
+						if not M.settings.autoRun then return end
+						local _, hum = M.GetCharacter(M.LocalPlayer)
+						local cam = workspace.CurrentCamera
+						if not hum or not cam then return end
+						local dir = cam.CFrame.LookVector
+						hum:Move(Vector3.new(dir.X, 0, dir.Z).Unit, false)
+					end)
+				end
+				if not v and M.__runConn then
+					M.__runConn:Disconnect(); M.__runConn = nil
+				end
+				M.saveProfile()
+			end
+		})
+		BoostSection:Button({
+			Title = "向前冲刺（10 格）",
+			Icon = "move",
+			Callback = function()
+				local _, _, root = M.GetCharacter(M.LocalPlayer)
+				local cam = workspace.CurrentCamera
+				if not root or not cam then return end
+				local dir = cam.CFrame.LookVector
+				pcall(function()
+					root.CFrame = root.CFrame + Vector3.new(dir.X, 0, dir.Z) * 10
+				end)
+			end
+		})
+		BoostSection:Slider({
+			Title = "人物大小",
+			Desc = "0.5 小 / 1 正常 / 2 巨大（R15 模型）",
+			Value = {Min = 0.5, Max = 2, Default = tonumber(M.settings.scaleValue) or 1},
+			Step = 0.1,
+			Callback = function(v)
+				M.settings.scaleValue = v
+				pcall(function()
+					local ch = M.LocalPlayer.Character
+					if ch and ch.ScaleTo then ch:ScaleTo(v) end
+				end)
+				M.saveProfile()
+			end
+		})
+		BoostSection:Toggle({
+			Title = "自动站起（防倒地）",
+			Desc = "被打倒/摔飞后立刻爬起来",
+			Default = M.settings.autoStand and true or false,
+			Callback = function(v)
+				M.settings.autoStand = v and true or false
+				if v and not M.__standConn then
+					M.__standConn = task.spawn(function()
+						while M.settings.autoStand do
+							task.wait(0.3)
+							pcall(function()
+								local _, hum = M.GetCharacter(M.LocalPlayer)
+								if not hum then return end
+								local st = hum:GetState()
+								if st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.Physics
+									or st == Enum.HumanoidStateType.Ragdoll then
+									hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+								end
+								hum.PlatformStand = false
+							end)
+						end
+					end)
+				end
+				M.saveProfile()
 			end
 		})
 		BoostSection:Toggle({
@@ -10558,22 +10667,6 @@ local announcements = {
 		})
 		local Visual = FPSTab:Section({Title = "视觉", Icon = "eye", Opened = false})
 		Visual:Toggle({
-			Title = "强制第三人称",
-			Desc = "阻止游戏切第一人称，锁定第三人称视角",
-			Default = M.settings and M.settings.forceThirdPerson and true or false,
-			Callback = function(v)
-				if v and M.settings and M.settings.firstPerson then
-					M.settings.firstPerson = false
-					pcall(function() M.LocalPlayer.CameraMode = Enum.CameraMode.Classic end)
-				end
-				if M.setForceThirdPerson then
-					M.setForceThirdPerson(v)
-				else
-					M.settings.forceThirdPerson = v and true or false
-				end
-			end
-		})
-		Visual:Toggle({
 			Title = "全亮夜视",
 			Desc = "提亮环境光/取消阴影/拉远雾，夜图也看得清",
 			Default = M.settings and M.settings.fullBright and true or false,
@@ -10743,113 +10836,6 @@ local announcements = {
 		Visual:Toggle({Title = "只显示可见目标", Default = M.ESP.visibleOnly, Callback = function(v) M.ESP.visibleOnly = v; M.refreshESP() end})
 		Visual:Toggle({Title = "只显示敌人（非同队）", Default = M.ESP.onlyEnemies, Callback = function(v) M.ESP.onlyEnemies = v; M.refreshESP() end})
 		Visual:Toggle({Title = "碰撞箱（方块，默认关）", Default = M.ESP.box, Callback = function(v) M.ESP.box = v; M.refreshESP() end})
-		local spectatePlayers = { "自己" }
-		local spectateMap = {}
-		for _, pl in ipairs(M.Players:GetPlayers()) do
-			local label = tostring(pl.DisplayName or pl.Name) .. " (@" .. tostring(pl.Name) .. ")"
-			spectatePlayers[#spectatePlayers + 1] = label
-			spectateMap[label] = pl
-		end
-		local spectateDropdown
-		local spectateRefreshing = false
-		local spectateSig = ""
-		local function refreshSpectateValues()
-			pcall(function()
-				local vals = { "自己" }
-				local map = {}
-				for _, pl in ipairs(M.Players:GetPlayers()) do
-					local label = tostring(pl.DisplayName or pl.Name) .. " (@" .. tostring(pl.Name) .. ")"
-					vals[#vals + 1] = label
-					map[label] = pl
-				end
-				local sig = table.concat(vals, "|")
-				if sig == spectateSig then return end
-				spectateSig = sig
-				spectatePlayers = vals
-				spectateMap = map
-				spectateRefreshing = true
-				spectateDropdown.Values = vals
-				pcall(function() spectateDropdown:Refresh(vals) end)
-				spectateRefreshing = false
-			end)
-		end
-		spectateDropdown = Visual:Dropdown({
-			Title = "查看谁的视角",
-			Desc = "选择要观战的玩家（自己 = 返回自己的视角）",
-			Values = spectatePlayers,
-			Value = "自己",
-			Callback = function(v)
-				if spectateRefreshing then return end
-				if v == "自己" then
-					if M.Spec and M.Spec.enabled then
-						M.stopSpectate()
-						pcall(function() M.WindUI:Notify({Title = "视角", Content = "已恢复自己视角", Duration = 3}) end)
-					end
-					return
-				end
-				local pl = spectateMap[v]
-				if pl then
-					if pl.Character then
-						M.startSpectate(pl)
-						pcall(function() M.WindUI:Notify({Title = "视角转移", Content = "正在看 " .. pl.DisplayName .. "（选自己返回）", Duration = 4}) end)
-					else
-						pcall(function() M.WindUI:Notify({Title = "视角", Content = "该玩家角色还没刷新", Duration = 3}) end)
-					end
-				end
-			end
-		})
-		Visual:Button({
-			Title = "视角转移（看某个人）",
-			Desc = "点开后自动选最近的其他玩家，可从他的视角看",
-			Icon = "video",
-			Callback = function()
-				pcall(function()
-					if M.Spec and M.Spec.enabled then
-						M.stopSpectate()
-						M.WindUI:Notify({Title = "视角", Content = "已恢复自己视角", Duration = 3})
-						return
-					end
-					local best, bestD = nil, math.huge
-					local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
-					for _, pl in ipairs(M.Players:GetPlayers()) do
-						if pl ~= M.LocalPlayer and pl.Character then
-							local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
-							if hrp and myRoot then
-								local d = (hrp.Position - myRoot.Position).Magnitude
-								if d < bestD then best, bestD = pl, d end
-							elseif hrp then
-								best = pl
-							end
-						end
-					end
-					if not best then
-						M.WindUI:Notify({Title = "视角", Content = "场上没有其他玩家", Duration = 3})
-						return
-					end
-					M.startSpectate(best)
-					M.WindUI:Notify({Title = "视角转移", Content = "正在看 " .. best.DisplayName .. "（再点一次返回）", Duration = 4})
-				end)
-			end
-		})
-		do
-			local origOpen = spectateDropdown and spectateDropdown.Open
-			if type(origOpen) == "function" then
-				spectateDropdown.Open = function(self, ...)
-					refreshSpectateValues()
-					return origOpen(self, ...)
-				end
-			end
-		end
-		pcall(function()
-			if spectateDropdown and spectateDropdown.Refresh then
-				task.spawn(function()
-					while M.mainWindow do
-						task.wait(1)
-						if spectateDropdown.Opened then refreshSpectateValues() end
-					end
-				end)
-			end
-		end)
 		local PerfSection = FPSTab:Section({Title = "帧率", Icon = "activity", Opened = false})
 		local fpsGui, fpsLabel, fpsConn
 		local function stopFpsMeter()
