@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.9.7"
+M.VERSION = "1.9.8"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -534,6 +534,14 @@ end
 			M.settings.wallClimb = false
 			M.settings.camWall = false
 			M.settings.generalPull = false
+			M.settings.fullBright = false
+			M.settings.radar = false
+			M.settings.itemSearchOn = false
+			M.settings.skipCutscene = false
+			if M.fullBrightSet then pcall(M.fullBrightSet, false) end
+			if M.radarStop then pcall(M.radarStop) end
+			if M.itemSearchStop then pcall(M.itemSearchStop) end
+			if M.skipCutsceneStop then pcall(M.skipCutsceneStop) end
 		end)
 		M.ActiveFeatures = {}
 		pcall(function()
@@ -2266,6 +2274,11 @@ end
 	textColor = "默认",
 	totalUses = 0,
 	errorReportURL = "",
+	fullBright = false,
+	radar = false,
+	itemSearch = "",
+	itemSearchOn = false,
+	skipCutscene = false,
 }
         function M.loadSettings()
 	local ok, data = pcall(function()
@@ -4428,94 +4441,135 @@ function M.lowQuality(on)
 		end)
 	end
 end
-M.MiniMap = { gui = nil, conn = nil, shown = false }
+M.MiniMap = { gui = nil, conn = nil, shown = false, dots = {}, range = 300 }
+M.Radar = M.MiniMap
 function M.minimapStart()
+	if M.MiniMap.shown and M.MiniMap.gui then return end
 	M.minimapStop()
 	local parent = M.LocalPlayer:FindFirstChildOfClass("PlayerGui") or M.UI_PARENT
 	if not parent then return end
+	local size = 150
+	local RANGE = M.MiniMap.range or 300
 	local gui = Instance.new("ScreenGui")
-	gui.Name = M.randName("AioveMiniMap_")
+	gui.Name = M.randName("AioveRadar_")
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 998
+	gui.DisplayOrder = 999
+	gui.IgnoreGuiInset = true
 	gui.Parent = parent
 	M.MiniMap.gui = gui
-	local size = 120
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromOffset(size, size)
 	frame.Position = UDim2.new(1, -size - 14, 1, -size - 90)
-	frame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
-	frame.BackgroundTransparency = 0.35
+	frame.BackgroundColor3 = Color3.fromRGB(10, 16, 22)
+	frame.BackgroundTransparency = 0.28
 	frame.BorderSizePixel = 0
 	frame.ClipsDescendants = true
 	frame.Parent = gui
 	Instance.new("UICorner", frame).CornerRadius = UDim.new(1, 0)
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(120, 255, 160)
-	stroke.Thickness = 1
-	stroke.Transparency = 0.4
+	stroke.Color = Color3.fromRGB(90, 255, 170)
+	stroke.Thickness = 1.4
+	stroke.Transparency = 0.25
 	stroke.Parent = frame
 	local me = Instance.new("Frame")
 	me.Size = UDim2.fromOffset(8, 8)
 	me.AnchorPoint = Vector2.new(0.5, 0.5)
 	me.Position = UDim2.fromScale(0.5, 0.5)
-	me.BackgroundColor3 = Color3.fromRGB(120, 255, 160)
+	me.BackgroundColor3 = Color3.fromRGB(90, 255, 170)
 	me.BorderSizePixel = 0
 	me.Parent = frame
 	Instance.new("UICorner", me).CornerRadius = UDim.new(1, 0)
+	local north = Instance.new("TextLabel")
+	north.Size = UDim2.fromOffset(24, 18)
+	north.AnchorPoint = Vector2.new(0.5, 0)
+	north.Position = UDim2.new(0.5, 0, 0, 2)
+	north.BackgroundTransparency = 1
+	north.Text = "N"
+	north.TextColor3 = Color3.fromRGB(180, 255, 210)
+	north.TextSize = 12
+	north.Font = Enum.Font.GothamBold
+	north.Parent = frame
+	local info = Instance.new("TextLabel")
+	info.Size = UDim2.new(1, 0, 0, 16)
+	info.AnchorPoint = Vector2.new(0.5, 1)
+	info.Position = UDim2.new(0.5, 0, 1, -2)
+	info.BackgroundTransparency = 1
+	info.Text = "雷达 " .. tostring(RANGE)
+	info.TextColor3 = Color3.fromRGB(160, 230, 190)
+	info.TextSize = 11
+	info.Font = Enum.Font.Gotham
+	info.Parent = frame
 	local dots = {}
-	M.MiniMap.conn = M.RunService.Heartbeat:Connect(function()
-		if not M.MiniMap.gui or not M.MiniMap.gui.Parent then return end
-		local _, _, myRoot = M.GetCharacter(M.LocalPlayer)
-		if not myRoot then return end
-		local cam = workspace.CurrentCamera
-		local myPos = myRoot.Position
-		local yaw = 0
-		pcall(function() yaw = math.atan2(-cam.CFrame.LookVector.X, -cam.CFrame.LookVector.Z) end)
-		for k, d in pairs(dots) do
-			if not d.Parent then dots[k] = nil end
+	M.MiniMap.dots = dots
+	local function place(key, worldPos, color)
+		local rel = worldPos - M.MiniMap.center
+		if rel.Magnitude > RANGE then
+			local d = dots[key]
+			if d then d.Visible = false end
+			return
 		end
-		for _, pl in ipairs(M.Players:GetPlayers()) do
-			if pl ~= M.LocalPlayer then
-				local hrp = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
-				if hrp then
-					local rel = hrp.Position - myPos
-					if rel.Magnitude <= RANGE then
-						local dot = dots[pl]
-						if not dot then
-							dot = Instance.new("Frame")
-							dot.Size = UDim2.fromOffset(6, 6)
-							dot.AnchorPoint = Vector2.new(0.5, 0.5)
-							dot.BorderSizePixel = 0
-							dot.Parent = frame
-							Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
-							dots[pl] = dot
+		local d = dots[key]
+		if not d or not d.Parent then
+			d = Instance.new("Frame")
+			d.AnchorPoint = Vector2.new(0.5, 0.5)
+			d.BorderSizePixel = 0
+			d.Parent = frame
+			Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
+			dots[key] = d
+		end
+		local cam = workspace.CurrentCamera
+		local right = cam and cam.CFrame.RightVector or Vector3.new(1, 0, 0)
+		local look = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+		local dx = rel:Dot(right)
+		local dz = rel:Dot(look)
+		local px = math.clamp(0.5 + (dx / RANGE) * 0.5, 0.06, 0.94)
+		local py = math.clamp(0.5 - (dz / RANGE) * 0.5, 0.06, 0.94)
+		d.Position = UDim2.fromScale(px, py)
+		d.BackgroundColor3 = color
+		d.Size = UDim2.fromOffset(key == M.LocalPlayer and 6 or 5, key == M.LocalPlayer and 6 or 5)
+		d.Visible = true
+	end
+	M.MiniMap.shown = true
+	M.MiniMap.conn = task.spawn(function()
+		while M.MiniMap.shown and M.MiniMap.gui do
+			local ok = pcall(function()
+				local _, _, root = M.GetPlayerRig(M.LocalPlayer)
+				if root then M.MiniMap.center = root.Position end
+				if not M.MiniMap.center then return end
+				local active = {}
+				for _, pl in ipairs(M.Players:GetPlayers()) do
+					if pl ~= M.LocalPlayer then
+						local _, _, hrp = M.GetPlayerRig(pl)
+						if hrp then
+							local c = Color3.fromRGB(255, 90, 90)
+							pcall(function() if pl.Team and pl.Team.TeamColor then c = pl.Team.TeamColor.Color end end)
+							place(pl, hrp.Position, c)
+							active[pl] = true
 						end
-						local fx = rel.X * math.cos(yaw) - rel.Z * math.sin(yaw)
-						local fz = rel.X * math.sin(yaw) + rel.Z * math.cos(yaw)
-						local px = 0.5 + (fx / RANGE) * 0.5
-						local py = 0.5 + (fz / RANGE) * 0.5
-						dot.Position = UDim2.fromScale(math.clamp(px, 0.04, 0.96), math.clamp(py, 0.04, 0.96))
-						local c = Color3.fromRGB(255, 90, 90)
-						pcall(function()
-							if pl.Team and pl.Team.TeamColor then c = pl.Team.TeamColor.Color end
-						end)
-						dot.BackgroundColor3 = c
-						dot.Visible = true
-					else
-						local dot = dots[pl]
-						if dot then dot.Visible = false end
 					end
 				end
-			end
+				if M.NpcESP and M.NpcESP.models then
+					for m in pairs(M.NpcESP.models) do
+						if m.Parent then
+							local part = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart") or m:FindFirstChildWhichIsA("BasePart", true)
+							if part then place(m, part.Position, Color3.fromRGB(255, 170, 50)); active[m] = true end
+						end
+					end
+				end
+				for k, d in pairs(dots) do if not active[k] and d.Parent then d.Visible = false end end
+			end)
+			task.wait(0.2)
 		end
 	end)
-	M.MiniMap.shown = true
 end
 function M.minimapStop()
 	M.MiniMap.shown = false
-	if M.MiniMap.conn then pcall(function() M.MiniMap.conn:Disconnect() end); M.MiniMap.conn = nil end
+	if M.MiniMap.conn then pcall(task.cancel, M.MiniMap.conn); M.MiniMap.conn = nil end
 	if M.MiniMap.gui then pcall(function() M.MiniMap.gui:Destroy() end); M.MiniMap.gui = nil end
+	M.MiniMap.dots = {}
 end
+M.radarStart = M.minimapStart
+M.radarStop = M.minimapStop
 function M.dumpGameScripts()
 	local dir = "AioveDump"
 	pcall(function() if type(isfolder) == "function" and not isfolder(dir) then makefolder(dir) end end)
@@ -4595,6 +4649,187 @@ local function vimTap(x, y)
 	if ok then return true end
 	pcall(function() if type(mouse1click) == "function" then mouse1click(x, y) end end)
 	return false
+end
+M.FullBright = { on = false, saved = nil, conn = nil }
+function M.fullBrightSet(on)
+	local L = game:GetService("Lighting")
+	if on then
+		if not M.FullBright.saved then
+			local saved = {}
+			for _, k in ipairs({"Ambient","OutdoorAmbient","Brightness","ExposureCompensation","ClockTime","TimeOfDay","GlobalShadows","FogStart","FogEnd","FogColor","EnvironmentDiffuseScale","EnvironmentSpecularScale"}) do
+				pcall(function() saved[k] = L[k] end)
+			end
+			M.FullBright.saved = saved
+		end
+		M.FullBright.on = true
+		local function apply()
+			pcall(function()
+				L.Ambient = Color3.fromRGB(220, 240, 220)
+				L.OutdoorAmbient = Color3.fromRGB(220, 240, 220)
+				L.Brightness = 3
+				L.ExposureCompensation = 1.5
+				L.GlobalShadows = false
+				L.FogStart = 0
+				L.FogEnd = 100000
+				L.TimeOfDay = "14:00:00"
+				L.EnvironmentDiffuseScale = 1
+				L.EnvironmentSpecularScale = 1
+			end)
+			local cc = L:FindFirstChild("AioveFullBrightCC")
+			if not cc then
+				cc = Instance.new("ColorCorrectionEffect")
+				cc.Name = "AioveFullBrightCC"
+				cc.Brightness = 0.12
+				cc.Contrast = 0.05
+				cc.Saturation = 0.08
+				cc.Parent = L
+			end
+		end
+		apply()
+		if not M.FullBright.conn then
+			M.FullBright.conn = task.spawn(function()
+				while M.FullBright.on do task.wait(1); if M.FullBright.on then apply() end end
+				M.FullBright.conn = nil
+			end)
+		end
+	else
+		M.FullBright.on = false
+		if M.FullBright.saved then
+			for k, v in pairs(M.FullBright.saved) do pcall(function() L[k] = v end) end
+		end
+		local cc = L:FindFirstChild("AioveFullBrightCC")
+		if cc then pcall(function() cc:Destroy() end) end
+		M.FullBright.saved = nil
+		M.FullBright.conn = nil
+	end
+end
+M.ItemSearch = { on = false, keyword = "", markers = {}, conn = nil, count = 0 }
+function M.itemSearchStop()
+	M.ItemSearch.on = false
+	if M.ItemSearch.conn then pcall(task.cancel, M.ItemSearch.conn); M.ItemSearch.conn = nil end
+	for _, data in pairs(M.ItemSearch.markers or {}) do
+		pcall(function() if data.hl then data.hl:Destroy() end end)
+		pcall(function() if data.bb then data.bb:Destroy() end end)
+	end
+	M.ItemSearch.markers = {}
+	M.ItemSearch.count = 0
+end
+function M.itemSearchStart(keyword)
+	M.itemSearchStop()
+	keyword = tostring(keyword or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	if keyword == "" then
+		pcall(function() M.WindUI:Notify({Title="物品搜索", Content="先输入物品名称关键词", Duration=3}) end)
+		return
+	end
+	M.ItemSearch.keyword = keyword
+	M.ItemSearch.on = true
+	local lower = string.lower(keyword)
+	local localChar = M.LocalPlayer and M.LocalPlayer.Character
+	local seen, n, limit = {}, 0, 80
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if n >= limit then break end
+		if d:IsA("BasePart") then
+			local skip = false
+			if localChar and d:IsDescendantOf(localChar) then skip = true end
+			local model = d:FindFirstAncestorOfClass("Model")
+			if model and model:FindFirstChildOfClass("Humanoid") then skip = true end
+			if not skip then
+				local partHit = string.find(string.lower(d.Name), lower, 1, true)
+				local parHit = d.Parent and string.find(string.lower(d.Parent.Name), lower, 1, true)
+				local modelHit = model and string.find(string.lower(model.Name), lower, 1, true)
+				if partHit or parHit or modelHit then
+					if not (model and seen[model]) then
+						if model then seen[model] = true end
+						local target = model and (model.PrimaryPart or d) or d
+						local hl = Instance.new("Highlight")
+						hl.Name = "AioveItemHl"
+						hl.Adornee = target
+						hl.FillColor = Color3.fromRGB(255, 220, 60)
+						hl.OutlineColor = Color3.fromRGB(255, 140, 0)
+						hl.FillTransparency = 0.55
+						hl.OutlineTransparency = 0.05
+						hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+						hl.Parent = target
+						local bb = Instance.new("BillboardGui")
+						bb.Name = "AioveItemBb"
+						bb.Adornee = d
+						bb.AlwaysOnTop = true
+						bb.Size = UDim2.fromOffset(150, 22)
+						bb.StudsOffset = Vector3.new(0, 2, 0)
+						bb.Parent = d
+						local label = Instance.new("TextLabel")
+						label.Size = UDim2.fromScale(1, 1)
+						label.BackgroundTransparency = 1
+						label.TextColor3 = Color3.fromRGB(255, 235, 150)
+						label.TextStrokeTransparency = 0.3
+						label.TextScaled = true
+						label.Font = Enum.Font.GothamBold
+						label.Text = d.Name
+						label.Parent = bb
+						M.ItemSearch.markers[d] = { hl = hl, bb = bb, label = label, name = d.Name, part = d }
+						n = n + 1
+					end
+				end
+			end
+		end
+	end
+	M.ItemSearch.count = n
+	pcall(function() M.WindUI:Notify({Title="物品搜索", Content="“"..keyword.."” 找到 "..tostring(n)..(n >= limit and " 个（只显示前 80 个）" or " 个"), Duration=4}) end)
+	M.ItemSearch.conn = task.spawn(function()
+		while M.ItemSearch.on do
+			local _, _, root = M.GetPlayerRig(M.LocalPlayer)
+			for part, data in pairs(M.ItemSearch.markers) do
+				if not part.Parent then
+					pcall(function() if data.hl then data.hl:Destroy() end; if data.bb then data.bb:Destroy() end end)
+					M.ItemSearch.markers[part] = nil
+				elseif root and data.label then
+					pcall(function() data.label.Text = string.format("%s [%d]", data.name, math.floor((part.Position - root.Position).Magnitude)) end)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+M.SkipCutscene = { on = false, conn = nil, last = {} }
+function M.skipCutsceneStop()
+	M.SkipCutscene.on = false
+	if M.SkipCutscene.conn then pcall(task.cancel, M.SkipCutscene.conn); M.SkipCutscene.conn = nil end
+end
+function M.skipCutsceneStart()
+	if M.SkipCutscene.on then return end
+	M.SkipCutscene.on = true
+	M.SkipCutscene.conn = task.spawn(function()
+		while M.SkipCutscene.on do
+			pcall(function()
+				local pg = M.LocalPlayer and M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+				if not pg then return end
+				local now = tick()
+				for _, obj in ipairs(pg:GetDescendants()) do
+					if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+						local visible = true
+						pcall(function()
+							if obj.Visible == false or obj.AbsoluteSize.X < 4 or obj.AbsoluteSize.Y < 4 then visible = false end
+						end)
+						if visible then
+							local txt = (tostring(obj.Text or "") .. " " .. tostring(obj.Name)):lower()
+							if string.find(txt, "跳过", 1, true) or string.find(txt, "skip", 1, true) then
+								local own = false
+								pcall(function()
+									if M.mainWindow and M.mainWindow.UIElements and M.mainWindow.UIElements.Main and obj:IsDescendantOf(M.mainWindow.UIElements.Main) then own = true end
+								end)
+								if not own and (not M.SkipCutscene.last[obj] or now - M.SkipCutscene.last[obj] > 1.0) then
+									M.SkipCutscene.last[obj] = now
+									local pos = obj.AbsolutePosition + obj.AbsoluteSize / 2
+									pcall(vimTap, pos.X, pos.Y)
+								end
+							end
+						end
+					end
+				end
+			end)
+			task.wait(0.5)
+		end
+	end)
 end
 function M.autoTapSetText(txt)
 	M.AutoTap.patterns = {}
@@ -8576,6 +8811,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 04:41", Title = "夜视雷达物品搜索", Desc = "新增全亮夜视、雷达、物品搜索高亮、自动跳过过场", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 00:32", Title = "第三人称平滑", Desc = "强制第三人称兼容更多地图并减少相机抢夺与僵硬", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 00:30", Title = "强制第三人称", Desc = "视觉区加入强制第三人称开关", Image = "volume", ImageSize = 24 },
@@ -9963,7 +10200,7 @@ local announcements = {
 			end
 		})
 	local NpcSection = GeneralTab:Section({Title = "NPC 透视", Icon = "scan", Opened = false})
-	M.NpcESP = { enabled = false, name = true, health = true, glow = true, box = false, conn = nil, fallbackPlayers = true }
+	M.NpcESP = { enabled = false, name = true, health = true, glow = true, box = false, conn = nil, fallbackPlayers = true, models = {} }
 	function M.npcFindAnchor(model)
 		if not model then return nil end
 		local cand = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso")
@@ -10121,15 +10358,18 @@ local announcements = {
 		end
 	end
 	function M.npcRefresh()
+		local tracked = {}
 		for _, m in ipairs(workspace:GetDescendants()) do
 			if m:IsA("Model") then
 				if M.NpcESP.enabled and M.npcHasHumanoidOrCharacter(m) then
 					pcall(M.npcApply, m)
+					tracked[m] = true
 				elseif m:FindFirstChild("AioveNpcHl") or m:FindFirstChild("AioveNpcBb") or m:FindFirstChild("AioveNpcBox") then
 					pcall(M.npcClear, m)
 				end
 			end
 		end
+		M.NpcESP.models = tracked
 	end
 	NpcSection:Toggle({
 		Title = "NPC 透视总开关",
@@ -11268,6 +11508,68 @@ local announcements = {
 				else
 					M.settings.forceThirdPerson = v and true or false
 				end
+			end
+		})
+		Visual:Toggle({
+			Title = "全亮夜视",
+			Desc = "提亮环境光/取消阴影/拉远雾，夜图也看得清",
+			Default = M.settings and M.settings.fullBright and true or false,
+			Callback = function(v)
+				M.settings.fullBright = v and true or false
+				pcall(M.fullBrightSet, v)
+				pcall(M.saveProfile)
+			end
+		})
+		Visual:Toggle({
+			Title = "雷达",
+			Desc = "右下角圆盘显示 300 格内玩家、已开启 NPC 追踪的目标",
+			Default = M.settings and M.settings.radar and true or false,
+			Callback = function(v)
+				M.settings.radar = v and true or false
+				if v then pcall(M.radarStart) else pcall(M.radarStop) end
+				pcall(M.saveProfile)
+			end
+		})
+		Visual:Toggle({
+			Title = "跳过过场",
+			Desc = "自动点界面上带 跳过 / Skip 的按钮",
+			Default = M.settings and M.settings.skipCutscene and true or false,
+			Callback = function(v)
+				M.settings.skipCutscene = v and true or false
+				if v then pcall(M.skipCutsceneStart) else pcall(M.skipCutsceneStop) end
+				pcall(M.saveProfile)
+			end
+		})
+		Visual:Input({
+			Title = "物品搜索关键词",
+			Desc = "输入名字关键词，按搜索高亮地图物品",
+			Placeholder = "例如 Chest / 宝箱 / 矿石",
+			Value = tostring(M.settings and M.settings.itemSearch or ""),
+			Callback = function(text)
+				M.settings.itemSearch = tostring(text or "")
+				if M.ItemSearch and M.ItemSearch.keyword and M.ItemSearch.keyword ~= "" then
+					if M.ItemSearch.on then pcall(M.itemSearchStart, M.settings.itemSearch) end
+				end
+				pcall(M.saveProfile)
+			end
+		})
+		Visual:Button({
+			Title = "搜索并高亮物品",
+			Desc = "按关键词搜索地图物体，高亮并显示名字/距离（最多 80 个）",
+			Icon = "search",
+			Callback = function()
+				M.settings.itemSearchOn = true
+				pcall(M.itemSearchStart, M.settings.itemSearch or "")
+				pcall(M.saveProfile)
+			end
+		})
+		Visual:Button({
+			Title = "清除物品高亮",
+			Icon = "x",
+			Callback = function()
+				M.settings.itemSearchOn = false
+				pcall(M.itemSearchStop)
+				pcall(M.saveProfile)
 			end
 		})
 		Visual:Toggle({
@@ -13221,11 +13523,13 @@ local announcements = {
 					Callback = function(v) pcall(M.lowQuality, v) end
 				})
 				TS:Toggle({
-					Title = "小地图",
-					Desc = "右下角圆盘显示周围 300 格内的玩家（按队伍颜色）",
-					Default = M.MiniMap and M.MiniMap.shown or false,
+					Title = "雷达（旧版小地图）",
+					Desc = "右下角圆盘显示周围 300 格内的玩家，开启 NPC 追踪时也显示 NPC",
+					Default = M.settings and M.settings.radar and true or false,
 					Callback = function(v)
-						if v then M.minimapStart() else M.minimapStop() end
+						M.settings.radar = v and true or false
+						if v then pcall(M.radarStart) else pcall(M.radarStop) end
+						pcall(M.saveProfile)
 					end
 				})
 				TS:Toggle({
@@ -14480,6 +14784,12 @@ if windOK then
 	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
 	if M.settings and M.settings.forceThirdPerson and M.setForceThirdPerson then
 		pcall(M.setForceThirdPerson, true)
+	end
+	if M.settings then
+		if M.settings.fullBright and M.fullBrightSet then pcall(M.fullBrightSet, true) end
+		if M.settings.radar and M.radarStart then pcall(M.radarStart) end
+		if M.settings.itemSearchOn and M.itemSearchStart then pcall(M.itemSearchStart, tostring(M.settings.itemSearch or "")) end
+		if M.settings.skipCutscene and M.skipCutsceneStart then pcall(M.skipCutsceneStart) end
 	end
 	pcall(M.splashStep, 100, "完成")
 	task.delay(2, function() pcall(M.fixScroll) end)
