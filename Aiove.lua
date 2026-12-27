@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.0.8"
+M.VERSION = "2.0.9"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -6542,6 +6542,7 @@ end)
 	enabled = false,
 	distance = 25,
 	instant = false,
+	manual = false,
 	rangeOn = false,
 	original = {},
 	connection = nil,
@@ -6566,7 +6567,7 @@ end)
 			}
 		end
 		prompt.MaxActivationDistance = math.clamp(tonumber(M.FastInteractConfig.distance) or 200, 0, 200)
-		if isPrompt and M.FastInteractConfig.instant then
+		if isPrompt and (M.FastInteractConfig.instant or M.FastInteractConfig.manual) then
 			prompt.HoldDuration = 0
 			pcall(function() prompt.RequiresLineOfSight = false end)
 		end
@@ -6586,10 +6587,11 @@ end
 	end
 	M.FastInteractConfig.original = {}
 end
-        function M.setFastInteract(enabled, distance, instant)
+        function M.setFastInteract(enabled, distance, instant, manual)
 	M.FastInteractConfig.enabled = enabled == true
 	M.FastInteractConfig.distance = math.clamp(tonumber(distance) or 25, 5, 2000)
-	M.FastInteractConfig.instant = instant == true
+	M.FastInteractConfig.instant = (M.FastInteractConfig.enabled and instant == true) or false
+	M.FastInteractConfig.manual = (M.FastInteractConfig.enabled and manual == true and not M.FastInteractConfig.instant) or false
 	if not M.FastInteractConfig.enabled then
 		M.FastInteractConfig.rangeOn = false
 		M.restorePromptSettings()
@@ -6650,7 +6652,7 @@ end
 						if obj and obj.Parent then M.applyPromptSettings(obj) end
 					end
 				end)
-				if M.FastInteractConfig.instant or rng > 200 then
+				if M.FastInteractConfig.instant then
 					pcall(function()
 						local _, _, root = M.GetCharacter(M.LocalPlayer)
 						if not root then
@@ -6695,7 +6697,7 @@ end
 			if M.FastInteractConfig.enabled then
 				task.defer(function()
 					if M.FastInteractConfig.enabled and not M.FastInteractConfig.loopRunning then
-						M.setFastInteract(true, M.FastInteractConfig.distance, M.FastInteractConfig.instant)
+						M.setFastInteract(true, M.FastInteractConfig.distance, M.FastInteractConfig.instant, M.FastInteractConfig.manual)
 					end
 				end)
 			end
@@ -8001,6 +8003,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 07:09", Title = "快速交互手动版", Desc = "新增手动快速交互：只取消长按等待并扩大提示距离，仍需自己点击，不自动触发", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 06:42", Title = "透视复活不掉线", Desc = "复活时透视标记改为原地重新绑定新角色，不再销毁重建，修复每次复活透视掉一次", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 06:23", Title = "快速交互加速修复", Desc = "持续强制取消长按等待，并按0.15秒连续触发，解决开启后交互速度不变", Image = "volume", ImageSize = 24 },
@@ -10226,16 +10230,16 @@ local announcements = {
 		local Interaction = GeneralTab:Section({Title = "快速交互", Icon = "hand", Opened = false})
 		Interaction:Toggle({
 			Title = "扩大交互范围",
-			Desc = "按上面的范围扩大触发距离；范围超过 200 格时自动触发",
+			Desc = "扩大 ProximityPrompt 的触发距离（最多200格）；自动触发请开下面的自动版",
 			Default = false,
 			Callback = function(v)
 				M.FastInteractConfig.rangeOn = v and true or false
-				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant, M.FastInteractConfig.distance, M.FastInteractConfig.instant)
+				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant or M.FastInteractConfig.manual, M.FastInteractConfig.distance, M.FastInteractConfig.instant, M.FastInteractConfig.manual)
 			end
 		})
 		M.makeNumberRow(Interaction, "交互范围", 5, 2000, M.FastInteractConfig.distance, 1, function(v)
 			M.FastInteractConfig.distance = v
-			if M.FastInteractConfig.enabled then M.setFastInteract(true, v, M.FastInteractConfig.instant) end
+			if M.FastInteractConfig.enabled then M.setFastInteract(true, v, M.FastInteractConfig.instant, M.FastInteractConfig.manual) end
 		end)
 		Interaction:Button({
 			Title = "立即触发范围内所有交互",
@@ -10272,7 +10276,16 @@ local announcements = {
 			Default = false,
 			Callback = function(v)
 				M.FastInteractConfig.instant = v and true or false
-				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant, M.FastInteractConfig.distance, M.FastInteractConfig.instant)
+				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant or M.FastInteractConfig.manual, M.FastInteractConfig.distance, M.FastInteractConfig.instant, M.FastInteractConfig.manual)
+			end
+		})
+		Interaction:Toggle({
+			Title = "快速交互（手动不自动点）",
+			Desc = "只取消长按等待并扩大提示距离，仍然需要自己点击/按按钮，不会自动触发",
+			Default = false,
+			Callback = function(v)
+				M.FastInteractConfig.manual = v and true or false
+				M.setFastInteract(M.FastInteractConfig.rangeOn or M.FastInteractConfig.instant or M.FastInteractConfig.manual, M.FastInteractConfig.distance, M.FastInteractConfig.instant, M.FastInteractConfig.manual)
 			end
 		})
 		local TeleportTools = TeleportTab:Section({Title = "传送与定位", Icon = "map-pin", Opened = true})
