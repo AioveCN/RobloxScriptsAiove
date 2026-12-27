@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.9.8"
+M.VERSION = "1.9.9"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2297,7 +2297,10 @@ end
 end
         function M.saveSettings()
 	pcall(function()
-		writefile(M.SETTINGS_FILE, M.HttpService:JSONEncode(M.settings))
+		local encoded = M.HttpService:JSONEncode(M.settings)
+		if encoded == M.__lastSettingsJSON then return end
+		writefile(M.SETTINGS_FILE, encoded)
+		M.__lastSettingsJSON = encoded
 	end)
 end
 M.PROFILE_FILES = { "AioveHUB_Profile.json", "/sdcard/Aivoe脚本/配置.json" }
@@ -2341,15 +2344,21 @@ function M.applyProfile(p)
 	end
 end
 function M.pickProfilePath()
+	-- 先读已有配置，绝不能用写入探针覆盖用户存档
 	for _, path in ipairs(M.PROFILE_FILES) do
-		local ok = pcall(function() writefile(path, '{"probe":1}') end)
+		local ok, data = pcall(function() return readfile(path) end)
+		if ok and type(data) == "string" and #data > 0 then
+			M.profilePath = path
+			return path
+		end
+	end
+	-- 没有旧配置时测一个可写路径：写空文件后删除，避免留下无效探针
+	for _, path in ipairs(M.PROFILE_FILES) do
+		local ok = pcall(function() writefile(path, "") end)
 		if ok then
-			local back
-			pcall(function() back = readfile(path) end)
-			if type(back) == "string" and #back > 0 then
-				M.profilePath = path
-				return path
-			end
+			pcall(function() if type(delfile) == "function" then delfile(path) end end)
+			M.profilePath = path
+			return path
 		end
 	end
 	return nil
@@ -2357,6 +2366,7 @@ end
 function M.saveProfile()
 	pcall(function()
 		local encoded = M.HttpService:JSONEncode(M.buildProfile())
+		if encoded == M.__lastProfileJSON and M.profilePath then return end
 		local saved = false
 		for _, path in ipairs(M.PROFILE_FILES) do
 			local ok = pcall(function() writefile(path, encoded) end)
@@ -2366,6 +2376,7 @@ function M.saveProfile()
 				if type(back) == "string" and #back > 10 then
 					saved = true
 					M.profilePath = path
+					M.__lastProfileJSON = encoded
 					break
 				end
 			end
@@ -2425,14 +2436,6 @@ function M.loadProfile()
 end
 M.loadSettings()
 pcall(M.pickProfilePath)
-M.settings.totalUses = (tonumber(M.settings.totalUses) or 0) + 1
-M.saveProfile()
-task.spawn(function()
-	while true do
-		task.wait(15)
-		pcall(M.saveProfile)
-	end
-end)
         M.BG_LIST = {
         	{ name = "彩虹线条少女", file = "bg1.jpg" },
         	{ name = "蓝发蓝瞳",     file = "bg2.jpg" },
@@ -4811,7 +4814,11 @@ function M.skipCutsceneStart()
 							if obj.Visible == false or obj.AbsoluteSize.X < 4 or obj.AbsoluteSize.Y < 4 then visible = false end
 						end)
 						if visible then
-							local txt = (tostring(obj.Text or "") .. " " .. tostring(obj.Name)):lower()
+							local txt = ""
+							if obj:IsA("TextButton") then
+								pcall(function() txt = tostring(obj.Text or "") end)
+							end
+							txt = (txt .. " " .. tostring(obj.Name)):lower()
 							if string.find(txt, "跳过", 1, true) or string.find(txt, "skip", 1, true) then
 								local own = false
 								pcall(function()
@@ -8811,6 +8818,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 04:47", Title = "存档审计修复", Desc = "修复启动覆盖存档、配置探针破坏、重复写盘、跳过过场扫描异常", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 04:41", Title = "夜视雷达物品搜索", Desc = "新增全亮夜视、雷达、物品搜索高亮、自动跳过过场", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 00:32", Title = "第三人称平滑", Desc = "强制第三人称兼容更多地图并减少相机抢夺与僵硬", Image = "volume", ImageSize = 24 },
@@ -14424,6 +14433,14 @@ end
 end
 pcall(function()
 	M.loadProfile()
+	M.settings.totalUses = (tonumber(M.settings.totalUses) or 0) + 1
+	pcall(M.saveProfile)
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			pcall(M.saveProfile)
+		end
+	end)
 	pcall(function() if M.normalizeSettings then M.normalizeSettings() end end)
 	pcall(function() if M.startWatchdog then M.startWatchdog() end end)
 	if M.ESP and M.ESP.enabled then M.refreshESP() end
