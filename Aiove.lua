@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.10.1"
+M.VERSION = "1.10.2"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -2217,6 +2217,23 @@ function M.rescueReport(errMsg)
 	return pkg
 end
         M.SETTINGS_FILE = "AioveHUB_Settings.txt"
+        -- 只持久化界面设置；功能开关每次启动都回到默认，不再恢复上次状态
+        M.UI_SETTINGS_KEYS = {
+            randomBg = true, borderColor = true, isBorderRainbow = true, borderEnabled = true,
+            theme = true, themeSkin = true, windowTransparency = true, panelBackground = true,
+            resizable = true, windowSize = true, textColor = true,
+            extUiScale = true, fontIndex = true, hudScale = true, hudColor = true,
+            bgIndex = true, bgGrad = true, bgEnabled = true, bgAssetId = true,
+            bgKind = true, titleRainbow = true, showSplash = true, notifyDur = true,
+        }
+        function M.filterUiSettings(src)
+            local out = {}
+            if type(src) ~= "table" then return out end
+            for k, v in pairs(src) do
+                if M.UI_SETTINGS_KEYS[k] and type(v) ~= "table" then out[k] = v end
+            end
+            return out
+        end
         M.settings = {
 	randomBg = false,
 	borderColor = nil,
@@ -2245,7 +2262,7 @@ end
 			return M.HttpService:JSONDecode(data)
 		end)
 		if ok2 and type(decoded) == "table" then
-			for k, v in pairs(decoded) do
+			for k, v in pairs(M.filterUiSettings(decoded)) do
 				M.settings[k] = v
 			end
 		end
@@ -2253,7 +2270,7 @@ end
 end
         function M.saveSettings()
 	pcall(function()
-		local encoded = M.HttpService:JSONEncode(M.settings)
+		local encoded = M.HttpService:JSONEncode(M.filterUiSettings(M.settings))
 		if encoded == M.__lastSettingsJSON then return end
 		writefile(M.SETTINGS_FILE, encoded)
 		M.__lastSettingsJSON = encoded
@@ -2262,41 +2279,13 @@ end
 M.PROFILE_FILES = { "AioveHUB_Profile.json", "/sdcard/Aivoe脚本/配置.json" }
 M.profilePath = nil
 function M.buildProfile()
-	local p = { settings = {}, esp = {}, aim = {}, player = {}, ac = { flags = {} } }
-	pcall(function() for k, v in pairs(M.settings) do if type(v) ~= "table" then p.settings[k] = v end end end)
-	pcall(function() for k, v in pairs(M.ESP) do if type(v) ~= "table" then p.esp[k] = v end end end)
-	pcall(function() for k, v in pairs(M.AimConfig) do if type(v) ~= "table" then p.aim[k] = v end end end)
-	pcall(function() for k, v in pairs(M.PlayerConfig) do if type(v) ~= "table" then p.player[k] = v end end end)
-	pcall(function()
-		p.ac.extra = M.AC.extra and true or false
-		for k, v in pairs(M.AC.flags) do p.ac.flags[k] = v and true or false end
-	end)
-	return p
+	return { settings = M.filterUiSettings(M.settings) }
 end
 function M.applyProfile(p)
 	if type(p) ~= "table" then return end
-	local function merge(dst, src)
-		if type(dst) ~= "table" or type(src) ~= "table" then return end
-		for k, v in pairs(src) do
-			if type(v) ~= "table" and dst[k] ~= nil then dst[k] = v end
-		end
-	end
-	merge(M.settings, p.settings)
-	merge(M.ESP, p.esp)
-	if not M.settings.espDefaultOffMigrated then
-		M.ESP.box = false
-		M.ESP.fill = false
-		M.settings.espDefaultOffMigrated = true
-	end
-	if not M.settings.espUnlimitedMigrated then
-		M.ESP.maxDistance = 0
-		M.settings.espUnlimitedMigrated = true
-	end
-	merge(M.AimConfig, p.aim)
-	merge(M.PlayerConfig, p.player)
-	if type(p.ac) == "table" then
-		M.AC.extra = p.ac.extra and true or false
-		merge(M.AC.flags, p.ac.flags)
+	local filtered = M.filterUiSettings(p.settings)
+	for k, v in pairs(filtered) do
+		M.settings[k] = v
 	end
 end
 function M.pickProfilePath()
@@ -2386,9 +2375,6 @@ function M.loadProfile()
 			M.applyProfile(getgenv().AioveProfile)
 		end
 	end)
-	if type(M.settings.profile) == "table" then
-		M.applyProfile(M.settings.profile)
-	end
 end
 M.loadSettings()
 pcall(M.pickProfilePath)
@@ -7870,6 +7856,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 05:38", Title = "只保存UI设置", Desc = "取消功能开关记忆；只保存主题/背景/字体/缩放等界面设置", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 05:29", Title = "视角设置归位", Desc = "第一人称/强制第三人称/视角转移移到通用-人物与视角", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 05:06", Title = "清理旧版残留", Desc = "删除旧脚本遗留的农夫、刷钱、战斗等死代码，保留现有功能", Image = "zap", ImageSize = 24 },
@@ -8359,7 +8347,7 @@ local announcements = {
 	})
 	SettingsSection:Paragraph({
 		Title = "保存位置",
-		Desc = "优先 /sdcard/Aivoe脚本/配置.json，失败才退回执行器目录；每 3 秒自动存一次。"
+		Desc = "只保存 UI 设置；优先 /sdcard/Aivoe脚本/配置.json，失败才退回执行器目录；启动和修改时自动保存。"
 	})
 		M.settings.extUiScale = tonumber(M.settings.extUiScale) or 1
 		local function applyScale(percent)
@@ -12284,7 +12272,7 @@ local announcements = {
 				local Maint = MaintTab:Section({ Title = "启动与修复", Icon = "wrench", Opened = true })
 	Maint:Button({
 		Title = "立即保存配置",
-		Desc = "把当前所有开关写到本地，切后台也会自动存",
+		Desc = "只保存 UI 设置（主题/背景/缩放/字体等）；功能开关不再记忆",
 		Icon = "save",
 		Callback = function()
 			M.saveProfile()
