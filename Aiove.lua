@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.10.2"
+M.VERSION = "1.10.3"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3298,6 +3298,8 @@ end)
 	distance = true,
 	health = true,
 	highlight = true,
+	teamColor = true,
+	showTeam = true,
 	tracer = false,
 	tracerOrigin = "屏幕底部",
 	showFugitive = true,
@@ -3320,6 +3322,29 @@ end)
 	Farmer = Color3.fromRGB(50, 200, 50), Fire = Color3.fromRGB(255, 50, 50), Police = Color3.fromRGB(50, 100, 255),
 	Medical = Color3.fromRGB(255, 50, 255), Prisoner = Color3.fromRGB(255, 150, 150), ["Road Service"] = Color3.fromRGB(255, 255, 100), Transit = Color3.fromRGB(100, 255, 255)
 }
+        function M.getPlayerFaction(player)
+	if not player then return "未知", "未知", nil end
+	local team = player.Team
+	local raw = team and team.Name or nil
+	local teamColor = nil
+	pcall(function()
+		if team and team.TeamColor then teamColor = team.TeamColor.Color end
+		if not teamColor and player.TeamColor then teamColor = player.TeamColor.Color end
+	end)
+	if (not raw or raw == "") then
+		local attrs = {"Team", "TeamName", "Role", "Job", "Faction", "Occupation", "Class"}
+		local char = player.Character
+		for _, k in ipairs(attrs) do
+			local v = player:GetAttribute(k)
+			if v == nil and char then v = char:GetAttribute(k) end
+			if v ~= nil and tostring(v) ~= "" then raw = tostring(v); break end
+		end
+	end
+	if not raw or raw == "" then return "未知", "未知", teamColor end
+	local key = tostring(raw)
+	local name = M.TeamNames[key] or key
+	return name, key, teamColor
+end
         function M.isFugitive(player)
 	return player.Team and player.Team.Name == "Civilian" and (player:GetAttribute("CombatMode") or player:GetAttribute("Pursuit"))
 end
@@ -4254,31 +4279,31 @@ M.RunService.Heartbeat:Connect(function(dt)
 			if t.box then t.box.Visible = false end
 		else
 			local fug = M.ESP.showFugitive and M.isFugitive(player)
-			local team = player.Team and player.Team.Name
+			local factionName, factionKey, teamColor = M.getPlayerFaction(player)
+			local team = factionKey ~= "未知" and factionKey or nil
 			local isFriend = false
 			pcall(function() isFriend = M.Ext and M.Ext.isFriend and M.Ext.isFriend(player) or false end)
 			local color
-			local teamColor = nil
-			pcall(function()
-				if player.Team and player.Team.TeamColor then teamColor = player.Team.TeamColor.Color end
-				if not teamColor and player.TeamColor then teamColor = player.TeamColor.Color end
-			end)
 			if M.ESP.customColor then
 				color = M.ESP.customColor
 			elseif M.ESP.teamColor ~= false and teamColor then
 				color = teamColor
 			elseif M.ESP.teamColor ~= false then
-				-- 没有 TeamColor / 没队伍：按队名（或玩家名）生成固定色，保证一人一色/一队一色
-				local key = (team and team ~= "" and team) or tostring(player.Name or "x")
-				local hsum = 0
-				for i = 1, #key do hsum = (hsum + key:byte(i) * i) % 360 end
-				color = Color3.fromHSV(hsum / 360, 0.7, 1)
+				-- 没有 TeamColor：优先用阵营预设色；同阵营同色，无阵营时按玩家固定色
+				if team and M.TeamColors and M.TeamColors[team] then
+					color = M.TeamColors[team]
+				else
+					local key = team or tostring(player.Name or "x")
+					local hsum = 0
+					for i = 1, #key do hsum = (hsum + key:byte(i) * i) % 360 end
+					color = Color3.fromHSV(hsum / 360, 0.7, 1)
+				end
 			elseif isFriend then
 				color = Color3.fromRGB(120, 240, 140)
 			else
 				color = Color3.fromRGB(255, 70, 70)
 			end
-			local teamName = fug and "逃犯" or M.TeamNames[team] or (team or "未知")
+			local teamName = fug and "逃犯" or factionName
 			local distance = 0
 			if __myRoot then
 				distance = math.floor((__myRoot.Position - root.Position).Magnitude)
@@ -7856,6 +7881,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 05:40", Title = "角色名称与阵营配色", Desc = "FPS/ESP 角色名称显示，并支持按阵营颜色分区", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 05:38", Title = "只保存UI设置", Desc = "取消功能开关记忆；只保存主题/背景/字体/缩放等界面设置", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 05:29", Title = "视角设置归位", Desc = "第一人称/强制第三人称/视角转移移到通用-人物与视角", Image = "volume", ImageSize = 24 },
@@ -10780,18 +10807,18 @@ local announcements = {
 				end)
 			end
 		})
-		Visual:Toggle({Title = "ESP 名字", Default = M.ESP.name, Callback = function(v) M.ESP.name = v end})
+		Visual:Toggle({Title = "角色名称", Desc = "显示玩家角色名称", Default = M.ESP.name, Callback = function(v) M.ESP.name = v end})
 		Visual:Toggle({Title = "ESP 距离", Default = M.ESP.distance, Callback = function(v) M.ESP.distance = v end})
 		Visual:Toggle({Title = "ESP 血量", Default = M.ESP.health, Callback = function(v) M.ESP.health = v end})
 		Visual:Toggle({
-			Title = "按队伍上色",
-			Desc = "不同队伍不同颜色（关掉则敌人红/好友绿）",
+			Title = "颜色分阵营",
+			Desc = "按阵营/职位上色，同阵营同色（关掉则敌人红/好友绿）",
 			Default = M.ESP.teamColor ~= false,
 			Callback = function(v) M.ESP.teamColor = v and true or false end
 		})
 		Visual:Toggle({
-			Title = "显示队伍名",
-			Desc = "名字前加 [队伍]",
+			Title = "显示角色身份",
+			Desc = "名字前显示 [阵营/职位]",
 			Default = M.ESP.showTeam ~= false,
 			Callback = function(v) M.ESP.showTeam = v and true or false end
 		})
