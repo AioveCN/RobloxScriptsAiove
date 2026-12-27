@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.0.4"
+M.VERSION = "2.0.5"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -3344,6 +3344,27 @@ end)
 	local key = tostring(raw)
 	local name = M.TeamNames[key] or key
 	return name, key, teamColor
+end
+        function M.getMapName()
+	local w = M.Workspace or workspace
+	local rs = game:GetService("ReplicatedStorage")
+	local lighting = game:GetService("Lighting")
+	local keys = {"MapName", "CurrentMap", "Map", "StageName", "地图名称"}
+	for _, obj in ipairs({game, w, lighting, rs}) do
+		for _, k in ipairs(keys) do
+			local ok, v = pcall(function() return obj:GetAttribute(k) end)
+			if ok and v ~= nil and tostring(v) ~= "" then return tostring(v) end
+		end
+	end
+	for _, obj in ipairs({w, rs, lighting}) do
+		for _, k in ipairs({"MapName", "CurrentMap", "StageName", "地图名称"}) do
+			local v = obj:FindFirstChild(k)
+			if v and v:IsA("StringValue") and v.Value ~= "" then return tostring(v.Value) end
+		end
+	end
+	local gn = game.Name
+	if gn and gn ~= "" then return tostring(gn) end
+	return "未知地图"
 end
         function M.isFugitive(player)
 	return player.Team and player.Team.Name == "Civilian" and (player:GetAttribute("CombatMode") or player:GetAttribute("Pursuit"))
@@ -7405,6 +7426,7 @@ end
 			{ key = "fps",    title = "帧率" },
 			{ key = "name",   title = "显示名" },
 			{ key = "uid",    title = "用户 ID" },
+			{ key = "map",    title = "当前地图名称" },
 			{ key = "place",  title = "地图 ID" },
 			{ key = "uptime", title = "在线时长" },
 		}
@@ -7468,6 +7490,7 @@ end
 					set("fps", tostring(M.__fpsValue or "—"))
 					set("name", M.LocalPlayer.DisplayName .. " (@" .. M.LocalPlayer.Name .. ")")
 					set("uid", M.LocalPlayer.UserId)
+					set("map", M.getMapName())
 					set("place", game.PlaceId)
 					pcall(function()
 						if M.syncFeatures then M.syncFeatures() end
@@ -7912,6 +7935,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 05:52", Title = "个人信息显示当前地图", Desc = "个人信息页新增当前地图名称，并保留地图 ID", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 05:42", Title = "ESP每60秒重扫", Desc = "ESP 开启时每 60 秒清空追踪器并重新扫描所有玩家，修复重载或流送后漏人", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 05:40", Title = "角色名称与阵营配色", Desc = "FPS/ESP 角色名称显示，并支持按阵营颜色分区", Image = "volume", ImageSize = 24 },
