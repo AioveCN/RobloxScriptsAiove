@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "1.10.3"
+M.VERSION = "1.10.4"
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
         M.RunService = game:GetService("RunService")
@@ -4127,6 +4127,37 @@ M.Players.PlayerAdded:Connect(function(player)
 end)
 M.Players.PlayerRemoving:Connect(M.removeESP)
 
+-- 每 60 秒完整重扫一遍所有玩家：清掉旧追踪器再重建，修复角色重载/流送后漏人
+function M.rescanESP()
+	if not M.ESP.enabled then return end
+	for player in pairs(M.ESP.trackers) do
+		pcall(M.removeESP, player)
+	end
+	for _, player in ipairs(M.Players:GetPlayers()) do
+		if player ~= M.LocalPlayer and M.espAllowed(player) then
+			local ok, err = pcall(M.createESP, player)
+			if not ok then
+				M.__espErr = tostring(err)
+				pcall(M.logErr, "ESP60秒重扫", err)
+			end
+		end
+	end
+end
+function M.startESPRescanLoop()
+	if M.__espRescanRunning then return end
+	M.__espRescanRunning = true
+	task.spawn(function()
+		while M.__espRescanRunning do
+			task.wait(60)
+			if M.ESP.enabled then
+				local ok, err = pcall(M.rescanESP)
+				if not ok then pcall(M.logErr, "ESP60秒重扫", err) end
+			end
+		end
+	end)
+end
+M.startESPRescanLoop()
+
 -- ===== 玩家进入/离开服务器通知 + 当前在线人数 =====
 M.PlayerNotify = { enabled = true, seen = {}, gui = nil, label = nil, count = 0 }
 function M.PlayerNotify.onlineCount()
@@ -7881,6 +7912,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "12-27 05:42", Title = "ESP每60秒重扫", Desc = "ESP 开启时每 60 秒清空追踪器并重新扫描所有玩家，修复重载或流送后漏人", Image = "volume", ImageSize = 24 },
+
     { Time = "12-27 05:40", Title = "角色名称与阵营配色", Desc = "FPS/ESP 角色名称显示，并支持按阵营颜色分区", Image = "volume", ImageSize = 24 },
 
     { Time = "12-27 05:38", Title = "只保存UI设置", Desc = "取消功能开关记忆；只保存主题/背景/字体/缩放等界面设置", Image = "volume", ImageSize = 24 },
