@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.6.4"
+M.VERSION = "2.6.5"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12154,6 +12154,7 @@ function M.buildQyUI()
 			if qyBuilt[key] then return end
 			qyBuilt[key] = true
 			local ok, err = pcall(qyBuildFns[key])
+			task.delay(2, function() pcall(M.__qyDiag, "page:" .. tostring(key)) end)
 			if not ok then
 				qyBuilt[key] = false
 				if M.logErr then pcall(M.logErr, "QY原页", tostring(err), 3) end
@@ -13082,6 +13083,60 @@ function M.buildQyUI()
 				total, filled, empty, zeroSize, invisible, table.concat(samples, " ; "), table.concat(empties, " ; ")), 2)
 		end)
 	end)
+
+	-- 描边 / 旋转诊断：把 UIStroke、带描边的文本、带旋转的 Frame 写进 AioveBoot.log
+	M.__qyDiag = function(tag)
+		pcall(function()
+			local rootGui = QY.LAYERS and QY.LAYERS.root
+			if not rootGui then return end
+			local total, nStroke, nTextStroke, nRot = 0, 0, 0, 0
+			local stS, tsS, rotS = {}, {}, {}
+			for _, d in ipairs(rootGui:GetDescendants()) do
+				total = total + 1
+				if d:IsA("UIStroke") then
+					nStroke = nStroke + 1
+					if #stS < 14 then
+						local par = d.Parent
+						table.insert(stS, string.format("%s|p=%s/%s|c=%s|t=%.2f|th=%.1f|m=%s|prot=%.0f",
+							tostring(d.Name), par and tostring(par.Name) or "?", par and tostring(par.ClassName) or "?",
+							tostring(d.Color):sub(5), tonumber(d.Transparency) or -1, tonumber(d.Thickness) or -1,
+							tostring(d.ApplyStrokeMode), par and (tonumber(par.Rotation) or 0) or 0))
+					end
+				end
+				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+					local st = tonumber(d.TextStrokeTransparency)
+					if st and st < 0.9 then
+						nTextStroke = nTextStroke + 1
+						if #tsS < 14 then
+							table.insert(tsS, string.format("%s|%s|st=%.2f|sc=%s|ts=%d|f=%s",
+								tostring(d.Name), tostring(d.Text):sub(1, 14), st, tostring(d.TextStrokeColor3):sub(5),
+								tonumber(d.TextSize) or 0, tostring(d.Font)))
+						end
+					end
+				end
+				if (d:IsA("Frame") or d:IsA("TextButton")) and (tonumber(d.Rotation) or 0) ~= 0 and nRot < 14 then
+					nRot = nRot + 1
+					local par = d.Parent
+					table.insert(rotS, string.format("%s|p=%s|rot=%.0f|sz=%.2f,%.2f,%.0f,%.0f|bg=%s|bt=%.2f|ch=%d",
+						tostring(d.Name), par and tostring(par.Name) or "?", tonumber(d.Rotation) or 0,
+						d.Size.X.Scale, d.Size.Y.Scale, d.Size.X.Offset, d.Size.Y.Offset,
+						tostring(d.BackgroundColor3):sub(5), tonumber(d.BackgroundTransparency) or -1, #d:GetChildren()))
+				end
+			end
+			if M.bootLog then
+				M.bootLog(string.format("UI诊断[%s] desc=%d strokes=%d textStroke=%d rot=%d textScale=%s accent=%s uiScale=%s glass=%s",
+					tostring(tag), total, nStroke, nTextStroke, nRot,
+					tostring(QY.THEME and QY.THEME.TEXT_SCALE),
+					tostring(QY.STATE and QY.STATE.settings and QY.STATE.settings.accent),
+					tostring(QY.STATE and QY.STATE.settings and QY.STATE.settings.uiScale),
+					tostring(QY.STATE and QY.STATE.settings and QY.STATE.settings.glassStrength)))
+				for _, x in ipairs(stS) do M.bootLog("UI诊断S|" .. x) end
+				for _, x in ipairs(tsS) do M.bootLog("UI诊断T|" .. x) end
+				for _, x in ipairs(rotS) do M.bootLog("UI诊断R|" .. x) end
+			end
+		end)
+	end
+	task.delay(9, function() pcall(M.__qyDiag, "boot") end)
 
 	return ui
 end
@@ -20470,6 +20525,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 17:09", Title = "界面描边异常诊断", Desc = "加入描边/旋转诊断日志，定位音乐页文字描边与斜框问题", Image = "eye", ImageSize = 24 },
+
     { Time = "01-02 14:02", Title = "统一加载代码（单行 gh-proxy）", Desc = "移除额外多线路加载器，只保留单行加载代码；脚本内部所有网络请求仍走 14 条镜像多源（加速器兼容不变）", Image = "link", ImageSize = 24 },
 
     { Time = "01-02 12:39", Title = "多源网络兼容（加速器环境）", Desc = "版本检查/自动更新/BG/外部脚本/模块加载全部走 14 条镜像线路并记住可用源，新增多线路加载器", Image = "wifi", ImageSize = 24 },
