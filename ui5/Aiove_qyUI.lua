@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.2"
+M.VERSION = "2.5.4"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -587,6 +587,7 @@ end
 	end
 	function M.fullShutdown()
 		M.shutdown = true
+		pcall(function() if M.saveProfile then M.saveProfile() end end)
 		pcall(M.teardownUI)
 		pcall(M.allOff)
 		pcall(function()
@@ -11786,18 +11787,77 @@ function M.buildQyUI()
 
 		local function makeButton(parent, cfg)
 			cfg = cfg or {}
-			local api = QY.COMP.button(parent, {
-				text = tostring(cfg.Title or ""),
-				desc = cfg.Desc and tostring(cfg.Desc) or nil,
-				glyph = glyphOf(cfg.Icon),
-				onClick = function()
-					if cfg.Callback then pcall(cfg.Callback) end
-				end,
-			})
-			local obj = { Instance = api.row or api.btn, __api = api }
-			function obj:SetText(t) pcall(function() api.setText(tostring(t)) end) end
-			function obj:SetDesc(t) pcall(function() api.setDesc(tostring(t)) end) end
-			function obj:SetVisible(v) pcall(function() if api.row then api.row.Visible = v and true or false end end) end
+			local height = cfg.Desc and 62 or (cfg.Desc and 46 or 50)
+			if cfg.Desc then height = 64 else height = 48 end
+			local row = QY.COMP.row(parent, height)
+			local hit = QY.UTIL.nw("TextButton", {
+				Name = "Hit",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 44,
+			}, row)
+			local glyph = QY.UTIL.nw("TextLabel", {
+				Name = "Glyph",
+				Position = UDim2.fromOffset(16, 0),
+				Size = UDim2.fromOffset(24, height),
+				BackgroundTransparency = 1,
+				Text = glyphOf(cfg.Icon) or ">",
+				TextColor3 = Color3.fromRGB(150, 230, 250),
+				Font = QY.THEME.FONT_HEAD,
+				TextSize = 15,
+				ZIndex = 46,
+			}, row)
+			local label = QY.UTIL.nw("TextLabel", {
+				Name = "Label",
+				Position = UDim2.fromOffset(46, cfg.Desc and 8 or 0),
+				Size = UDim2.new(1, -110, cfg.Desc and 20 or height, 0),
+				BackgroundTransparency = 1,
+				Text = tostring(cfg.Title or ""),
+				TextColor3 = Color3.fromRGB(240, 248, 255),
+				Font = QY.THEME.FONT_BOLD,
+				TextSize = 16,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ZIndex = 46,
+			}, row)
+			local dLabel = nil
+			if cfg.Desc and tostring(cfg.Desc) ~= "" then
+				dLabel = QY.UTIL.nw("TextLabel", {
+					Name = "Desc",
+					Position = UDim2.fromOffset(46, 30),
+					Size = UDim2.new(1, -110, 0, 18),
+					BackgroundTransparency = 1,
+					Text = tostring(cfg.Desc),
+					TextColor3 = Color3.fromRGB(160, 190, 225),
+					Font = QY.THEME.FONT_SOFT,
+					TextSize = 13,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 46,
+				}, row)
+			end
+			QY.UTIL.nw("TextLabel", {
+				Name = "Arrow",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -18, 0.5, 0),
+				Size = UDim2.fromOffset(20, 20),
+				BackgroundTransparency = 1,
+				Text = ">",
+				TextColor3 = Color3.fromRGB(170, 210, 240),
+				TextTransparency = 0.2,
+				Font = QY.THEME.FONT_HEAD,
+				TextSize = 15,
+				ZIndex = 46,
+			}, row)
+			hit.MouseButton1Click:Connect(function()
+				pcall(function() QY.AUDIO.click() end)
+				if cfg.Callback then pcall(cfg.Callback) end
+			end)
+			local obj = { Instance = row }
+			function obj:SetText(t) label.Text = tostring(t or "") end
+			function obj:SetDesc(t) if dLabel then dLabel.Text = tostring(t or "") end end
+			function obj:SetVisible(v) pcall(function() row.Visible = v and true or false end) end
 			return obj
 		end
 
@@ -11839,6 +11899,7 @@ function M.buildQyUI()
 			lay.SortOrder = Enum.SortOrder.LayoutOrder
 			if cfg.Title and tostring(cfg.Title) ~= "" then
 				local ttl = QY.UTIL.nw("TextLabel", {
+					Name = "PTitle",
 					Size = UDim2.new(1, 0, 0, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
@@ -11869,6 +11930,14 @@ function M.buildQyUI()
 			local obj = { Instance = row, __desc = desc }
 			function obj:SetDesc(s) desc.Text = tostring(s or "") end
 			function obj:SetText(s) desc.Text = tostring(s or "") end
+			function obj:SetTitle(s)
+				local t = row:FindFirstChild("PTitle")
+				if not t then
+					t = QY.UTIL.nw("TextLabel", { Name = "PTitle", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(235, 245, 255), Font = QY.THEME.FONT_BOLD, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextSize = 13, ZIndex = 43 }, row)
+					t.LayoutOrder = 0
+				end
+				t.Text = tostring(s or "")
+			end
 			function obj:SetVisible(v) pcall(function() row.Visible = v and true or false end) end
 			return obj
 		end
@@ -12536,6 +12605,7 @@ end
             bgKind = true, titleRainbow = true, showSplash = true, notifyDur = true,
             hudHidden = true, startupDing = true, welcomeVoice = true,
             skipWindUI = true, fastBoot = true, alwaysCompat = true, autoMap = true, askMode = true,
+            totalUses = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -19357,6 +19427,10 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 08:26", Title = "修复按钮没标题与退出保存", Desc = "自定义按钮控件保证标题/注释必显示；公告标题可更新；退出脚本自动保存当前配置", Image = "layout", ImageSize = 24 },
+
+    { Time = "01-02 08:14", Title = "使用次数累计修复", Desc = "累计启动脚本次数现在会正确累加并保存", Image = "activity", ImageSize = 24 },
+
     { Time = "01-02 05:30", Title = "关闭脚本必生效", Desc = "引导页「关闭脚本」现在先拆界面再停功能（teardownUI 提到最前）并把无敌关闭；补 1.5s 延迟建面、自动地图、自动更新等定时任务的 shutdown 守卫，避免关闭后续流程又冒出界面", Image = "power", ImageSize = 24 },
 
     { Time = "01-02 05:12", Title = "无敌改真免伤", Desc = "无敌（上帝模式）改用真免伤：角色部件 CanQuery/CanTouch=false 让射线类子弹打不中，加 hookmetamethod 拦截本地 TakeDamage 与 Health 降低写入；关闭时恢复部件属性", Image = "shield", ImageSize = 24 },
