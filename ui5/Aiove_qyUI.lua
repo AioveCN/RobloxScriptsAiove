@@ -2591,6 +2591,7 @@ function M.buildQyUI()
 		sakura = "sakura", glacier = "glacier", mono = "mono",
 	}
 	local accent = ACCENTS.aurora
+	local activeGui = nil
 
 	local THEMES = {}
 	for _, nm in ipairs({ "Dark", "Light", "Aurora", "Nebula", "Magma", "Matrix", "Sakura", "Glacier", "Mono" }) do
@@ -2598,18 +2599,18 @@ function M.buildQyUI()
 	end
 
 	local ICON_GLYPH = {
-		zap = "⚡", eye = "◉", ["eye-off"] = "◌", ["eye-closed"] = "◌", crosshair = "⊕", layout = "▦",
-		settings = "⚙", info = "ⓘ", user = "☺", users = "☻", move = "✥", ["map-pin"] = "◈", shield = "◆",
-		["shield-off"] = "◇", wrench = "⚒", play = "▶", power = "⏻", search = "⌕", ["file-text"] = "▤",
-		download = "⤓", trash = "✖", ["trash-2"] = "✖", scan = "◎", hand = "✋", car = "▣", server = "▤",
-		send = "➤", save = "💾", plus = "+", ["message-circle"] = "✉", ["heart-pulse"] = "♥", flame = "♨",
-		["circle-x"] = "✖", ["circle-alert"] = "!", check = "✓", bell = "🔔", x = "✕", wind = "~",
-		video = "▶", ["undo-2"] = "↺", ["rotate-ccw"] = "↺", ["sliders-horizontal"] = "≡", terminal = "▣",
-		skull = "☠", ["log-out"] = "⇥", list = "☰", ["sliders-horizontal"] = "≡", sparkles = "✦", sun = "☀",
-		activity = "∿", copy = "⧉", ["refresh-cw"] = "↻", clock = "◷", crown = "♛", circle = "●",
-		["message-square"] = "✉", package = "▢", flag = "⚑", star = "★", heart = "♥", home = "⌂",
-		["mouse-pointer"] = "➤", ["mouse-pointer-2"] = "➤", magnet = "∩", shuffle = "⇄", ["move-vertical"] = "↕",
-		["scroll-text"] = "▤", ["circle-dot"] = "◉", key = "⚿", lock = "▣", unlock = "▢", rocket = "➤",
+		zap = "!", eye = "o", ["eye-off"] = "O", ["eye-closed"] = "O", crosshair = "+", layout = "=",
+		settings = "*", info = "i", user = "@", users = "@@", move = "~", ["map-pin"] = "^", shield = "[D]",
+		["shield-off"] = "D", wrench = "&", play = ">", power = "o", search = "?", ["file-text"] = "=",
+		download = "v", trash = "x", ["trash-2"] = "x", scan = "o", hand = "*", car = "=", server = "=",
+		send = ">", save = "S", plus = "+", ["message-circle"] = "!", ["heart-pulse"] = "+", flame = "!",
+		["circle-x"] = "x", ["circle-alert"] = "!", check = "v", bell = "!", x = "x", wind = "~",
+		video = ">", ["undo-2"] = "<", ["rotate-ccw"] = "<", ["sliders-horizontal"] = "#", terminal = "=",
+		skull = "x", ["log-out"] = ">", list = "#", sparkles = "*", sun = "*", activity = "~", copy = "=",
+		["refresh-cw"] = "<", clock = "o", crown = "*", circle = "o", ["message-square"] = "!",
+		package = "=", flag = "!", star = "*", heart = "+", home = "^", ["mouse-pointer"] = ">",
+		["mouse-pointer-2"] = ">", magnet = "U", shuffle = "~", ["move-vertical"] = "^", ["scroll-text"] = "=",
+		["circle-dot"] = "o", key = "?", lock = "[x]", unlock = "[ ]", rocket = ">", flag2 = "!",
 	}
 	local function glyphOf(name)
 		return ICON_GLYPH[tostring(name or "")] or "•"
@@ -2987,7 +2988,7 @@ function M.buildQyUI()
 			Position = UDim2.new(1, -6, 0.5, 0),
 			Size = UDim2.fromOffset(12, 12),
 			BackgroundTransparency = 1,
-			Text = "▾", TextColor3 = accent.soft, Font = Enum.Font.GothamBold, TextSize = 10,
+			Text = "v", TextColor3 = accent.soft, Font = Enum.Font.GothamBold, TextSize = 10,
 		})
 		obj.Value = cur
 
@@ -2998,7 +2999,7 @@ function M.buildQyUI()
 		end
 		local function openPop()
 			closePop()
-			local holder = overlayParent or screenParent()
+			local holder = overlayParent or activeGui or screenParent()
 			local listH = math.min(#values, 8) * 34 + 12
 			local sizeW = math.clamp(row.AbsoluteSize.X, 180, 260)
 			local ax, ay = row.AbsolutePosition.X, row.AbsolutePosition.Y
@@ -3313,7 +3314,7 @@ function M.buildQyUI()
 			Position = UDim2.new(1, -12, 0.5, 0),
 			Size = UDim2.fromOffset(16, 16),
 			BackgroundTransparency = 1,
-			Text = "▾",
+			Text = "v",
 			TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 11,
 		})
 		local body = new("Frame", wrap, {
@@ -3327,11 +3328,11 @@ function M.buildQyUI()
 		pad(body, 2, 0, 2, 4)
 		local opened = (cfg.Opened ~= false)
 		body.Visible = opened
-		arrow.Text = opened and "▾" or "▸"
+		arrow.Text = opened and "v" or ">"
 		head.MouseButton1Click:Connect(function()
 			opened = not opened
 			body.Visible = opened
-			arrow.Text = opened and "▾" or "▸"
+			arrow.Text = opened and "v" or ">"
 		end)
 		sec.Frame = wrap
 		sec.Body = body
@@ -3456,6 +3457,7 @@ function M.buildQyUI()
 		})
 		sg.Parent = screenParent()
 		API.ScreenGui = sg
+		activeGui = sg
 		API.DropdownGui = sg
 		API.TooltipGui = sg
 
