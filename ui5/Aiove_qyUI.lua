@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.7"
+M.VERSION = "2.5.8"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -603,6 +603,15 @@ end
 			if M.aioveDestroyWaypointTool then M.aioveDestroyWaypointTool() end
 			if M.autoTapStop then M.autoTapStop() end
 			if M.chestEspStop then M.chestEspStop() end
+			if M.promptEspStop then pcall(M.promptEspStop) end
+			pcall(function()
+				for _, d in ipairs(M.Workspace:GetChildren()) do
+					local nm = tostring(d.Name)
+					if nm == "AioveStartupVoice" or nm == "AioveStartupVoiceOut" or nm == "AioveStartupFish" or nm == "AioveStartupDing" or nm == "qyMusicPlayer" then
+						pcall(function() d:Destroy() end)
+					end
+				end
+			end)
 			if M.hideTagsStop then M.hideTagsStop() end
 			if M.minimapStop then M.minimapStop() end
 			if M.destroyAimQuick then M.destroyAimQuick() end
@@ -689,6 +698,7 @@ end
 	end
 	function M.teardownUI()
 		pcall(function() if M.splashHide then M.splashHide() end end)
+		pcall(function() if M.promptEspStop then M.promptEspStop() end end)
 		local function scrub(parent)
 			if not parent then return end
 			pcall(function()
@@ -11483,6 +11493,40 @@ function M.buildQyUI()
 		local sideLayout = QY.UTIL.list(sscroll, 6, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
 		sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
+		-- 侧栏分类顺序（固定，不随异步构建顺序变化）
+		local TAB_ORDER = {
+			["个人信息"] = 20, ["信息"] = 30, ["UI设置"] = 40,
+			["通用"] = 60, ["悬浮窗"] = 70,
+			["飞行"] = 90, ["移动"] = 100, ["FPS"] = 110, ["自瞄"] = 120,
+			["飞车"] = 130, ["传送"] = 140, ["原地复活"] = 150,
+			["其他服务器脚本"] = 170, ["执行其它脚本"] = 180, ["绕过反作弊"] = 190,
+			["恶魔😈"] = 200, ["扩展"] = 210,
+			["启动与修复"] = 230, ["安全与风险"] = 240, ["工具"] = 250,
+			["日志"] = 260, ["启动"] = 270, ["投稿反馈"] = 280,
+		}
+		local function makeGroupLabel(text, order)
+			local lbl = QY.UTIL.nw("TextLabel", {
+				Name = "GroupLabel",
+				Size = UDim2.new(1, 0, 0, 20),
+				BackgroundTransparency = 1,
+				Text = text,
+				TextColor3 = Color3.fromRGB(130, 170, 210),
+				TextTransparency = 0.35,
+				Font = QY.THEME.FONT_BOLD,
+				TextSize = 10,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ZIndex = 43,
+			}, sscroll)
+			lbl.LayoutOrder = order
+			return lbl
+		end
+		makeGroupLabel("信息", 10)
+		makeGroupLabel("通用", 50)
+		makeGroupLabel("移动 · 战斗", 80)
+		makeGroupLabel("脚本 · 防护", 160)
+		makeGroupLabel("维护", 220)
+		makeGroupLabel("QY 原版", 290)
+
 		-- 侧栏顶部账号卡（复制原左下角账号卡：头像 + 显示名 + @用户名）
 		pcall(function()
 			local lp = M.LocalPlayer or game:GetService("Players").LocalPlayer
@@ -11703,9 +11747,9 @@ function M.buildQyUI()
 			end)
 			return btn
 		end
-		makeQyRow("general", "通用功能", "◈", 1)
-		makeQyRow("music", "音乐播放", "♫", 2)
-		makeQyRow("about", "关于服务器", "◎", 3)
+		makeQyRow("general", "界面与动画", "◈", 300)
+		makeQyRow("music", "音乐播放", "♫", 310)
+		makeQyRow("about", "服务器操作", "◎", 320)
 
 		-- ------------------------------------------------------------------------
 		-- 控件工厂
@@ -12278,7 +12322,7 @@ function M.buildQyUI()
 				AutoButtonColor = false,
 				ZIndex = 43,
 			}, sscroll)
-			btn.LayoutOrder = 100 + idx
+			btn.LayoutOrder = TAB_ORDER[title] or (400 + idx)
 			QY.UTIL.corner(btn, 12)
 
 			local gl = QY.UTIL.nw("TextLabel", {
@@ -12690,7 +12734,9 @@ end
             bgKind = true, titleRainbow = true, showSplash = true, notifyDur = true,
             hudHidden = true, startupDing = true, welcomeVoice = true,
             skipWindUI = true, fastBoot = true, alwaysCompat = true, autoMap = true, askMode = true,
-            totalUses = true,
+            totalUses = true, fullBright = true, radar = true, skipCutscene = true,
+            itemSearch = true, itemSearchOn = true,
+            promptEsp = true, promptEspRange = true, promptClick = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -15683,7 +15729,7 @@ M.playStartupDing = function(force)
 		end)
 		if not ok and M.logErr then pcall(M.logErr, "启动提示音", "创建失败: " .. tostring(err), 2) end
 	end
-	-- 启动语音：女声「欢迎您！主人喵～」，本地 mp3 经 getcustomasset 播放
+	-- 启动语音：女声「欢迎您！主人喵～」，本地 mp3 经 getcustomasset 播放（不使用 TTS / VoiceChatService）
 	local function __speakVoice()
 		local uri = (M.voiceAsset and M.voiceAsset()) or nil
 		if uri then
@@ -15704,36 +15750,8 @@ M.playStartupDing = function(force)
 			if okS then return true end
 			if M.logErr then pcall(M.logErr, "启动提示音", "大肥鱼语音创建失败: " .. tostring(errS) .. "，改用 TTS", 2) end
 		end
-		local okS, errS = pcall(function()
-			local vcs = game:GetService("VoiceChatService")
-			if vcs and vcs.UseAudioApi ~= Enum.AudioApiRollout.Enabled then
-				pcall(function() vcs.UseAudioApi = Enum.AudioApiRollout.Enabled end)
-			end
-			local ws = game:GetService("Workspace")
-			local tts = Instance.new("AudioTextToSpeech")
-			tts.Name = "AioveStartupVoice"
-			tts.Text = "欢迎您！主人喵～"
-			tts.VoiceId = "502"
-			tts.AutoLocalize = false
-			pcall(function() tts.Volume = 3 end)
-			local out = Instance.new("AudioDeviceOutput")
-			out.Name = "AioveStartupVoiceOut"
-			out.Parent = ws
-			local wire = Instance.new("Wire")
-			wire.SourceInstance = tts
-			wire.TargetInstance = out
-			wire.Parent = tts
-			tts.Parent = ws
-			M.__startupVoiceObj = { tts = tts, out = out, wire = wire }
-			pcall(function() tts:LoadAsync() end)
-			task.wait(0.25)
-			pcall(function() tts:Play() end)
-		end)
-		if not okS then
-			if M.logErr then pcall(M.logErr, "启动提示音", "TTS 创建失败: " .. tostring(errS), 2) end
-			return false
-		end
-		return true
+		if M.logErr then pcall(M.logErr, "启动提示音", "没有本地语音资源，跳过 TTS（不再改 VoiceChatService/音频 API）", 2) end
+		return false
 	end
 	local function __dingDoPlay()
 		local spoke = __speakVoice()
@@ -15819,6 +15837,128 @@ function M.autoRunByMap()
 end
 M.ChestESP = { on = false, conn = nil, marks = {} }
 -- ===== 宝箱/资源透视 =====
+-- ===== 可交互点透视（ProximityPrompt / ClickDetector） =====
+M.PromptESP = M.PromptESP or { on = false, range = 150, includeClick = false, marks = {}, conn = nil, acc = 0, scanned = 0 }
+function M.promptEspStop()
+	M.PromptESP.on = false
+	if M.PromptESP.conn then pcall(function() M.PromptESP.conn:Disconnect() end); M.PromptESP.conn = nil end
+	for _, b in pairs(M.PromptESP.marks or {}) do pcall(function() b:Destroy() end) end
+	M.PromptESP.marks = {}
+end
+function M.promptEspStart()
+	pcall(M.promptEspStop)
+	M.PromptESP.on = true
+	if M.settings and M.settings.promptEspRange then
+		M.PromptESP.range = tonumber(M.settings.promptEspRange) or M.PromptESP.range
+	end
+	if M.settings then M.PromptESP.includeClick = (M.settings.promptClick == true) end
+	local lp = M.LocalPlayer
+	local parent = (lp and lp:FindFirstChildOfClass("PlayerGui")) or M.UI_PARENT
+	if not parent then M.PromptESP.on = false return end
+	local marks = {}
+	M.PromptESP.marks = marks
+	local function mk(part, text, col)
+		local b = Instance.new("BillboardGui")
+		b.Name = "AiovePromptMark"
+		b.Size = UDim2.fromOffset(180, 24)
+		b.AlwaysOnTop = true
+		b.LightInfluence = 0
+		b.Adornee = part
+		b.Parent = parent
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.GothamBold
+		l.TextSize = 13
+		l.TextColor3 = col or Color3.fromRGB(255, 220, 90)
+		l.TextStrokeColor3 = Color3.new(0, 0, 0)
+		l.TextStrokeTransparency = 0.25
+		l.Text = text
+		l.Parent = b
+		return b
+	end
+	local function partOf(d)
+		local p = d.Parent
+		if not p then return nil end
+		if p:IsA("BasePart") then return p end
+		if p:IsA("Attachment") and p.Parent and p.Parent:IsA("BasePart") then return p.Parent end
+		if p:IsA("Model") then
+			local pp = p:FindFirstChildWhichIsA("BasePart", true)
+			return pp
+		end
+		return nil
+	end
+	local function sweep()
+		if not M.PromptESP.on then return end
+		local ch = lp and lp.Character
+		local root = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChildWhichIsA("BasePart"))
+		local base = root and root.Position
+		local range = tonumber(M.PromptESP.range) or 150
+		local seen = {}
+		local n = 0
+		local scanned = 0
+		for _, d in ipairs(M.Workspace:GetDescendants()) do
+			scanned = scanned + 1
+			if scanned > 60000 then break end
+			local cls = d.ClassName
+			local text, col, part = nil, nil, nil
+			if cls == "ProximityPrompt" and d.Enabled then
+				part = partOf(d)
+				if part then
+					local act = tostring(d.ActionText or "")
+					local obj = tostring(d.ObjectText or "")
+					local key = "E"
+					pcall(function() key = tostring(d.KeyboardKeyCode.Name) end)
+					if not key or key == "" or key == "Unknown" then key = "E" end
+					local hold = (tonumber(d.HoldDuration) or 0) > 0
+					local body = act
+					if body == "" then body = obj end
+					if body == "" then body = "交互" end
+					local head = (obj ~= "" and obj ~= body) and (obj .. " · ") or ""
+					text = "[" .. key .. "] " .. (hold and "长按 " or "") .. head .. body
+					col = Color3.fromRGB(255, 220, 90)
+				end
+			elseif M.PromptESP.includeClick and cls == "ClickDetector" then
+				part = partOf(d)
+				if part then
+					text = "点击 " .. tostring(part.Name)
+					col = Color3.fromRGB(150, 230, 255)
+				end
+			end
+			if part then
+				local okp, pos = pcall(function() return part.Position end)
+				if okp and pos and ((not base) or ((pos - base).Magnitude <= range)) then
+					seen[d] = true
+					local b = marks[d]
+					if (not b) or (not b.Parent) or (b.Adornee ~= part) then
+						if b then pcall(function() b:Destroy() end) end
+						b = mk(part, text, col)
+						marks[d] = b
+					else
+						local l = b:FindFirstChildOfClass("TextLabel")
+						if l and l.Text ~= text then l.Text = text end
+					end
+					n = n + 1
+					if n >= 120 then break end
+				end
+			end
+		end
+		M.PromptESP.scanned = scanned
+		for k, b in pairs(marks) do
+			if not seen[k] then
+				pcall(function() b:Destroy() end)
+				marks[k] = nil
+			end
+		end
+	end
+	pcall(sweep)
+	M.PromptESP.conn = M.RunService.Heartbeat:Connect(function()
+		M.PromptESP.acc = (M.PromptESP.acc or 0) + 1
+		if M.PromptESP.acc < 100 then return end
+		M.PromptESP.acc = 0
+		if M.PromptESP.on then pcall(sweep) end
+	end)
+end
 function M.chestEspStart()
 	M.chestEspStop()
 	M.ChestESP.on = true
@@ -19682,6 +19822,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 10:17", Title = "可交互点透视 + 侧栏分类整理", Desc = "新增可交互点透视（ProximityPrompt/ClickDetector，显示按键+长按/动作文字，可调范围）；侧栏按 信息/通用/移动·战斗/脚本·防护/维护/QY原版 分组排序；移除启动语音 TTS 兜底（不再改 VoiceChatService，避免整个 Roblox 没声音）", Image = "eye", ImageSize = 24 },
+
     { Time = "01-02 09:34", Title = "修复文字不显示 + 全亮夜视防闪烁", Desc = "修好按钮标题尺寸 bug（此前标题被算成 20 倍高度、文字飘到屏幕外看不到）；全亮夜视加 Lighting 写拦截与更快重刷，黑暗场景不再黑白闪烁", Image = "eye", ImageSize = 24 },
 
     { Time = "01-02 09:12", Title = "静默自瞄加强", Desc = "静默自瞄改用独立搜索（独立范围 300 像素、按屏幕中心最近）、加移动预判、加 ViewportPointToRay 与 Raycast/FindPartOnRay 射线拦截；新增 静默范围/静默预判/拦截全程射线 三个开关", Image = "crosshair", ImageSize = 24 },
@@ -22631,6 +22773,34 @@ local announcements = {
 			Default = false,
 			Callback = function(v)
 				if v then M.chestEspStart() else M.chestEspStop() end
+			end
+		})
+		Visual:Toggle({
+			Title = "可交互点透视（游戏交互）",
+			Desc = "把游戏里的交互点（长按/按E 获取、开门、拾取等）标出来：显示按键+动作文字，漂浮在物体上穿墙可见",
+			Default = M.settings and M.settings.promptEsp and true or false,
+			Callback = function(v)
+				M.settings.promptEsp = v and true or false
+				if v then pcall(M.promptEspStart) else pcall(M.promptEspStop) end
+				pcall(M.saveProfile)
+			end
+		})
+		Visual:Slider({
+			Title = "可交互透视范围",
+			Desc = "只标记这个距离（格）以内的交互点",
+			Value = {Min = 20, Max = 500, Default = math.clamp(tonumber(M.settings and M.settings.promptEspRange) or 150, 20, 500)},
+			Step = 10,
+			Callback = function(v)
+				M.PromptESP.range = tonumber(v) or 150
+				M.settings.promptEspRange = M.PromptESP.range
+			end
+		})
+		Visual:Toggle({
+			Title = "也标记点击交互（ClickDetector）",
+			Default = M.settings and M.settings.promptClick and true or false,
+			Callback = function(v)
+				M.PromptESP.includeClick = v and true or false
+				M.settings.promptClick = M.PromptESP.includeClick
 			end
 		})
 		Visual:Toggle({
@@ -26016,6 +26186,15 @@ pcall(function()
 	end)
 	pcall(function() if M.normalizeSettings then M.normalizeSettings() end end)
 	pcall(function() if M.startWatchdog then M.startWatchdog() end end)
+	pcall(function()
+		if M.settings.promptEsp then
+			M.PromptESP.range = tonumber(M.settings.promptEspRange) or 150
+			M.PromptESP.includeClick = (M.settings.promptClick == true)
+			M.promptEspStart()
+		end
+		if M.settings.fullBright then pcall(M.fullBrightSet, true) end
+		if M.settings.radar then pcall(M.radarStart) end
+	end)
 end)
 pcall(function()
 	M.UserInputService.WindowFocusReleased:Connect(function()
