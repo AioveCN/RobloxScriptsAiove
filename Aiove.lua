@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.4"
+M.VERSION = "2.5.5"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -695,7 +695,14 @@ end
 				for _, d in ipairs(parent:GetChildren()) do
 					if d:IsA("ScreenGui") then
 						local nm = tostring(d.Name)
-						if nm:find("Aiove", 1, true) or nm:find("WindUI", 1, true) then
+						local kill = nm:find("Aiove", 1, true) or nm:find("WindUI", 1, true)
+							or nm:find("qyHub", 1, true) or nm:find("qyWindow", 1, true)
+							or nm:find("LogViewer", 1, true)
+						if not kill then
+							local oc = d:FindFirstChild("OnlineCount", true)
+							if oc then kill = true end
+						end
+						if kill then
 							pcall(function() d:Destroy() end)
 						end
 					end
@@ -715,6 +722,18 @@ end
 				if g and g.Destroy then pcall(function() g:Destroy() end) end
 			end
 		end end)
+		pcall(function() if M.__qyTeardown then M.__qyTeardown() end end)
+		pcall(function()
+			local ss = game:GetService("SoundService")
+			for _, snd in ipairs(ss:GetChildren()) do
+				if snd:IsA("Sound") then
+					local nm = tostring(snd.Name)
+					if nm:find("Aiove", 1, true) or nm:find("qy", 1, true) or nm:find("QY", 1, true) then
+						pcall(function() snd:Stop() snd:Destroy() end)
+					end
+				end
+			end
+		end)
 	end
 	function M.getRemoteVersion()
 		local urls = {
@@ -12471,6 +12490,72 @@ function M.buildQyUI()
 		end
 	end
 
+	task.delay(0, function()
+		pcall(function()
+			if QY then
+				M.__qyCtx = QY
+			end
+		end)
+	end)
+
+	-- 退出前彻底收尾：停音乐、断动画心跳、拆根 ScreenGui
+	M.__qyTeardown = function()
+		pcall(function() if QY.MUSIC and QY.MUSIC.stop then QY.MUSIC.stop(false) end end)
+		pcall(function()
+			if QY.ANIM and QY.ANIM.conn then
+				QY.ANIM.conn:Disconnect()
+				QY.ANIM.conn = nil
+			end
+			if QY.TICKERS then
+				for i = #QY.TICKERS, 1, -1 do QY.TICKERS[i] = nil end
+			end
+		end)
+		pcall(function()
+			if QY.LAYERS and QY.LAYERS.root then QY.LAYERS.root:Destroy() end
+		end)
+		pcall(function()
+			if QY.WIN then QY.WIN.isOpen = false end
+			if QY.TRANS then QY.TRANS.busy = false end
+		end)
+	end
+
+	-- UI 自检：写 AioveError.log 里排查“字没出来”
+	task.delay(5, function()
+		pcall(function()
+			local rootGui = QY.LAYERS and QY.LAYERS.root
+			if not rootGui then
+				pcall(M.logErr, "UI自检", "找不到 QY 根 ScreenGui", 2)
+				return
+			end
+			local total, filled, empty, zeroSize, invisible = 0, 0, 0, 0, 0
+			local empties, samples = {}, {}
+			for _, d in ipairs(rootGui:GetDescendants()) do
+				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+					total = total + 1
+					local t = tostring(d.Text or "")
+					if #t > 0 then
+						filled = filled + 1
+						if d.AbsoluteSize.X < 4 or d.AbsoluteSize.Y < 4 then zeroSize = zeroSize + 1 end
+						if d.TextTransparency > 0.6 then invisible = invisible + 1 end
+						if #samples < 6 and (d.Name == "Label" or d.Name == "Title") then
+							local p = d.Parent
+							table.insert(samples, string.format("%s|len=%d|pos=%.0f,%.0f|sz=%.0fx%.0f|tt=%.2f|z=%d|vis=%s",
+								d.Name, #t, d.AbsolutePosition.X, d.AbsolutePosition.Y, d.AbsoluteSize.X, d.AbsoluteSize.Y,
+								d.TextTransparency, d.ZIndex, tostring(d.Visible)))
+						end
+					else
+						empty = empty + 1
+						if #empties < 10 then
+							table.insert(empties, string.format("%s/%s/z=%d/sz=%.0fx%.0f", tostring(d.Name), tostring(d.Parent and d.Parent.Name), d.ZIndex, d.AbsoluteSize.X, d.AbsoluteSize.Y))
+						end
+					end
+				end
+			end
+			pcall(M.logErr, "UI自检", string.format("text=%d filled=%d empty=%d zeroSize=%d ttHigh=%d | filled样品: %s | empty样品: %s",
+				total, filled, empty, zeroSize, invisible, table.concat(samples, " ; "), table.concat(empties, " ; ")), 2)
+		end)
+	end)
+
 	return ui
 end
 
@@ -19427,6 +19512,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 08:45", Title = "关闭脚本彻底收尾 + UI自检", Desc = "关闭脚本时停音乐、销毁 QY 根界面与在线人数悬浮窗、保存配置；新增 UI 自检日志排查文字不显示", Image = "check", ImageSize = 24 },
+
     { Time = "01-02 08:26", Title = "修复按钮没标题与退出保存", Desc = "自定义按钮控件保证标题/注释必显示；公告标题可更新；退出脚本自动保存当前配置", Image = "layout", ImageSize = 24 },
 
     { Time = "01-02 08:14", Title = "使用次数累计修复", Desc = "累计启动脚本次数现在会正确累加并保存", Image = "activity", ImageSize = 24 },
