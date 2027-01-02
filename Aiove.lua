@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.9"
+M.VERSION = "2.6.0"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12736,6 +12736,7 @@ end
             totalUses = true, fullBright = true, radar = true, skipCutscene = true,
             itemSearch = true, itemSearchOn = true,
             promptEsp = true, promptEspRange = true, promptClick = true,
+            saeSafe = true, saeCap = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -16450,6 +16451,7 @@ function M.stopLowFly()
 	end
 end
 function M.startLowFly()
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("低检测飞行") return end
 	if M.PlayerConfig.flyEnabled then pcall(M.stopPlayerFly) end
 	if M.stopAntiFly then pcall(M.stopAntiFly) end
 	if M.stopAntiFlyPro then pcall(M.stopAntiFlyPro) end
@@ -16561,8 +16563,126 @@ function M.startLowMove()
 	end
 	M.LowMove.conn = M.RunService.Heartbeat:Connect(tick)
 end
+-- ===== 偷一个蛋（Steal An Egg）安全模式 =====
+M.Sae = M.Sae or { active = false, conn = nil, base = 16, expected = nil, penUntil = 0, repulls = 0, noticed = false }
+M.SAE_PLACE_ID = 107778070777162
+function M.isSaeGame()
+	local ok, id = pcall(function() return game.PlaceId end)
+	return ok and tonumber(id) == M.SAE_PLACE_ID
+end
+function M.saeGuard()
+	if not M.isSaeGame() then return false end
+	if M.settings and M.settings.saeSafe == false then return false end
+	return true
+end
+function M.saeBlockNotice(what)
+	pcall(function()
+		if M.WindUI and M.WindUI.Notify then
+			M.WindUI:Notify({Title = "偷蛋安全模式", Content = tostring(what) .. " 已拦截：这个游戏服务端会因写位置/异常移动直接击杀", Duration = 4})
+		end
+	end)
+end
+function M.stopSaeStep()
+	M.Sae.active = false
+	if M.Sae.conn then pcall(function() M.Sae.conn:Disconnect() end); M.Sae.conn = nil end
+	M.Sae.expected = nil
+	M.Sae.repulls = 0
+	M.Sae.noticed = false
+	if M.PlayerConfig then M.PlayerConfig.flyLowEnabled = false end
+	local _, hum = M.GetCharacter(M.LocalPlayer)
+	if hum then
+		pcall(function() hum.WalkSpeed = M.Sae.base or 16 end)
+		hum.PlatformStand = false
+		hum.AutoRotate = true
+	end
+end
+function M.startSaeStep()
+	if M.PlayerConfig.flyEnabled and M.stopPlayerFly then pcall(M.stopPlayerFly) end
+	if M.stopAntiFly then pcall(M.stopAntiFly) end
+	if M.stopAntiFlyPro then pcall(M.stopAntiFlyPro) end
+	if M.stopAntiFlyUltra then pcall(M.stopAntiFlyUltra) end
+	if M.stopLowFly then pcall(M.stopLowFly) end
+	M.stopSaeStep()
+	local _, hum, root = M.GetCharacter(M.LocalPlayer)
+	if not root or not hum then
+		M.PlayerConfig.flyLowEnabled = true
+		M.whenCharacterReady(M.startSaeStep)
+		return
+	end
+	M.Sae.active = true
+	local base = tonumber(hum.WalkSpeed) or 16
+	if base <= 0 or base > 60 then base = 16 end
+	M.Sae.base = base
+	M.Sae.expected = root.Position
+	M.Sae.repulls = 0
+	M.Sae.noticed = false
+	M.PlayerConfig.flyLowEnabled = true
+	hum.PlatformStand = false
+	hum.Sit = false
+	hum.AutoRotate = false
+	pcall(function() hum:ChangeState(Enum.HumanoidStateType.Running) end)
+	local function step(dt)
+		if not M.Sae.active then return end
+		local _, h, r = M.GetCharacter(M.LocalPlayer)
+		if not r or not h then return end
+		dt = math.clamp(tonumber(dt) or 0.016, 0, 0.05)
+		local now = os.clock()
+		local cam = M.Workspace.CurrentCamera
+		local mv = M.getMoveVector()
+		local dir = Vector3.zero
+		if cam then
+			dir = cam.CFrame.RightVector * mv.X + cam.CFrame.LookVector * (-mv.Z)
+			if dir.Magnitude > 1 then dir = dir.Unit end
+		end
+		local mult = math.clamp(tonumber(M.settings and M.settings.saeCap) or 2, 1, 3)
+		local spd = (M.Sae.base or 16) * mult
+		if now < (M.Sae.penUntil or 0) then spd = spd * 0.5 end
+		if dir.Magnitude > 0.05 then
+			local delta = dir * spd * dt
+			local target = r.Position + delta
+			local hit = M.lowRayDown and M.lowRayDown(r, 200) or nil
+			if hit then
+				local hip = (tonumber(h.HipHeight) or 2) + (r.Size.Y * 0.5)
+				local floorY = hit.Position.Y + hip + 0.15
+				if target.Y > floorY or target.Y < floorY - 0.8 then
+					target = Vector3.new(target.X, floorY, target.Z)
+				end
+			end
+			pcall(function()
+				r.CFrame = CFrame.new(target) * (r.CFrame - r.CFrame.Position)
+				r.AssemblyLinearVelocity = Vector3.zero
+				r.AssemblyAngularVelocity = Vector3.zero
+			end)
+		end
+		local exp = M.Sae.expected
+		if exp then
+			local drift = (r.Position - exp).Magnitude
+			if drift > 12 then
+				M.Sae.repulls = (M.Sae.repulls or 0) + 1
+				M.Sae.penUntil = now + 1.5
+				M.Sae.expected = r.Position
+				if M.Sae.repulls >= 2 then
+					if not M.Sae.noticed then
+						M.Sae.noticed = true
+						pcall(M.saeBlockNotice, "检测到服务器拉回，已自动停止步进")
+					end
+					M.stopSaeStep()
+					return
+				end
+			else
+				M.Sae.expected = r.Position
+			end
+		end
+		if math.abs((h.WalkSpeed or 0) - (M.Sae.base or 16)) > 0.05 then
+			pcall(function() h.WalkSpeed = M.Sae.base or 16 end)
+		end
+		h.PlatformStand = false
+		pcall(function() h:ChangeState(Enum.HumanoidStateType.Running) end)
+	end
+	M.Sae.conn = M.RunService.RenderStepped:Connect(step)
+end
 M.ANTIFLY_REPULL_THRESHOLD = M.ANTIFLY_REPULL_THRESHOLD or 8
-M.UNI_MODES = { "飞行 V1", "飞行 V2", "飞行 V3（兼容）", "防回拉", "进阶防回拉", "究极防回拉", "低检测飞行" }
+M.UNI_MODES = { "飞行 V1", "飞行 V2", "飞行 V3（兼容）", "防回拉", "进阶防回拉", "究极防回拉", "低检测飞行", "偷蛋步进" }
 function M.destroyUniPanel()
 	if M.UniPanel.gui then
 		pcall(function() M.UniPanel.gui:Destroy() end)
@@ -16578,8 +16698,25 @@ function M.uniIsRunning()
 	end
 function M.uniStart()
 	local mode = M.UNI_MODES[M.UniPanel.modeIndex]
+	if M.saeGuard and M.saeGuard() and mode ~= "偷蛋步进" then
+		mode = "偷蛋步进"
+		for i, m in ipairs(M.UNI_MODES) do
+			if m == "偷蛋步进" then
+				M.UniPanel.modeIndex = i
+				break
+			end
+		end
+		pcall(function()
+			if M.WindUI and M.WindUI.Notify then
+				M.WindUI:Notify({Title = "偷蛋安全模式", Content = "这个游戏服务端会因写位置直接击杀，已自动切到「偷蛋步进」", Duration = 4})
+			end
+		end)
+	end
 	if M.stopLowFly then pcall(M.stopLowFly) end
-	if mode == "低检测飞行" then
+	if mode == "偷蛋步进" then
+		M.PlayerConfig.flyVersion = "偷蛋步进"
+		pcall(M.startSaeStep)
+	elseif mode == "低检测飞行" then
 		M.PlayerConfig.flyVersion = "低检测飞行"
 		pcall(M.startLowFly)
 	elseif mode == "究极防回拉" then
@@ -16603,6 +16740,7 @@ function M.uniStop()
 	if M.stopAntiFlyUltra then pcall(M.stopAntiFlyUltra) end
 	if M.stopLowFly then pcall(M.stopLowFly) end
 	if M.stopPlayerFly then pcall(M.stopPlayerFly) end
+	if M.stopSaeStep then pcall(M.stopSaeStep) end
 end
 function M.createUniPanel()
 	M.destroyUniPanel()
@@ -16675,6 +16813,7 @@ function M.createUniPanel()
 		if m == "飞行 V2" then return "V2" end
 		if m == "飞行 V3（兼容）" then return "V3" end
 		if m == "低检测飞行" then return "低检测" end
+		if m == "偷蛋步进" then return "偷蛋" end
 		if m == "进阶防回拉" then return "进阶防回" end
 		if m == "究极防回拉" then return "究极防回" end
 		return "防回拉"
@@ -17003,6 +17142,7 @@ end
 	M.AntiFlyPro = M.AntiFlyPro or { active = false, expected = nil, conns = {}, repull = 0 }
 	-- ===== 进阶防回拉：三路写位，遇大跳变跟随服务器 =====
 function M.startAntiFlyPro()
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("防回拉（进阶）") return end
 		if M.PlayerConfig.flyEnabled then M.stopPlayerFly() end
 		if M.PlayerConfig.flyAntiEnabled then M.stopAntiFly() end
 		M.stopAntiFlyPro()
@@ -17180,6 +17320,7 @@ function M.startAntiFlyPro()
 	M.AntiFlyUltra = M.AntiFlyUltra or { active = false, conns = {}, expected = nil }
 	-- ===== 究极防回拉：三路写位，从不认输 =====
 function M.startAntiFlyUltra()
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("防回拉（究极）") return end
 		pcall(function() M.stopAntiFlyPro() end)
 		pcall(function() M.stopAntiFly() end)
 		M.stopAntiFlyUltra()
@@ -17271,6 +17412,7 @@ function M.startAntiFlyUltra()
 	end
 	-- ===== 移动防回拉：关闭/普通/进阶/究极（逐帧位移检测 + 锚点硬回写 + 反服务器抢夺） =====
 function M.WalkGuard.start(mode)
+	if M.saeGuard and M.saeGuard() and (mode or "普通") ~= "关闭" then M.saeBlockNotice("移动防回拉") return end
 		M.WalkGuard.stop()
 		M.WalkGuard.mode = mode or "普通"
 		if M.WalkGuard.mode == "关闭" then return end
@@ -17560,6 +17702,7 @@ function M.antiFlyPostPhysics()
 	M.AntiFly.lastPos = root.Position
 end
         function M.startAntiFly()
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("防回拉") return end
 	if M.PlayerConfig.flyEnabled then
 		M.stopPlayerFly()
 	end
@@ -17630,6 +17773,7 @@ end
 	M.updatePlayerQuick()
 end
         function M.startPlayerFly()
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("飞行 V1/V2/V3") return end
 	if M.PlayerConfig and M.PlayerConfig.flyVersion == "低检测飞行" then
 		pcall(M.startLowFly)
 		return
@@ -18621,6 +18765,7 @@ end
 end
         -- ===== 传送到玩家附近 =====
 function M.teleportNearPlayer(target, mode, distance)
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("传送") return false end
     local char = M.LocalPlayer.Character
     if not char or not char.Parent then return false end
     local cf = M.getTeleportTargetCFrame(target, mode, distance)
@@ -18711,6 +18856,7 @@ function M.stopStickFollow()
 end
 -- ===== 贴合跟随：每帧贴住目标，无传送后摇 =====
 function M.startStickFollow()
+	if M.saeGuard and M.saeGuard() then M.saeBlockNotice("贴合跟随") return end
 	M.stopStickFollow()
 	M.StickConfig.enabled = true
 	M.StickConfig.conn = M.RunService.RenderStepped:Connect(function()
@@ -18835,6 +18981,7 @@ function M.aioveClearWaypoints()
     M.aioveStopWaypointLoop()
 end
         function M.aioveTeleportWaypoint(slot)
+    if M.saeGuard and M.saeGuard() then M.saeBlockNotice("标点传送") return false end
     slot = tonumber(slot) or 1
     if slot < 1 or slot > M.AioveWaypoint.count then return false end
     if not M.AioveWaypoint.positions[slot] then return false end
@@ -19821,6 +19968,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 10:38", Title = "偷蛋安全模式", Desc = "Steal An Egg 自动禁写位置，新增「偷蛋步进」模式，被拉回自动停", Image = "shield", ImageSize = 24 },
+
     { Time = "01-02 10:20", Title = "恢复QY原版三行", Desc = "QY 原版三行（通用功能/音乐播放/关于服务器）保持原样在侧栏最上面，不移动不改名", Image = "layout", ImageSize = 24 },
 
     { Time = "01-02 10:17", Title = "可交互点透视 + 侧栏分类整理", Desc = "新增可交互点透视（ProximityPrompt/ClickDetector，显示按键+长按/动作文字，可调范围）；侧栏按 信息/通用/移动·战斗/脚本·防护/维护/QY原版 分组排序；移除启动语音 TTS 兜底（不再改 VoiceChatService，避免整个 Roblox 没声音）", Image = "eye", ImageSize = 24 },
@@ -24001,6 +24150,60 @@ end
 				M.saveProfile()
 			end,
 		})
+		local SaeSection = BypassTab:Section({ Title = "偷一个蛋（Steal An Egg）安全模式", Icon = "shield", Opened = false })
+		SaeSection:Paragraph({
+			Title = "偷蛋安全模式",
+			Desc = "「Steal An Egg / 偷一个蛋」的反作弊在服务端：一旦写位置（瞬移/硬回拉）就会被判定作弊直接击杀，且死了不能复活。\n开启后所有写位置/硬回拉类功能会被拦截，飞行统一走「偷蛋步进」（每帧只挪一小步、不改移速、贴地、清速度），被服务器拉回就自动停、不硬顶。"
+		})
+		SaeSection:Toggle({
+			Title = "偷蛋安全模式（自动识别该游戏）",
+			Desc = "位于 PlaceId 107778070777162 时默认开启；关掉后允许原来的硬写位置/防回拉",
+			Default = (M.settings.saeSafe ~= false),
+			Callback = function(v)
+				M.settings.saeSafe = v and true or false
+				M.saveProfile()
+				if v and M.uniIsRunning then
+					local m = M.UNI_MODES[M.UniPanel.modeIndex]
+					if m and m ~= "偷蛋步进" and M.saeGuard() then
+						pcall(M.uniStop)
+						task.wait(0.1)
+						pcall(M.uniStart)
+					end
+				end
+			end
+		})
+		SaeSection:Slider({
+			Title = "偷蛋步进速度（×真实移速）",
+			Desc = "按角色真实 WalkSpeed 的倍数走小步（1–3，默认 2），不修改 WalkSpeed 本身",
+			Value = {Min = 1, Max = 3, Default = math.clamp(tonumber(M.settings.saeCap) or 2, 1, 3)},
+			Step = 0.1,
+			Callback = function(v)
+				M.settings.saeCap = math.clamp(tonumber(v) or 2, 1, 3)
+				M.saveProfile()
+			end
+		})
+		SaeSection:Button({
+			Title = "清理 PushBack 本地脚本",
+			Desc = "禁用/删除角色与 PlayerScripts 里名字含 PushBack 的本地脚本（游戏用来把移动推回）",
+			Icon = "trash",
+			Callback = function()
+				local n = 0
+				local lp = M.LocalPlayer
+				local function sweep(root)
+					if not root then return end
+					for _, d in ipairs(root:GetDescendants()) do
+						if d:IsA("LocalScript") and string.find(string.lower(d.Name), "pushback", 1, true) then
+							pcall(function() d.Disabled = true end)
+							pcall(function() d:Destroy() end)
+							n = n + 1
+						end
+					end
+				end
+				sweep(lp and lp.Character)
+				sweep(lp and lp:FindFirstChild("PlayerScripts"))
+				pcall(function() M.WindUI:Notify({Title="偷蛋安全模式", Content="已处理 " .. n .. " 个 PushBack 脚本", Duration=3}) end)
+			end
+		})
 		task.wait()
 		local DemonTab = M.mainWindow:Tab({
 			Title = "恶魔😈",
@@ -26565,6 +26768,16 @@ if windOK then
 		end)
 	end)
 	if M.bootLog then M.bootLog("已用 WindUI 建窗口") end
+	if M.isSaeGame and M.isSaeGame() then
+		task.delay(2, function()
+			if M.shutdown then return end
+			pcall(function()
+				if M.WindUI and M.WindUI.Notify then
+					M.WindUI:Notify({Title = "偷蛋安全模式", Content = (M.settings.saeSafe ~= false) and "已自动启用：禁写位置，飞行统一走「偷蛋步进」" or "安全模式已关闭（可在绕过反作弊页打开）", Duration = 5})
+				end
+			end)
+		end)
+	end
 	if M.settings and M.settings.forceThirdPerson and M.setForceThirdPerson then
 		pcall(M.setForceThirdPerson, true)
 	end
