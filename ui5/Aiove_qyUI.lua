@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.6.5"
+M.VERSION = "2.6.6"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -883,6 +883,151 @@ end
 		end
 		return nil
 	end
+	-- ===== QY 脚本中心：检测服务器执行（与 qy 脚本中心保持一致） =====
+	M.QY_SERVERS = {
+		{ id = "restaurant_tycoon3", name = "餐厅大亨3", desc = "餐厅大亨3 · 专属脚本", placeIds = { 119048529960596 }, gameIds = {}, keywords = { "餐厅大亨", "restaurant tycoon" }, autoRun = false },
+		{ id = "sea_100days", name = "海上100天", desc = "海上100天 · 天数/珍珠数值修改", placeIds = { 70411440483149 }, gameIds = {}, keywords = { "海上100天", "100 days at sea" }, autoRun = false },
+		{ id = "protect_ideas", name = "保护你的想法", desc = "保护你的想法 · 专属脚本", placeIds = { 77900175935766, 109001332046330 }, gameIds = {}, keywords = { "保护你的想法", "protect your idea", "protect ideas" }, autoRun = false },
+		{ id = "fake_egg", name = "伪造鸡蛋", desc = "伪造鸡蛋 · 专属脚本", placeIds = { 97289366402005 }, gameIds = {}, keywords = { "伪造鸡蛋", "fake egg" }, autoRun = false },
+		{ id = "natural_disaster", name = "自然灾害", desc = "自然灾害助手 · 专属脚本", placeIds = { 189707 }, gameIds = {}, keywords = { "自然灾害", "natural disaster" }, autoRun = false },
+		{ id = "anime_arena", name = "动漫竞技场", desc = "动漫竞技场（nico's nextbots 同宇宙，自动执行 ARENA）", placeIds = { 10118559731 }, gameIds = { 3717264063 }, keywords = { "动漫竞技场", "nico's nextbots", "nico nextbots", "下一个机器人" }, autoRun = true },
+		{ id = "duel_grounds", name = "决斗场", desc = "Dueling Grounds 决斗场专用 · 自动执行", placeIds = { 94217045453265, 9051406594 }, gameIds = { 9051406594 }, keywords = { "决斗场", "Dueling Grounds" }, autoRun = true },
+		{ id = "nico_nextbots", name = "nico下一个机器人（手动）", desc = "手动备用 · 自动分流统一走动漫竞技场 ARENA", placeIds = {}, gameIds = {}, keywords = {}, autoRun = false },
+		{ id = "sniper_arena", name = "春水狙击竞技场", desc = "Sniper Arena 春水狙击竞技场专用 · 自动执行", placeIds = { 122446657157717 }, gameIds = { 9534705677 }, keywords = { "狙击竞技场", "Sniper Arena" }, autoRun = true },
+		{ id = "entrenched", name = "春水根深蒂固", desc = "ENTRENCHED 根深蒂固专用 · 自动执行", placeIds = { 3678761576 }, gameIds = { 1281592938 }, keywords = { "根深蒂固", "ENTRENCHED" }, autoRun = true },
+		{ id = "rivals", name = "竞争对手", desc = "RIVALS 竞争对手专用 · 自动执行", placeIds = { 17625359962 }, gameIds = { 6035872082 }, keywords = { "竞争对手", "RIVALS" }, autoRun = true },
+	}
+	M.QyCenter = M.QyCenter or {}
+
+	function M.QyCenter.notify(title, content)
+		pcall(function()
+			if M.WindUI and M.WindUI.Notify then
+				M.WindUI:Notify({ Title = tostring(title), Content = tostring(content), Duration = 5 })
+			end
+		end)
+	end
+
+	function M.QyCenter.gameName()
+		local n = ""
+		pcall(function() n = tostring(game.Name or "") end)
+		if n == "" then
+			pcall(function()
+				local info = M.MarketplaceService:GetProductInfo(game.PlaceId)
+				if type(info) == "table" and type(info.Name) == "string" then n = info.Name end
+			end)
+		end
+		return n
+	end
+
+	function M.QyCenter.resolve(placeId, placeName, gameId)
+		local pid = tonumber(placeId)
+		for _, def in ipairs(M.QY_SERVERS) do
+			for _, v in ipairs(def.placeIds or {}) do
+				if tonumber(v) == pid then return def, "placeId" end
+			end
+		end
+		local gid = tonumber(gameId)
+		if gid then
+			for _, def in ipairs(M.QY_SERVERS) do
+				for _, v in ipairs(def.gameIds or {}) do
+					if tonumber(v) == gid then return def, "gameId" end
+				end
+			end
+		end
+		local lname = string.lower(tostring(placeName or ""))
+		if lname ~= "" then
+			for _, def in ipairs(M.QY_SERVERS) do
+				for _, kw in ipairs(def.keywords or {}) do
+					if type(kw) == "string" and kw ~= "" and string.find(lname, string.lower(kw), 1, true) then
+						return def, "keyword"
+					end
+				end
+			end
+		end
+		return nil, "none"
+	end
+
+	function M.QyCenter.current()
+		local nm = M.QyCenter.gameName()
+		local def, reason = M.QyCenter.resolve(game.PlaceId, nm, game.GameId)
+		return def, reason, nm
+	end
+
+	function M.QyCenter.statusText()
+		local def, reason, nm = M.QyCenter.current()
+		local s = "PlaceId: " .. tostring(game.PlaceId) .. " · GameId: " .. tostring(game.GameId) .. " · 游戏名：" .. tostring(nm or "")
+		if def then
+			s = s .. " · 匹配：" .. tostring(def.name) .. "（依据 " .. tostring(reason) .. "）"
+		else
+			s = s .. " · 匹配：未命中（不在 QY 的 11 个服务器内）"
+		end
+		return s
+	end
+
+	function M.QyCenter.loadCenter()
+		if type(_G.QY_CENTER) == "table" and type(_G.QY_CENTER.run) == "function" then
+			return _G.QY_CENTER
+		end
+		if M.QyCenter._loading then return nil, "正在加载 QY 脚本中心" end
+		M.QyCenter._loading = true
+		local okLoad, err = pcall(function()
+			local code, srcName = M.repoFetch("qy_center.lua", function(b)
+				return type(b) == "string" and #b > 200000
+			end)
+			if not code then error("下载 qy_center.lua 失败（" .. tostring(srcName) .. "）") end
+			local compt = (type(loadstring) == "function" and loadstring) or load
+			local fn, cerr = compt(code, "=AioveQyCenter")
+			if not fn then error("编译失败：" .. tostring(cerr)) end
+			local okRun, rerr = pcall(fn)
+			if not okRun then error("运行失败：" .. tostring(rerr)) end
+		end)
+		M.QyCenter._loading = false
+		if not okLoad then
+			M.QyCenter.notify("QY 脚本中心加载失败", tostring(err))
+			return nil, tostring(err)
+		end
+		if type(_G.QY_CENTER) == "table" then return _G.QY_CENTER end
+		return nil, "QY 脚本中心未就绪"
+	end
+
+	function M.QyCenter.auto()
+		local def, reason = M.QyCenter.current()
+		if not def then return false, "当前服务器不在 QY 的 11 个服务器里" end
+		if type(_G.QY_CENTER) == "table" and type(_G.QY_CENTER.run) == "function" then
+			local key = tostring(def.id) .. "@" .. tostring(game.PlaceId)
+			if type(_G.QY_CENTER_RAN) == "table" and _G.QY_CENTER_RAN[key] then
+				return false, "本服务器已执行过「" .. tostring(def.name) .. "」"
+			end
+		end
+		M.QyCenter.notify("QY 脚本中心", "检测到「" .. tostring(def.name) .. "」（" .. tostring(reason) .. "），正在执行")
+		local c = M.QyCenter.loadCenter()
+		return c ~= nil
+	end
+
+	function M.QyCenter.runId(id)
+		id = tostring(id)
+		local cur = M.QyCenter.current()
+		local pid = tostring(game.PlaceId)
+		_G.QY_CENTER_RAN = type(_G.QY_CENTER_RAN) == "table" and _G.QY_CENTER_RAN or {}
+		if not cur then
+			_G.QY_CENTER_RAN["generic@" .. pid] = true
+		elseif tostring(cur.id) ~= id then
+			_G.QY_CENTER_RAN[tostring(cur.id) .. "@" .. pid] = true
+		end
+		local center = M.QyCenter.loadCenter()
+		if not center then return false end
+		local key = id .. "@" .. pid
+		if _G.QY_CENTER_RAN[key] then
+			M.QyCenter.notify("QY 脚本中心", "「" .. id .. "」已执行过")
+			return true
+		end
+		local ok, r = pcall(function() return center.run(id) end)
+		if not (ok and r) then
+			M.QyCenter.notify("QY 脚本中心", "执行「" .. id .. "」失败")
+		end
+		return ok and r and true or false
+	end
+
 	function M.getRemoteVersion()
 		local body, why = M.repoFetch("Aiove.version", function(b)
 			return type(b) == "string" and b:gsub("%s", "") ~= ""
@@ -13277,6 +13422,7 @@ end
             promptEsp = true, promptEspRange = true, promptClick = true,
             saeSafe = true, saeCap = true, acScanWatch = true,
             deepAdonis = true, deepCore = true, deepVoid = true, deepAFK = true, deepShutdown = true,
+            qyCenterAuto = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -13305,6 +13451,7 @@ end
 	itemSearchOn = false,
 	skipCutscene = false,
 	fovValue = 70,
+	qyCenterAuto = true,
 	startupDing = true,
 	welcomeVoice = true,
 	askMode = false,
@@ -17503,6 +17650,16 @@ function M.startWatchdog()
 				local gui = M.mainWindow and M.mainWindow.Parent
 				alive = gui ~= nil and gui.Parent ~= nil
 			end)
+			if not alive then
+				pcall(function()
+					local pg = M.LocalPlayer and M.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+					if pg and pg:FindFirstChild("qyHubLiquidGlassPro") then alive = true end
+					if not alive and type(gethui) == "function" then
+						local gh = gethui()
+						if gh and gh:FindFirstChild("qyHubLiquidGlassPro") then alive = true end
+					end
+				end)
+			end
 			if not alive and not rebuilt and M.WindUI then
 				rebuilt = true
 				pcall(M.logErr, "看门狗", "主界面消失，重建一次", 1)
@@ -20525,6 +20682,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 17:40", Title = "QY 检测服务器执行", Desc = "接入 QY 脚本中心：按 QY 的 11 个服务器检测并执行对应脚本，支持手动点击与进服自动执行", Image = "server", ImageSize = 24 },
+
     { Time = "01-02 17:09", Title = "界面描边异常诊断", Desc = "加入描边/旋转诊断日志，定位音乐页文字描边与斜框问题", Image = "eye", ImageSize = 24 },
 
     { Time = "01-02 14:02", Title = "统一加载代码（单行 gh-proxy）", Desc = "移除额外多线路加载器，只保留单行加载代码；脚本内部所有网络请求仍走 14 条镜像多源（加速器兼容不变）", Image = "link", ImageSize = 24 },
@@ -24317,6 +24476,60 @@ end
 			Icon = "gamepad-2",
 			Locked = false
 		})
+		local QyCenterSec = OtherTab:Section({
+			Title = "QY 脚本中心（检测服务器执行）",
+			Icon = "server",
+			Opened = true
+		})
+		QyCenterSec:Paragraph({
+			Title = "和 qy 脚本中心一样：检测当前服务器并执行对应脚本",
+			Desc = "匹配顺序：PlaceId → GameId → 关键词。命中 QY 的 11 个服务器时执行对应 qy 专属脚本；未命中不执行通用脚本。"
+		})
+		local QyStatus = QyCenterSec:Paragraph({ Title = "", Desc = "" })
+		function M.QyCenter.refreshStatus()
+			pcall(function()
+				if QyStatus then
+					if QyStatus.SetTitle then QyStatus:SetTitle("当前服务器") end
+					if QyStatus.SetDesc then QyStatus:SetDesc(M.QyCenter.statusText()) end
+				end
+			end)
+		end
+		M.QyCenter.refreshStatus()
+		QyCenterSec:Button({
+			Title = "立即检测并执行",
+			Desc = "匹配当前服务器；命中就执行对应 qy 脚本",
+			Icon = "refresh-cw",
+			Callback = function()
+				local ok, why = M.QyCenter.auto()
+				if not ok then M.QyCenter.notify("QY 脚本中心", tostring(why or "未命中")) end
+				M.QyCenter.refreshStatus()
+			end
+		})
+		QyCenterSec:Toggle({
+			Title = "进服自动检测执行（同 QY）",
+			Desc = "启动后自动匹配并执行对应 qy 脚本；关闭后只能手动点下面的服务器",
+			Default = (M.settings.qyCenterAuto ~= false),
+			Callback = function(v)
+				M.settings.qyCenterAuto = v and true or false
+				pcall(M.saveProfile)
+			end
+		})
+		QyCenterSec:Paragraph({ Title = "QY 的 11 个服务器", Desc = "点哪一行就强制加载并执行那个服务器的 qy 脚本" })
+		for _, qyDef in ipairs(M.QY_SERVERS) do
+			local qyIds = {}
+			for _, v in ipairs(qyDef.placeIds or {}) do table.insert(qyIds, tostring(v)) end
+			local qyGids = {}
+			for _, v in ipairs(qyDef.gameIds or {}) do table.insert(qyGids, tostring(v)) end
+			local qyDesc = tostring(qyDef.desc or "")
+			if #qyIds > 0 then qyDesc = qyDesc .. " · PlaceId " .. table.concat(qyIds, ", ") end
+			if #qyGids > 0 then qyDesc = qyDesc .. " · GameId " .. table.concat(qyGids, ", ") end
+			QyCenterSec:Button({
+				Title = tostring(qyDef.name),
+				Desc = qyDesc .. " · 点击执行",
+				Icon = "play",
+				Callback = function() pcall(function() M.QyCenter.runId(qyDef.id) end) end
+			})
+		end
 		local OtherSection = OtherTab:Section({
 			Title = "其他服务器脚本",
 			Opened = true
@@ -27143,6 +27356,14 @@ function M.startDeferredBoot()
 		M.DeepGuard.afk = (M.settings.deepAFK == true)
 		M.DeepGuard.shutdownGuard = (M.settings.deepShutdown == true)
 		M.DeepGuard.sync()
+	end)
+	pcall(function()
+		if M.QyCenter and M.settings.qyCenterAuto ~= false then
+			task.delay(2, function()
+				if M.shutdown then return end
+				pcall(M.QyCenter.auto)
+			end)
+		end
 	end)
 	M.bootQuiet = false
 end
