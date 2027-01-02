@@ -3669,6 +3669,19 @@ function M.buildQyUI()
 		end
 		_fit()
 		pcall(function()
+			glass.Size = UDim2.fromOffset(_baseW, _baseH)
+			glass:GetPropertyChangedSignal("Size"):Connect(function()
+				local sz = glass.Size
+				if sz.X.Scale == 0 and sz.Y.Scale == 0 and sz.X.Offset > 0 and sz.Y.Offset > 0 then
+					root.Size = UDim2.fromOffset(sz.X.Offset, sz.Y.Offset)
+					_baseW = sz.X.Offset
+					_baseH = sz.Y.Offset
+					_fit()
+					glass.Size = UDim2.fromScale(1, 1)
+				end
+			end)
+		end)
+		pcall(function()
 			local cam = workspace.CurrentCamera
 			if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(_fit) end
 		end)
@@ -3911,6 +3924,7 @@ function M.buildQyUI()
 			pcall(function()
 				if typeof(sz) == "UDim2" then
 					root.Size = sz
+					glass.Size = UDim2.fromScale(1, 1)
 					if sz.X.Offset > 0 then _baseW = sz.X.Offset end
 					if sz.Y.Offset > 0 then _baseH = sz.Y.Offset end
 					_fit()
