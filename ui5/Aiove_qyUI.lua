@@ -11403,6 +11403,13 @@ function M.buildQyUI()
 			ui.ScreenGui = QY.ROOT
 		end
 		QY.WIN.build()
+		pcall(function()
+			local gt = QY.WIN.glass and QY.WIN.glass:FindFirstChild("GlassTex")
+			if gt then
+				local cur = tonumber(M.settings and M.settings.windowTransparency) or 15
+				gt.ImageTransparency = math.clamp(0.5 + (cur / 100) * 0.45, 0.5, 0.97)
+			end
+		end)
 		pcall(function() QY.ISLAND.build() end)
 		pcall(function() QY.HUD.build() end)
 		pcall(function() if QY.ISLAND.root then QY.ISLAND.root.Visible = false end end)
@@ -11994,6 +12001,9 @@ function M.buildQyUI()
 					local gt = QY.WIN.glass:FindFirstChild("GlassTex")
 					if gt then
 						gt.Image = tostring(uri or "")
+						-- 背景图压淡，保证文字可读（脚本的 0~1 指“透明度”，0=最实）
+						local cur = tonumber(M.settings and M.settings.windowTransparency) or 15
+						gt.ImageTransparency = math.clamp(0.5 + (cur / 100) * 0.45, 0.5, 0.97)
 					end
 				end
 			end)
@@ -12002,7 +12012,10 @@ function M.buildQyUI()
 			pcall(function()
 				if QY.WIN.glass then
 					local gt = QY.WIN.glass:FindFirstChild("GlassTex")
-					if gt then gt.ImageTransparency = math.clamp(tonumber(v) or 0, 0, 1) end
+					if gt then
+						local t = math.clamp(tonumber(v) or 0, 0, 1)
+						gt.ImageTransparency = math.clamp(0.5 + t * 0.45, 0.5, 0.97)
+					end
 				end
 			end)
 		end
