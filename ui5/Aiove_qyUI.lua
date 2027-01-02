@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.6"
+M.VERSION = "2.5.7"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8170,7 +8170,7 @@ QY.COMP.button = function(parent, opts)
 
 	local label = QY.UTIL.nw("TextLabel", {
 		Position = UDim2.fromOffset(opts.glyph and 46 or 16, opts.desc and 6 or 0),
-		Size = UDim2.new(1, -110, opts.desc and 18 or height, 0),
+		Size = UDim2.new(1, -110, 0, opts.desc and 18 or height),
 		BackgroundTransparency = 1,
 		Text = opts.text or "按钮",
 		TextColor3 = primary and Color3.fromRGB(8, 16, 26) or Color3.fromRGB(240, 248, 255),
@@ -11831,7 +11831,7 @@ function M.buildQyUI()
 			local label = QY.UTIL.nw("TextLabel", {
 				Name = "Label",
 				Position = UDim2.fromOffset(46, cfg.Desc and 8 or 0),
-				Size = UDim2.new(1, -110, cfg.Desc and 20 or height, 0),
+				Size = UDim2.new(1, -110, 0, cfg.Desc and 20 or height),
 				BackgroundTransparency = 1,
 				Text = tostring(cfg.Title or ""),
 				TextColor3 = Color3.fromRGB(240, 248, 255),
@@ -14716,45 +14716,82 @@ local function vimTap(x, y)
 	pcall(function() if type(mouse1click) == "function" then mouse1click(x, y) end end)
 	return false
 end
-M.FullBright = { on = false, saved = nil, conn = nil }
+M.FullBright = { on = false, saved = nil, conn = nil, hooked = false, keys = {
+	Ambient = true, OutdoorAmbient = true, Brightness = true, ExposureCompensation = true,
+	ClockTime = true, TimeOfDay = true, GlobalShadows = true, FogStart = true, FogEnd = true,
+	FogColor = true, EnvironmentDiffuseScale = true, EnvironmentSpecularScale = true,
+} }
+M.FullBright.apply = function()
+	local L = game:GetService("Lighting")
+	M.FullBright.bypass = true
+	pcall(function()
+		L.Ambient = Color3.fromRGB(220, 240, 220)
+		L.OutdoorAmbient = Color3.fromRGB(220, 240, 220)
+		L.Brightness = 3
+		L.ExposureCompensation = 1.5
+		L.GlobalShadows = false
+		L.FogStart = 0
+		L.FogEnd = 100000
+		L.TimeOfDay = "14:00:00"
+		L.EnvironmentDiffuseScale = 1
+		L.EnvironmentSpecularScale = 1
+	end)
+	local cc = L:FindFirstChild("AioveFullBrightCC")
+	if not cc then
+		cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "AioveFullBrightCC"
+		cc.Brightness = 0.12
+		cc.Contrast = 0.05
+		cc.Saturation = 0.08
+		cc.Parent = L
+	end
+	for _, ch in ipairs(L:GetChildren()) do
+		if ch:IsA("ColorCorrectionEffect") and ch.Name ~= "AioveFullBrightCC" then
+			pcall(function()
+				if ch.Brightness < 0 then ch.Brightness = 0.15 end
+				if ch.Contrast > 0.1 then ch.Contrast = 0.05 end
+			end)
+		end
+	end
+	M.FullBright.bypass = false
+end
+M.FullBright.installHook = function()
+	if M.FullBright.hooked then return true end
+	local L = game:GetService("Lighting")
+	local ok = pcall(function()
+		local mt = getrawmetatable(game)
+		local old = mt.__newindex
+		setreadonly(mt, false)
+		mt.__newindex = function(self, k, v)
+			if M.FullBright.on and not M.FullBright.bypass and self == L and M.FullBright.keys[k] then
+				return
+			end
+			return old(self, k, v)
+		end
+		setreadonly(mt, true)
+	end)
+	M.FullBright.hooked = ok and true or false
+	return M.FullBright.hooked
+end
 function M.fullBrightSet(on)
 	local L = game:GetService("Lighting")
 	if on then
 		if not M.FullBright.saved then
 			local saved = {}
-			for _, k in ipairs({"Ambient","OutdoorAmbient","Brightness","ExposureCompensation","ClockTime","TimeOfDay","GlobalShadows","FogStart","FogEnd","FogColor","EnvironmentDiffuseScale","EnvironmentSpecularScale"}) do
+			for k in pairs(M.FullBright.keys) do
 				pcall(function() saved[k] = L[k] end)
 			end
 			M.FullBright.saved = saved
 		end
 		M.FullBright.on = true
-		local function apply()
-			pcall(function()
-				L.Ambient = Color3.fromRGB(220, 240, 220)
-				L.OutdoorAmbient = Color3.fromRGB(220, 240, 220)
-				L.Brightness = 3
-				L.ExposureCompensation = 1.5
-				L.GlobalShadows = false
-				L.FogStart = 0
-				L.FogEnd = 100000
-				L.TimeOfDay = "14:00:00"
-				L.EnvironmentDiffuseScale = 1
-				L.EnvironmentSpecularScale = 1
-			end)
-			local cc = L:FindFirstChild("AioveFullBrightCC")
-			if not cc then
-				cc = Instance.new("ColorCorrectionEffect")
-				cc.Name = "AioveFullBrightCC"
-				cc.Brightness = 0.12
-				cc.Contrast = 0.05
-				cc.Saturation = 0.08
-				cc.Parent = L
-			end
-		end
-		apply()
+		pcall(M.FullBright.installHook)
+		pcall(M.FullBright.apply)
 		if not M.FullBright.conn then
 			M.FullBright.conn = task.spawn(function()
-				while M.FullBright.on do task.wait(1); if M.FullBright.on then apply() end end
+				while M.FullBright.on do
+					pcall(M.FullBright.apply)
+					task.wait(M.FullBright.hooked and 0.4 or 0.06)
+				end
 				M.FullBright.conn = nil
 			end)
 		end
@@ -19645,6 +19682,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 09:34", Title = "修复文字不显示 + 全亮夜视防闪烁", Desc = "修好按钮标题尺寸 bug（此前标题被算成 20 倍高度、文字飘到屏幕外看不到）；全亮夜视加 Lighting 写拦截与更快重刷，黑暗场景不再黑白闪烁", Image = "eye", ImageSize = 24 },
+
     { Time = "01-02 09:12", Title = "静默自瞄加强", Desc = "静默自瞄改用独立搜索（独立范围 300 像素、按屏幕中心最近）、加移动预判、加 ViewportPointToRay 与 Raycast/FindPartOnRay 射线拦截；新增 静默范围/静默预判/拦截全程射线 三个开关", Image = "crosshair", ImageSize = 24 },
 
     { Time = "01-02 08:45", Title = "关闭脚本彻底收尾 + UI自检", Desc = "关闭脚本时停音乐、销毁 QY 根界面与在线人数悬浮窗、保存配置；新增 UI 自检日志排查文字不显示", Image = "check", ImageSize = 24 },
@@ -22596,7 +22635,7 @@ local announcements = {
 		})
 		Visual:Toggle({
 			Title = "全亮夜视",
-			Desc = "提亮环境光/取消阴影/拉远雾，夜图也看得清",
+			Desc = "提亮环境光/取消阴影/拉远雾，夜图也看得清；会拦截游戏把场景改回黑暗（防止黑白闪烁）",
 			Default = M.settings and M.settings.fullBright and true or false,
 			Callback = function(v)
 				M.settings.fullBright = v and true or false
