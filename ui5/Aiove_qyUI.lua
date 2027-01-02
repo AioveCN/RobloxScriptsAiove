@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.6.2"
+M.VERSION = "2.6.3"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -745,22 +745,152 @@ end
 			end
 		end)
 	end
-	function M.getRemoteVersion()
-		local urls = {
-			"https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version?t=" .. tostring(os.time()),
-			"https://cdn.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.version",
-			"https://gh-proxy.com/https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.version",
+	-- ===== 多源网络兼容（加速器/镜像环境专用） =====
+	M.REPO = M.REPO or { owner = "AioveCN", name = "RobloxScriptsAiove", branch = "main" }
+	M.__mirrorMemo = M.__mirrorMemo or {}
+	M.RAW_PROXY_PREFIXES = {
+		"https://gh-proxy.com/",
+		"https://ghproxy.net/",
+		"https://ghfast.top/",
+		"https://github.moeyy.xyz/",
+		"https://gh.llkk.cc/",
+		"https://gh-proxy.org/",
+		"https://mirror.ghproxy.com/",
+	}
+	function M.httpGetAny(url)
+		local ok, res = pcall(function() return game:HttpGet(url) end)
+		if ok and type(res) == "string" and #res > 0 then return res end
+		local reqs = {}
+		if type(syn) == "table" and type(syn.request) == "function" then
+			table.insert(reqs, function(o) return syn.request(o) end)
+		end
+		if type(http) == "table" and type(http.request) == "function" then
+			table.insert(reqs, function(o) return http.request(o) end)
+		end
+		if type(http_request) == "function" then table.insert(reqs, http_request) end
+		if type(request) == "function" then table.insert(reqs, request) end
+		for _, fn in ipairs(reqs) do
+			local ok2, r = pcall(fn, { Url = url, Method = "GET" })
+			if ok2 then
+				local body = nil
+				if type(r) == "table" then body = r.Body or r.body
+				elseif type(r) == "string" then body = r end
+				if type(body) == "string" and #body > 0 then return body end
+			end
+		end
+		return nil
+	end
+	function M.repoPaths(rel)
+		local o, n, b = M.REPO.owner, M.REPO.name, M.REPO.branch
+		local base = o .. "/" .. n .. "/" .. b .. "/" .. rel
+		local raw = "https://raw.githubusercontent.com/" .. base
+		local jsd = "gh/" .. o .. "/" .. n .. "@" .. b .. "/" .. rel
+		local t = tostring(os.time())
+		local list = {
+			{ "gh-proxy", "https://gh-proxy.com/" .. raw },
+			{ "ghproxy-net", "https://ghproxy.net/" .. raw },
+			{ "ghfast", "https://ghfast.top/" .. raw },
+			{ "moeyy", "https://github.moeyy.xyz/" .. raw },
+			{ "llkk", "https://gh.llkk.cc/" .. raw },
+			{ "merlin", "https://gh-proxy.org/" .. raw },
+			{ "mirror-ghproxy", "https://mirror.ghproxy.com/" .. raw },
+			{ "jsd-testingcf", "https://testingcf.jsdelivr.net/" .. jsd },
+			{ "jsd-gcore", "https://gcore.jsdelivr.net/" .. jsd },
+			{ "jsd-cdn", "https://cdn.jsdelivr.net/" .. jsd },
+			{ "jsd-fastly", "https://fastly.jsdelivr.net/" .. jsd },
+			{ "raw", raw .. "?t=" .. t },
+			{ "gitmirror", "https://raw.gitmirror.com/" .. base },
+			{ "statically", "https://cdn.statically.io/gh/" .. o .. "/" .. n .. "/" .. b .. "/" .. rel },
 		}
-		local lastWhy = "网络不通"
-		for _, u in ipairs(urls) do
-			local ok, body = pcall(function() return game:HttpGet(u) end)
-			if ok and type(body) == "string" and body:gsub("%s", "") ~= "" then
-				local v = body:match("%d+%.%d+%.%d+") or body:match("[%d%.]+")
-				if v and v ~= "" then return v end
-				lastWhy = "线上版本文件格式异常（内容：" .. body:sub(1, 24) .. "）"
+		local good = M.__mirrorMemo[rel]
+		if good then
+			for i, e in ipairs(list) do
+				if e[1] == good and i > 1 then
+					table.remove(list, i)
+					table.insert(list, 1, e)
+					break
+				end
+			end
+		end
+		return list
+	end
+	function M.repoFetch(rel, accept)
+		accept = accept or function(b) return type(b) == "string" and #b > 0 end
+		local lastWhy = "所有线路都不通（加速器拦截/网络受限）"
+		for _, e in ipairs(M.repoPaths(rel)) do
+			local body = M.httpGetAny(e[2])
+			if body and accept(body) then
+				M.__mirrorMemo[rel] = e[1]
+				return body, e[1]
+			end
+			if body then
+				lastWhy = "内容异常（" .. e[1] .. " 返回 " .. tostring(#body) .. " 字节）"
 			end
 		end
 		return nil, lastWhy
+	end
+	function M.repoUrl(rel)
+		-- 给需要 URL 的地方（背景图等）返回最优线路
+		local paths = M.repoPaths(rel)
+		return paths[1][2]
+	end
+	function M.compatRewriteRawUrls(code)
+		if type(code) ~= "string" then return code end
+		if not code:find("raw.githubusercontent.com", 1, true) then return code end
+		local prefix = M.__rawProxy
+		if prefix == nil then
+			local map = {
+				["gh-proxy"] = "https://gh-proxy.com/",
+				["ghproxy-net"] = "https://ghproxy.net/",
+				["ghfast"] = "https://ghfast.top/",
+				["moeyy"] = "https://github.moeyy.xyz/",
+				["llkk"] = "https://gh.llkk.cc/",
+				["merlin"] = "https://gh-proxy.org/",
+				["mirror-ghproxy"] = "https://mirror.ghproxy.com/",
+				["raw"] = "",
+			}
+			local cands = {}
+			local good = M.__mirrorMemo["Aiove.version"]
+			if good and map[good] then table.insert(cands, map[good]) end
+			for _, p2 in ipairs(M.RAW_PROXY_PREFIXES) do table.insert(cands, p2) end
+			table.insert(cands, "")
+			prefix = ""
+			local probe = "https://raw.githubusercontent.com/" .. M.REPO.owner .. "/" .. M.REPO.name .. "/" .. M.REPO.branch .. "/Aiove.version"
+			for _, p2 in ipairs(cands) do
+				local ok = M.httpGetAny(p2 .. probe)
+				if type(ok) == "string" and #ok > 0 then prefix = p2 break end
+			end
+			M.__rawProxy = prefix
+		end
+		if prefix == "" then return code end
+		local out = code:gsub("(https://raw%.githubusercontent%.com/[%w%._%-/%%?=&~:]+)", function(u)
+			return prefix .. u
+		end)
+		out = out:gsub("(https://gist%.githubusercontent%.com/[%w%._%-/%%?=&~:]+)", function(u)
+			return prefix .. u
+		end)
+		return out
+	end
+	function M.bgFetch(index)
+		local item = M.BG_LIST and M.BG_LIST[index]
+		if not item then return nil end
+		for _, e in ipairs(M.repoPaths(item.file)) do
+			local body = M.httpGetAny(e[2])
+			if type(body) == "string" and #body >= 1000 then
+				M.__mirrorMemo[item.file] = e[1]
+				return body
+			end
+		end
+		return nil
+	end
+	function M.getRemoteVersion()
+		local body, why = M.repoFetch("Aiove.version", function(b)
+			return type(b) == "string" and b:gsub("%s", "") ~= ""
+		end)
+		if not body then return nil, why end
+		local v = body:match("%d+%.%d+%.%d+") or body:match("[%d%.]+")
+		if v and v ~= "" then return v end
+		return nil, "线上版本文件格式异常（内容：" .. body:sub(1, 24) .. "）"
 	end
 
 	function M.versionCompare(a, b)
@@ -842,18 +972,11 @@ function M.checkUpdate()
 		return ok and isAuthor == true
 	end
 	function M.fetchLatestScript()
-		local urls = {
-			"https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.lua?t=" .. tostring(os.time()),
-			"https://cdn.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
-			"https://gh-proxy.com/https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.lua",
-		}
-		local lastWhy = "网络不通"
-		for _, u in ipairs(urls) do
-			local ok, body = pcall(function() return game:HttpGet(u) end)
-			if ok and type(body) == "string" and #body > 1000 then return body end
-			if ok and type(body) == "string" then lastWhy = "内容异常（长度 " .. tostring(#body) .. "）" end
-		end
-		return nil, lastWhy
+		local body, why = M.repoFetch("Aiove.lua", function(b)
+			return type(b) == "string" and #b > 1000
+		end)
+		if not body then return nil, why end
+		return body
 	end
 	function M.authorAutoUpdate()
 		if not (M.AuthorAutoUpdate.enabled and M.settings and M.settings.authorAutoUpdate ~= false) then return end
@@ -2033,8 +2156,8 @@ end
 function M.serverHop()
 	pcall(function()
 		local url = string.format("https://games.roblox.com/v1/games/%d/servers/Public?limit=100&sortOrder=Asc", game.PlaceId)
-		local ok, raw = pcall(function() return game:HttpGet(url, true) end)
-		if not ok or type(raw) ~= "string" or raw == "" then
+		local raw = M.httpGetAny(url)
+		if type(raw) ~= "string" or raw == "" then
 			if M.WindUI then pcall(function() M.WindUI:Notify({ Title = "服务器跳数", Content = "获取服务器列表失败", Duration = 3 }) end) end
 			return
 		end
@@ -20347,6 +20470,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 12:39", Title = "多源网络兼容（加速器环境）", Desc = "版本检查/自动更新/BG/外部脚本/模块加载全部走 14 条镜像线路并记住可用源，新增多线路加载器", Image = "wifi", ImageSize = 24 },
+
     { Time = "01-02 12:29", Title = "老外防封套件", Desc = "移植 Adonis Bypass / Anti CoreGui / Anti Void / Anti AFK / Shutdown 拦截", Image = "shield", ImageSize = 24 },
 
     { Time = "01-02 12:17", Title = "防回拉强化 + 反作弊扫描器", Desc = "防回拉改为分步回写不再放弃，新增本服反作弊扫描与一键绕过", Image = "shield", ImageSize = 24 },
@@ -21335,6 +21460,19 @@ local announcements = {
 			source = result
 			loadedFrom = "GitHub"
 		else
+			if type(M.repoPaths) == "function" then
+				for _, e in ipairs(M.repoPaths(fileName)) do
+					local body = M.httpGetAny(e[2])
+					if type(body) == "string" and body ~= "" then
+						source = body
+						loadedFrom = "镜像 " .. e[1]
+						M.__mirrorMemo[fileName] = e[1]
+						break
+					end
+				end
+			end
+		end
+		if type(source) ~= "string" or source == "" then
 			if type(readfile) == "function" then
 				local path = MODULE_DIR .. fileName
 				local okRead, localSource = pcall(readfile, path)
@@ -22147,10 +22285,8 @@ local announcements = {
 			if isfile and isfile(fname) then got = true end
 		end)
 		if not got then
-			local ok, body = pcall(function()
-				return game:HttpGet(M.backgroundImages[index])
-			end)
-			if not ok or type(body) ~= "string" or #body < 1000 then return nil end
+			local body = M.bgFetch(index)
+			if type(body) ~= "string" or #body < 1000 then return nil end
 			pcall(function() writefile(fname, body) end)
 		end
 		local uri
@@ -22295,12 +22431,12 @@ local announcements = {
 		local haveFile = false
 		pcall(function() haveFile = isfile and isfile(fname) or false end)
 		if not haveFile then
-			local ok, body = pcall(function() return game:HttpGet(M.backgroundImages[index]) end)
-			if ok and type(body) == "string" then
+			local body = M.bgFetch(index)
+			if type(body) == "string" and #body >= 1000 then
 				table.insert(lines, "2 下载：" .. #body .. " 字节")
 				pcall(function() writefile(fname, body) end)
 			else
-				table.insert(lines, "2 下载失败：" .. tostring(body))
+				table.insert(lines, "2 下载失败：所有镜像线路均不可用")
 			end
 		else
 			table.insert(lines, "2 本地已有缓存")
