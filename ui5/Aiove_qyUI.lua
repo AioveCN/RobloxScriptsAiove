@@ -2559,1562 +2559,9500 @@ end
 	return nil
 end
 
+-- ★ QY UI 5.0 核心（local QY 作用域）
+do
+--[[
+================================================================================
+    qy HUB  ·  Liquid Glass Pro  ·  Rotation Edition
+    Version   : 2.0 Pro
+    Author    : qy
+    Type      : 纯 UI（客户端脚本 / 注入器执行）
+    Loader    : Delta / Fluxus / Codex / 任何支持 Instance 与 TweenService 的执行器
+--------------------------------------------------------------------------------
+    本文件为单文件完整脚本：
+        · 无外部模块依赖
+        · 无 require / loadstring 远程拉取
+        · 全部 UI 由 Instance 动态构建
+        · 全动画走统一 Ticker（单 RenderStepped，低占用）
+        · 存档走 writefile / readfile（缺失时自动降级为内存存档）
+--------------------------------------------------------------------------------
+    结构索引：
+        [01] 服务与根表          [02] 配置与主题
+        [03] 工具函数库          [04] 动画中枢
+        [05] 存档系统            [06] 背景层
+        [07] 加载页（Loading）   [08] 通知系统
+        [09] 对话框系统          [10] 灵动岛
+        [11] 旋转过场            [12] 主窗口玻璃层
+        [13] 标题栏 / 侧边栏     [14] 组件工厂
+        [15] 页面：通用          [16] 页面：脚本
+        [17] 页面：音乐          [18] 页面：关于 / 服务器
+        [16-C] 功能内核（飞行/速度/跳跃/穿墙/全亮/反挂机/透视/高亮/自瞄/传送）
+        [19] 页面：设置 / 主题   [20] 启动序列
+================================================================================
+]]
+
 --================================================================================
--- Aiove HUB · qy UI (Liquid Glass Pro) 外观 · WindUI 兼容适配层（测试版）
--- 仅替换界面渲染，业务功能沿用原脚本
+-- [01] 服务与根表
 --================================================================================
-function M.buildQyUI()
-	local Players = game:GetService("Players")
-	local TweenService = game:GetService("TweenService")
-	local UserInputService = game:GetService("UserInputService")
 
-	local TEXT = Color3.fromRGB(238, 245, 255)
-	local DIM = Color3.fromRGB(160, 176, 206)
-	local FAINT = Color3.fromRGB(118, 132, 160)
-	local WHITE = Color3.fromRGB(255, 255, 255)
-	local DARK = Color3.fromRGB(12, 17, 32)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local GuiService = game:GetService("GuiService")
+local ContentProvider = game:GetService("ContentProvider")
 
-	local ACCENTS = {
-		aurora  = { main = Color3.fromRGB(110, 243, 255), deep = Color3.fromRGB(31, 168, 214), soft = Color3.fromRGB(182, 250, 255) },
-		nebula  = { main = Color3.fromRGB(139, 92, 255),  deep = Color3.fromRGB(75, 43, 199),  soft = Color3.fromRGB(199, 176, 255) },
-		magma   = { main = Color3.fromRGB(255, 199, 92),  deep = Color3.fromRGB(196, 134, 27), soft = Color3.fromRGB(255, 230, 181) },
-		matrix  = { main = Color3.fromRGB(155, 255, 110), deep = Color3.fromRGB(79, 163, 36),  soft = Color3.fromRGB(214, 255, 192) },
-		sakura  = { main = Color3.fromRGB(255, 139, 167), deep = Color3.fromRGB(196, 70, 95),  soft = Color3.fromRGB(255, 211, 220) },
-		glacier = { main = Color3.fromRGB(191, 233, 255), deep = Color3.fromRGB(94, 156, 196), soft = Color3.fromRGB(234, 248, 255) },
-		mono    = { main = Color3.fromRGB(255, 255, 255), deep = Color3.fromRGB(136, 146, 168), soft = Color3.fromRGB(232, 238, 248) },
-	}
-	local THEME_ALIAS = {
-		Dark = "aurora", Light = "glacier", White = "mono", Default = "aurora",
-		Aurora = "aurora", Nebula = "nebula", Magma = "magma", Matrix = "matrix",
-		Sakura = "sakura", Glacier = "glacier", Mono = "mono",
-		aurora = "aurora", nebula = "nebula", magma = "magma", matrix = "matrix",
-		sakura = "sakura", glacier = "glacier", mono = "mono",
-	}
-	local accent = ACCENTS.aurora
-	local activeGui = nil
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-	local THEMES = {}
-	for _, nm in ipairs({ "Dark", "Light", "Aurora", "Nebula", "Magma", "Matrix", "Sakura", "Glacier", "Mono" }) do
-		THEMES[nm] = { Text = TEXT, Placeholder = DIM, Button = ACCENTS[THEME_ALIAS[nm] or "aurora"].main, TabTitle = TEXT }
+local QY = {}
+
+QY.CONFIG = {
+	PURE_UI = true,
+	VERSION = "2.0 Pro",
+	BUILD = "ROTATION EDITION",
+}
+
+QY.CFG = {}
+QY.THEME = {}
+QY.STATE = {}
+QY.UTIL = {}
+QY.ANIM = {}
+QY.STORE = {}
+QY.LAYERS = {}
+QY.NOTIFY = {}
+QY.DIALOG = {}
+QY.ISLAND = {}
+QY.TRANS = {}
+QY.WIN = {}
+QY.COMP = {}
+QY.PAGE = {}
+QY.LOADER = {}
+QY.BOOT = {}
+QY.AUDIO = {}
+QY.PERF = {}
+QY.HUD = {}
+QY.FX = {}
+QY.MUSIC = {}
+QY.UI = {}
+
+QY.TICKERS = {}
+QY.DESTROYED = false
+
+--================================================================================
+-- [02] 配置与主题
+--================================================================================
+
+QY.CFG.VERSION = "2.0 Pro"
+QY.CFG.BUILD = "2027.01.01"
+QY.CFG.AUTHOR = "qy"
+QY.CFG.TITLE = "qy脚本"
+QY.CFG.SUBTITLE = "Liquid Glass Pro"
+QY.CFG.ROOT_NAME = "qyHubLiquidGlassPro"
+QY.CFG.SAVE_FILE = "qy_hub_pro_config.json"
+QY.CFG.SAVE_DIR = "qy_hub/"
+QY.CFG.SAVE_PATH = "qy_hub/qy_hub_pro_config.json"
+
+QY.CFG.BG_IMAGE_MAIN = "rbxassetid://116211389465318"
+QY.CFG.BG_IMAGE_ALT = "rbxassetid://75451203362734"
+QY.CFG.ICON_SPARK = "rbxassetid://75451203362734"
+
+QY.CFG.ISLAND_TEXT = "qy脚本"
+QY.CFG.ISLAND_SUB = "HUB ONLINE"
+
+QY.CFG.WINDOW_W = 720
+QY.CFG.WINDOW_H = 460
+QY.CFG.WINDOW_MIN_W = 540
+QY.CFG.WINDOW_MIN_H = 380
+QY.CFG.WINDOW_MAX_W = 980
+QY.CFG.WINDOW_MAX_H = 660
+
+QY.CFG.SIDEBAR_W = 196
+QY.CFG.HEADER_H = 64
+QY.CFG.FOOTER_H = 34
+QY.CFG.RADIUS = 26
+QY.CFG.RADIUS_SM = 14
+
+QY.CFG.TWEEN_FAST = 0.16
+QY.CFG.TWEEN_NORM = 0.26
+QY.CFG.TWEEN_SLOW = 0.42
+QY.CFG.TWEEN_LOADER = 0.5
+
+QY.CFG.NOTIFY_LIFE = 3.2
+QY.CFG.NOTIFY_WIDTH = 268
+QY.CFG.NOTIFY_HEIGHT = 62
+QY.CFG.NOTIFY_MAX = 4
+
+QY.CFG.LOADER_FADE = 0.9
+QY.CFG.LOADER_MIN_TIME = 3.4
+
+QY.CFG.TIPS = {
+	"提示：长按灵动岛可以拖动到任意位置",
+	"提示：点击灵动岛任意位置即可旋转展开",
+	"提示：标题栏可拖动，右下角可缩放",
+	"提示：设置页可以切换七套主题配色",
+	"提示：所有开关状态会自动存档到本地",
+	"提示：音乐页支持直接粘贴 SoundId 播放",
+	"提示：按 F2 可以快速收起 / 展开面板",
+	"提示：服务器页可以一键跳到人少的频道",
+}
+
+QY.CFG.BOOT_LINES = {
+	{ "core.init",           "初始化核心运行时" },
+	{ "services.bind",       "绑定 Roblox 服务" },
+	{ "theme.mount",         "挂载 Liquid Glass 主题" },
+	{ "anim.ticker",         "启动统一动画中枢" },
+	{ "store.load",          "读取本地配置存档" },
+	{ "assets.preload",      "预载视觉资源" },
+	{ "component.registry",  "注册组件工厂" },
+	{ "pages.build",         "构建功能页面" },
+	{ "island.mount",        "挂载灵动岛" },
+	{ "transition.warmup",   "预热旋转过场" },
+	{ "ready",               "系统就绪" },
+}
+
+QY.CFG.FEATURES = {
+	{ name = "界面显示",     desc = "控制整个面板的显示状态",   key = "uiVisible",    default = true  },
+	{ name = "背景模糊",     desc = "启用毛玻璃模糊叠加层",     key = "bgBlur",       default = true  },
+	{ name = "音效提示",     desc = "操作时播放轻量提示音",     key = "sfx",          default = false },
+	{ name = "自动保存",     desc = "修改设置后立即写入存档",   key = "autoSave",     default = true  },
+	{ name = "流畅动画",     desc = "关闭可提升低端机帧率",     key = "smoothAnim",   default = true  },
+	{ name = "灵动岛常驻",   desc = "收起后仍显示灵动岛",       key = "islandAlways", default = true  },
+}
+
+QY.CFG.FLY_SPEED = 140
+
+QY.CFG.SCRIPT_FEATURES = {
+	{ name = "飞行模式",   desc = "方向键控制 · 空格上升 / Shift 下降", key = "fly",        default = false },
+	{ name = "速度提升",   desc = "锁定走速，防游戏回退",              key = "speed",      default = false },
+	{ name = "高跳",       desc = "跳跃力按参数放大",                  key = "jump",       default = false },
+	{ name = "无限跳",     desc = "空中可反复起跳",                    key = "infJump",    default = false },
+	{ name = "穿墙模式",   desc = "关闭碰撞，穿过墙体",                key = "noclip",     default = false },
+	{ name = "全亮视野",   desc = "提亮场景并关闭阴影雾效",            key = "fullbright", default = false },
+	{ name = "反挂机",     desc = "检测挂机状态并自动保持活跃",        key = "antiAfk",    default = false  },
+	{ name = "ESP 透视",   desc = "方框 / 名字 / 距离 / 血条",         key = "esp",        default = false },
+	{ name = "玩家高亮",   desc = "AlwaysOnTop 描边发色",              key = "highlight",  default = false },
+	{ name = "自瞄锁定",   desc = "锁定视野范围内最近目标",            key = "aimbot",     default = false },
+}
+
+QY.CFG.MENU = {
+	{ key = "general",  name = "通用功能", glyph = "◈", accent = "cyan"    },
+	{ key = "music",    name = "音乐播放", glyph = "♫", accent = "magenta" },
+	{ key = "about",    name = "关于/服务器", glyph = "◎", accent = "lime" },
+	{ key = "settings", name = "设置 / 主题", glyph = "⚙", accent = "amber" },
+}
+
+QY.THEME.FONT_HEAD = Enum.Font.GothamBlack
+QY.THEME.FONT_BODY = Enum.Font.GothamMedium
+QY.THEME.FONT_BOLD = Enum.Font.GothamBold
+QY.THEME.FONT_MONO = Enum.Font.Code
+QY.THEME.FONT_SOFT = Enum.Font.Gotham
+
+QY.THEME.C = {
+	ink        = Color3.fromHex("#05070F"),
+	inkSoft    = Color3.fromHex("#0A0F1E"),
+	inkCard    = Color3.fromHex("#111A2E"),
+	glass      = Color3.fromHex("#FFFFFF"),
+	text       = Color3.fromHex("#FFFFFF"),
+	textDim    = Color3.fromHex("#A8B6D4"),
+	textFaint  = Color3.fromHex("#6B7A99"),
+	cyan       = Color3.fromHex("#6EF3FF"),
+	cyanDeep   = Color3.fromHex("#1FA8D6"),
+	violet     = Color3.fromHex("#8B5CFF"),
+	violetDeep = Color3.fromHex("#4B2BC7"),
+	magenta    = Color3.fromHex("#FF5CD9"),
+	lime       = Color3.fromHex("#9BFF6E"),
+	amber      = Color3.fromHex("#FFC75C"),
+	danger     = Color3.fromHex("#FF5F73"),
+	white      = Color3.fromHex("#FFFFFF"),
+	black      = Color3.fromHex("#000000"),
+}
+
+QY.THEME.ACCENTS = {
+	cyan    = { main = Color3.fromHex("#6EF3FF"), deep = Color3.fromHex("#1FA8D6"), soft = Color3.fromHex("#B6FAFF") },
+	violet  = { main = Color3.fromHex("#8B5CFF"), deep = Color3.fromHex("#4B2BC7"), soft = Color3.fromHex("#C7B0FF") },
+	magenta = { main = Color3.fromHex("#FF5CD9"), deep = Color3.fromHex("#B0218F"), soft = Color3.fromHex("#FFB5EE") },
+	lime    = { main = Color3.fromHex("#9BFF6E"), deep = Color3.fromHex("#4FA324"), soft = Color3.fromHex("#D6FFC0") },
+	amber   = { main = Color3.fromHex("#FFC75C"), deep = Color3.fromHex("#C4861B"), soft = Color3.fromHex("#FFE6B5") },
+	ice     = { main = Color3.fromHex("#BFE9FF"), deep = Color3.fromHex("#5E9CC4"), soft = Color3.fromHex("#EAF8FF") },
+	rose    = { main = Color3.fromHex("#FF8BA7"), deep = Color3.fromHex("#C4465F"), soft = Color3.fromHex("#FFD3DC") },
+	white   = { main = Color3.fromHex("#FFFFFF"), deep = Color3.fromHex("#8892A8"), soft = Color3.fromHex("#E8EEF8") },
+}
+
+QY.THEME.PRESETS = {
+	{ key = "aurora",  name = "极光青",   a = "cyan",    b = "violet",  bg = Color3.fromHex("#05070F") },
+	{ key = "nebula",  name = "星云紫",   a = "violet",  b = "magenta", bg = Color3.fromHex("#080611") },
+	{ key = "magma",   name = "熔岩橙",   a = "amber",   b = "rose",    bg = Color3.fromHex("#0D0705") },
+	{ key = "matrix",  name = "矩阵绿",   a = "lime",    b = "cyan",    bg = Color3.fromHex("#03090A") },
+	{ key = "sakura",  name = "樱雾粉",   a = "rose",    b = "magenta", bg = Color3.fromHex("#0C0608") },
+	{ key = "glacier", name = "冰川蓝",   a = "ice",     b = "cyan",    bg = Color3.fromHex("#050A12") },
+	{ key = "mono",    name = "极简白",   a = "white",   b = "ice",     bg = Color3.fromHex("#06070A") },
+}
+
+QY.THEME.TEXT_SCALE = 1.34
+
+function QY.THEME.TX(n)
+	return math.floor((n or 12) * QY.THEME.TEXT_SCALE + 0.5)
+end
+
+QY.THEME.SIZES = {
+	textTitle   = 21,
+	textHeader  = 17,
+	textSection = 15,
+	textBody    = 14,
+	textSmall   = 13,
+	textTiny    = 12,
+	textMicro   = 11,
+	rowH        = 62,
+	rowPad      = 18,
+}
+
+function QY.THEME.accent(name)
+	local a = QY.THEME.ACCENTS[name]
+	if a then
+		return a
 	end
+	return QY.THEME.ACCENTS.cyan
+end
 
-	local ICON_GLYPH = {
-		zap = "!", eye = "o", ["eye-off"] = "O", ["eye-closed"] = "O", crosshair = "+", layout = "=",
-		settings = "*", info = "i", user = "@", users = "@@", move = "~", ["map-pin"] = "^", shield = "[D]",
-		["shield-off"] = "D", wrench = "&", play = ">", power = "o", search = "?", ["file-text"] = "=",
-		download = "v", trash = "x", ["trash-2"] = "x", scan = "o", hand = "*", car = "=", server = "=",
-		send = ">", save = "S", plus = "+", ["message-circle"] = "!", ["heart-pulse"] = "+", flame = "!",
-		["circle-x"] = "x", ["circle-alert"] = "!", check = "v", bell = "!", x = "x", wind = "~",
-		video = ">", ["undo-2"] = "<", ["rotate-ccw"] = "<", ["sliders-horizontal"] = "#", terminal = "=",
-		skull = "x", ["log-out"] = ">", list = "#", sparkles = "*", sun = "*", activity = "~", copy = "=",
-		["refresh-cw"] = "<", clock = "o", crown = "*", circle = "o", ["message-square"] = "!",
-		package = "=", flag = "!", star = "*", heart = "+", home = "^", ["mouse-pointer"] = ">",
-		["mouse-pointer-2"] = ">", magnet = "U", shuffle = "~", ["move-vertical"] = "^", ["scroll-text"] = "=",
-		["circle-dot"] = "o", key = "?", lock = "[x]", unlock = "[ ]", rocket = ">", flag2 = "!",
-	}
-	local function glyphOf(name)
-		return ICON_GLYPH[tostring(name or "")] or "•"
-	end
-
-	local function new(class, parent, props)
-		local o = Instance.new(class)
-		if props then
-			for k, v in pairs(props) do
-				pcall(function() o[k] = v end)
-			end
+function QY.THEME.preset(key)
+	for _, p in ipairs(QY.THEME.PRESETS) do
+		if p.key == key then
+			return p
 		end
-		if parent then o.Parent = parent end
-		return o
 	end
+	return QY.THEME.PRESETS[1]
+end
 
-	local function corner(o, r)
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, r or 8)
-		c.Parent = o
-		return c
+QY.STATE.toggles = {}
+QY.STATE.scriptToggles = {}
+QY.STATE.sliders = {
+	speed = 60,
+	jump = 70,
+	flySpeed = 140,
+	fov = 70,
+	aimRange = 22,
+	aimSmooth = 12,
+}
+QY.STATE.settings = {
+	theme = "aurora",
+	accent = "cyan",
+	uiScale = 1,
+	bgTransparency = 0.85,
+	animSpeed = 1,
+	glassStrength = 0.72,
+	notifySound = false,
+	keyToggle = "F2",
+	keyIsland = "F3",
+	autoSave = true,
+	smoothAnim = true,
+	showFps = true,
+	showClock = true,
+	savePath = QY.CFG.SAVE_PATH,
+	aimPart = "Head",
+	aimMode = "auto",
+	espStyle = "box",
+	tpTarget = "",
+}
+
+QY.STATE.stats = {
+	fps = 60,
+	ping = 0,
+	uptime = 0,
+	page = "general",
+	islandOpen = false,
+	windowOpen = false,
+	booted = false,
+	musicPlaying = false,
+	musicName = "",
+	musicVolume = 1,
+	musicLoop = false,
+}
+
+QY.STATE.scale = 1
+QY.STATE.userScale = 1
+QY.STATE.bgTrans = 0.85
+
+--================================================================================
+-- [03] 工具函数库
+--================================================================================
+
+function QY.UTIL.clamp(v, lo, hi)
+	if v < lo then
+		return lo
 	end
-
-	local function stroke(o, color, trans, thick)
-		local s = Instance.new("UIStroke")
-		s.Color = color or WHITE
-		s.Transparency = trans or 0.85
-		s.Thickness = thick or 1
-		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		s.Parent = o
-		return s
+	if v > hi then
+		return hi
 	end
+	return v
+end
 
-	local function gradient(o, c1, c2, rot)
-		local g = Instance.new("UIGradient")
-		g.Color = ColorSequence.new(c1, c2)
-		g.Rotation = rot or 0
-		g.Parent = o
-		return g
+function QY.UTIL.lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+function QY.UTIL.lerpColor(c1, c2, t)
+	return Color3.new(
+		QY.UTIL.lerp(c1.R, c2.R, t),
+		QY.UTIL.lerp(c1.G, c2.G, t),
+		QY.UTIL.lerp(c1.B, c2.B, t)
+	)
+end
+
+function QY.UTIL.round(v, step)
+	step = step or 1
+	return math.floor(v / step + 0.5) * step
+end
+
+function QY.UTIL.roundTo(v, digits)
+	local m = 10 ^ (digits or 0)
+	return math.floor(v * m + 0.5) / m
+end
+
+function QY.UTIL.pct(v)
+	return string.format("%d%%", math.floor(QY.UTIL.clamp(v, 0, 1) * 100 + 0.5))
+end
+
+function QY.UTIL.fixed(v, digits)
+	digits = digits or 1
+	local m = 10 ^ digits
+	return string.format("%." .. tostring(digits) .. "f", math.floor(v * m + 0.5) / m)
+end
+
+function QY.UTIL.pad2(n)
+	if n < 10 then
+		return "0" .. tostring(n)
 	end
+	return tostring(n)
+end
 
-	local function tw(o, t, props)
-		if not o then return end
-		local goal = {}
-		for k, v in pairs(props) do goal[k] = v end
-		goal.Size = props.Size
-		pcall(function()
-			TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
-		end)
+function QY.UTIL.clock()
+	local t = tick()
+	local h = math.floor(t / 3600) % 24
+	local m = math.floor(t / 60) % 60
+	local s = math.floor(t) % 60
+	return QY.UTIL.pad2(h) .. ":" .. QY.UTIL.pad2(m) .. ":" .. QY.UTIL.pad2(s)
+end
+
+function QY.UTIL.clockShort()
+	local now = os.date("*t")
+	if type(now) == "table" then
+		return string.format("%02d:%02d", now.hour or 0, now.min or 0)
 	end
+	return "00:00"
+end
 
-	local function list(parent, pad, order)
-		local l = Instance.new("UIListLayout")
-		l.FillDirection = Enum.FillDirection.Vertical
-		l.SortOrder = order or Enum.SortOrder.LayoutOrder
-		l.Padding = UDim.new(0, pad or 6)
-		l.Parent = parent
-		return l
+function QY.UTIL.uptimeText(sec)
+	local s = math.floor(sec or 0)
+	local h = math.floor(s / 3600)
+	local m = math.floor((s % 3600) / 60)
+	local ss = s % 60
+	if h > 0 then
+		return string.format("%dh %02dm", h, m)
 	end
-
-	local function pad(inst, l, t, r, b)
-		return new("UIPadding", inst, {
-			PaddingLeft = UDim.new(0, l or 0),
-			PaddingTop = UDim.new(0, t or 0),
-			PaddingRight = UDim.new(0, r or 0),
-			PaddingBottom = UDim.new(0, b or 0),
-		})
+	if m > 0 then
+		return string.format("%dm %02ds", m, ss)
 	end
+	return string.format("%ds", ss)
+end
 
-	local function screenParent()
-		if gethui then
-			local ok, h = pcall(gethui)
-			if ok and h then return h end
-		end
-		return Players.LocalPlayer:WaitForChild("PlayerGui")
+function QY.UTIL.countText(n)
+	if n >= 1000000 then
+		return string.format("%.1fM", n / 1000000)
 	end
-
-	local function rowBase(parent, height)
-		local row = new("Frame", parent, {
-			Size = UDim2.new(1, 0, 0, height or 46),
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = 0.94,
-			BorderSizePixel = 0,
-		})
-		corner(row, 12)
-		return row
+	if n >= 1000 then
+		return string.format("%.1fK", n / 1000)
 	end
+	return tostring(n)
+end
 
-	------------------------------------------------------------------------------
-	-- 控件
-	------------------------------------------------------------------------------
-	local function makeToggle(parent, cfg)
-		cfg = cfg or {}
-		local obj = {}
-		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 60 or 48)
-		local hit = new("TextButton", row, {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
-			AutoButtonColor = false,
-		})
-		local title = new("TextLabel", row, {
-			Position = UDim2.fromOffset(14, hasDesc and 7 or 0),
-			Size = UDim2.new(1, -84, 0, hasDesc and 20 or 48),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		if not hasDesc then title.TextYAlignment = Enum.TextYAlignment.Center end
-		local desc
-		if hasDesc then
-			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(14, 29),
-				Size = UDim2.new(1, -84, 0, 18),
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Desc),
-				TextColor3 = DIM,
-				Font = Enum.Font.Gotham,
-				TextSize = 12,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-		end
-		local track = new("Frame", row, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -14, 0.5, 0),
-			Size = UDim2.fromOffset(44, 24),
-			BackgroundColor3 = Color3.fromRGB(58, 74, 104),
-			BorderSizePixel = 0,
-		})
-		corner(track, 12)
-		local fill = new("Frame", track, {
-			Size = UDim2.fromScale(0, 1), BackgroundColor3 = accent.main,
-			BackgroundTransparency = 0.25, BorderSizePixel = 0,
-		})
-		corner(fill, 12)
-		local knob = new("Frame", track, {
-			AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0),
-			Size = UDim2.fromOffset(18, 18), BackgroundColor3 = WHITE, BorderSizePixel = 0,
-		})
-		corner(knob, 9)
-
-		obj.value = (cfg.Default ~= nil and cfg.Default ~= false) or (cfg.Default == nil and cfg.Value == true)
-		local function render(anim)
-			local on = obj.value and true or false
-			local sFill = on and UDim2.fromScale(1, 1) or UDim2.fromScale(0, 1)
-			local pKnob = on and UDim2.new(1, -21, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
-			if anim then
-				tw(fill, 0.15, { Size = sFill })
-				tw(knob, 0.15, { Position = pKnob })
-			else
-				fill.Size = sFill
-				knob.Position = pKnob
-			end
-		end
-		function obj:Set(v, fire, quiet)
-			local nv = v and true or false
-			local changed = (nv ~= obj.value)
-			obj.value = nv
-			render(true)
-			if changed and fire ~= false and quiet ~= true and type(cfg.Callback) == "function" then
-				task.spawn(function() pcall(cfg.Callback, nv) end)
-			end
-		end
-		function obj:Get() return obj.value end
-		function obj:SetDesc(s) if desc then desc.Text = tostring(s or "") end end
-		function obj:SetTitle(s) title.Text = tostring(s or "") end
-		hit.MouseButton1Click:Connect(function()
-			obj:Set(not obj.value, true, false)
-		end)
-		render(false)
-		return obj
+function QY.UTIL.shuffle(tbl)
+	for i = #tbl, 2, -1 do
+		local j = math.random(1, i)
+		tbl[i], tbl[j] = tbl[j], tbl[i]
 	end
+	return tbl
+end
 
-	local function makeSlider(parent, cfg)
-		cfg = cfg or {}
-		local obj = {}
-		local val = cfg.Value
-		local minV, maxV, defV = 0, 100, 0
-		if type(val) == "table" then
-			minV = tonumber(val.Min or val.min) or 0
-			maxV = tonumber(val.Max or val.max) or 100
-			defV = tonumber(val.Default or val.default) or minV
+function QY.UTIL.deepCopy(tbl)
+	if type(tbl) ~= "table" then
+		return tbl
+	end
+	local out = {}
+	for k, v in pairs(tbl) do
+		if type(v) == "table" then
+			out[k] = QY.UTIL.deepCopy(v)
 		else
-			minV = tonumber(cfg.Min) or 0
-			maxV = tonumber(cfg.Max) or 100
-			defV = tonumber(val) or tonumber(cfg.Default) or minV
+			out[k] = v
 		end
-		if maxV <= minV then maxV = minV + 1 end
-		local step = tonumber(cfg.Step) or 0
-		obj.Value = { Min = minV, Max = maxV, Default = defV }
-		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 78 or 66)
-		local title = new("TextLabel", row, {
-			Position = UDim2.fromOffset(14, 8),
-			Size = UDim2.new(0.6, 0, 0, 16),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+	end
+	return out
+end
+
+function QY.UTIL.merge(dst, src)
+	for k, v in pairs(src or {}) do
+		if dst[k] == nil then
+			dst[k] = v
+		end
+	end
+	return dst
+end
+
+function QY.UTIL.noop()
+end
+
+local TEXT_CLASSES = {
+	TextLabel = true,
+	TextButton = true,
+	TextBox = true,
+}
+
+local function readability(inst)
+	local size = inst.TextSize
+	if type(size) == "number" then
+		local base = math.max(size, 9.5)
+		inst.TextSize = math.clamp(math.floor(base * QY.THEME.TEXT_SCALE + 0.5), 12, 46)
+	end
+	local transparency = inst.TextTransparency
+	if type(transparency) == "number" and transparency > 0.04 then
+		inst.TextTransparency = 0.04
+	end
+	local color = inst.TextColor3
+	if color then
+		local lum = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
+		if lum < 0.74 then
+			local lift = 0.44 + (0.74 - lum) * 0.5
+			inst.TextColor3 = Color3.new(
+				color.R + (1 - color.R) * lift,
+				color.G + (1 - color.G) * lift,
+				color.B + (1 - color.B) * lift
+			)
+		end
+	end
+	if inst.TextScaled == false and inst.TextTruncate == Enum.TextTruncate.None and inst.TextWrapped == false then
+		inst.TextTruncate = Enum.TextTruncate.AtEnd
+	end
+end
+
+function QY.UTIL.nw(class, props, parent)
+	local inst = Instance.new(class)
+	if props then
+		for k, v in pairs(props) do
+			if k ~= "Parent" then
+				inst[k] = v
+			end
+		end
+	end
+	if TEXT_CLASSES[class] then
+		pcall(readability, inst)
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+function QY.UTIL.corner(inst, radius)
+	return QY.UTIL.nw("UICorner", {
+		CornerRadius = UDim.new(0, radius or QY.CFG.RADIUS_SM),
+	}, inst)
+end
+
+function QY.UTIL.cornerFull(inst)
+	return QY.UTIL.nw("UICorner", {
+		CornerRadius = UDim.new(1, 0),
+	}, inst)
+end
+
+function QY.UTIL.stroke(inst, color, transparency, thickness)
+	local s = QY.UTIL.nw("UIStroke", {
+		Color = color or Color3.fromRGB(255, 255, 255),
+		Transparency = transparency or 0.5,
+		Thickness = thickness or 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		LineJoinMode = Enum.LineJoinMode.Round,
+	}, inst)
+	return s
+end
+
+function QY.UTIL.padding(inst, t, r, b, l)
+	return QY.UTIL.nw("UIPadding", {
+		PaddingTop = UDim.new(0, t or 0),
+		PaddingRight = UDim.new(0, r or 0),
+		PaddingBottom = UDim.new(0, b or 0),
+		PaddingLeft = UDim.new(0, l or 0),
+	}, inst)
+end
+
+function QY.UTIL.list(inst, pad, dir, align)
+	local layout = QY.UTIL.nw("UIListLayout", {
+		Padding = UDim.new(0, pad or 0),
+		FillDirection = dir or Enum.FillDirection.Vertical,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = align or Enum.HorizontalAlignment.Left,
+		VerticalAlignment = Enum.VerticalAlignment.Top,
+	}, inst)
+	return layout
+end
+
+function QY.UTIL.grid(inst, cellSize, cellPad)
+	return QY.UTIL.nw("UIGridLayout", {
+		CellSize = cellSize or UDim2.new(0, 100, 0, 100),
+		CellPadding = cellPad or UDim2.new(0, 8, 0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, inst)
+end
+
+function QY.UTIL.scale(inst, s)
+	return QY.UTIL.nw("UIScale", {
+		Scale = s or 1,
+	}, inst)
+end
+
+-- 液态玻璃：给任意卡片叠上高光、底光、斜向反光与内描边
+function QY.UTIL.glassAdd(frame, accentColor, radius, strength)
+	if not frame then
+		return nil
+	end
+	accentColor = accentColor or Color3.fromRGB(150, 225, 255)
+	radius = radius or 14
+	strength = strength or 1
+
+	local z = (frame.ZIndex or 1) + 0
+
+	local top = QY.UTIL.nw("Frame", {
+		Name = "GlassTop",
+		Size = UDim2.new(1, 0, 0.52, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, frame)
+	QY.UTIL.corner(top, radius)
+	QY.UTIL.gradient(top, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(230, 244, 255),
+		Color3.fromRGB(200, 226, 255),
+	}, {
+		0.86 - 0.05 * strength,
+		0.96,
+		1,
+	}, 90)
+
+	local bottom = QY.UTIL.nw("Frame", {
+		Name = "GlassBottom",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0.4, 0),
+		BackgroundColor3 = accentColor,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, frame)
+	QY.UTIL.corner(bottom, radius)
+	QY.UTIL.gradient(bottom, {
+		accentColor,
+		accentColor,
+	}, {
+		1,
+		0.86,
+		0.97,
+	}, 270)
+
+	local shine = QY.UTIL.nw("Frame", {
+		Name = "GlassShine",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.26, 0, 0.1, 0),
+		Size = UDim2.new(0.46, 0, 1.5, 0),
+		Rotation = 22,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, frame)
+	QY.UTIL.gradient(shine, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1,
+		0.93 - 0.03 * strength,
+		1,
+	}, 0)
+
+	local inner = QY.UTIL.nw("Frame", {
+		Name = "GlassInner",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = z + 1,
+	}, frame)
+	QY.UTIL.corner(inner, radius)
+	local innerStroke = QY.UTIL.stroke(inner, Color3.fromRGB(255, 255, 255), 0.72, 1)
+	pcall(function()
+		innerStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end)
+
+	return {
+		top = top,
+		bottom = bottom,
+		shine = shine,
+		inner = inner,
+	}
+end
+
+-- 开面板时扫过一道高光
+function QY.UTIL.glassSweep(frame, duration)
+	if not frame then
+		return
+	end
+	local sweep = QY.UTIL.nw("Frame", {
+		Name = "GlassSweep",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(-0.4, 0, 0.5, 0),
+		Size = UDim2.new(0.55, 0, 1.4, 0),
+		Rotation = 14,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 26,
+	}, frame)
+	QY.UTIL.gradient(sweep, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1,
+		0.86,
+		1,
+	}, 0)
+	QY.UTIL.tw(sweep, duration or 0.75, {
+		Position = UDim2.new(1.4, 0, 0.5, 0),
+	}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay((duration or 0.75) + 0.05, function()
+		QY.UTIL.safeDestroy(sweep)
+	end)
+end
+
+function QY.UTIL.gradient(inst, colors, trans, rotation)
+	local grad = QY.UTIL.nw("UIGradient", {
+		Rotation = rotation or 0,
+	}, inst)
+	if colors then
+		if type(colors) == "table" and colors.ColorSequenceKeypoint then
+			grad.Color = colors
+		elseif type(colors) == "table" then
+			local keys = {}
+			for i, c in ipairs(colors) do
+				local t = (i - 1) / math.max(1, #colors - 1)
+				table.insert(keys, ColorSequenceKeypoint.new(t, c))
+			end
+			grad.Color = ColorSequence.new(keys)
+		elseif typeof(colors) == "ColorSequence" then
+			grad.Color = colors
+		end
+	end
+	if trans then
+		if type(trans) == "table" and trans.NumberSequenceKeypoint then
+			grad.Transparency = trans
+		elseif type(trans) == "table" then
+			local keys = {}
+			for i, v in ipairs(trans) do
+				local t = (i - 1) / math.max(1, #trans - 1)
+				table.insert(keys, NumberSequenceKeypoint.new(t, v))
+			end
+			grad.Transparency = NumberSequence.new(keys)
+		elseif typeof(trans) == "NumberSequence" then
+			grad.Transparency = trans
+		end
+	end
+	return grad
+end
+
+function QY.UTIL.seq(colors)
+	return ColorSequence.new(colors)
+end
+
+function QY.UTIL.numSeq(nums)
+	return NumberSequence.new(nums)
+end
+
+function QY.UTIL.tw(inst, dur, props, style, dir, delay)
+	local info = TweenInfo.new(
+		(dur or QY.CFG.TWEEN_NORM) / math.max(0.1, QY.STATE.settings.animSpeed or 1),
+		style or Enum.EasingStyle.Quint,
+		dir or Enum.EasingDirection.Out,
+		0,
+		false,
+		delay or 0
+	)
+	local t = TweenService:Create(inst, info, props)
+	t:Play()
+	return t
+end
+
+function QY.UTIL.twWait(inst, dur, props, style, dir)
+	local info = TweenInfo.new(
+		(dur or QY.CFG.TWEEN_NORM) / math.max(0.1, QY.STATE.settings.animSpeed or 1),
+		style or Enum.EasingStyle.Quint,
+		dir or Enum.EasingDirection.Out
+	)
+	local t = TweenService:Create(inst, info, props)
+	t:Play()
+	t.Completed:Wait()
+	return t
+end
+
+function QY.UTIL.delay(sec, fn)
+	return task.delay(sec / math.max(0.1, QY.STATE.settings.animSpeed or 1), fn)
+end
+
+function QY.UTIL.spawn(fn)
+	return task.spawn(fn)
+end
+
+function QY.UTIL.gradientSpin(strokeOrInstance, speed, minRot, maxRot)
+	local grad = nil
+	for _, child in ipairs(strokeOrInstance:GetChildren()) do
+		if child:IsA("UIGradient") then
+			grad = child
+			break
+		end
+	end
+	if not grad then
+		return QY.UTIL.noop
+	end
+	local conn
+	conn = RunService.RenderStepped:Connect(function(dt)
+		if not grad or not grad.Parent then
+			conn:Disconnect()
+			return
+		end
+		grad.Rotation = (grad.Rotation + dt * (speed or 90)) % 360
+	end)
+	return function()
+		conn:Disconnect()
+	end
+end
+
+function QY.UTIL.rainbowColor(t)
+	local h = (t % 1)
+	local r = math.floor(math.abs(h * 6 - 3) - 1)
+	local g = math.floor(2 - math.abs(h * 6 - 2))
+	local b = math.floor(2 - math.abs(h * 6 - 4))
+	local function clampCh(v)
+		return math.clamp(v, 0, 1)
+	end
+	return Color3.new(clampCh(r), clampCh(g), clampCh(b))
+end
+
+function QY.UTIL.distance(a, b)
+	local dx = a.X - b.X
+	local dy = a.Y - b.Y
+	return math.sqrt(dx * dx + dy * dy)
+end
+
+function QY.UTIL.pointInRect(pos, rectPos, rectSize)
+	return pos.X >= rectPos.X and pos.X <= rectPos.X + rectSize.X
+		and pos.Y >= rectPos.Y and pos.Y <= rectPos.Y + rectSize.Y
+end
+
+function QY.UTIL.copy(text)
+	local ok = false
+	if typeof(setclipboard) == "function" then
+		ok = pcall(function()
+			setclipboard(tostring(text))
+		end)
+	end
+	return ok
+end
+
+function QY.UTIL.haptic(intensity)
+	pcall(function()
+		if typeof(haptic) == "function" then
+			haptic(intensity or "Light")
+		end
+	end)
+end
+
+function QY.UTIL.isMobile()
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		return true
+	end
+	return false
+end
+
+function QY.UTIL.viewport()
+	local cam = workspace.CurrentCamera
+	if cam then
+		return cam.ViewportSize
+	end
+	return Vector2.new(1280, 720)
+end
+
+function QY.UTIL.parallax(gui, strength)
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		if not gui.Parent then
+			conn:Disconnect()
+			return
+		end
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local delta = cam.CFrame.LookVector
+		gui.Position = UDim2.new(
+			0.5,
+			-delta.X * (strength or 14),
+			0.5,
+			-delta.Y * (strength or 14)
+		)
+	end)
+	return function()
+		conn:Disconnect()
+	end
+end
+
+function QY.UTIL.buttonRipple(btn, accentColor)
+	btn.ClipsDescendants = true
+	btn.MouseButton1Down:Connect(function()
+		local abs = btn.AbsolutePosition
+		local size = btn.AbsoluteSize
+		local mouse = UserInputService:GetMouseLocation()
+		local rx = mouse.X - abs.X
+		local ry = mouse.Y - abs.Y
+
+		local ripple = QY.UTIL.nw("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(rx, ry),
+			Size = UDim2.fromOffset(6, 6),
+			BackgroundColor3 = accentColor or Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			ZIndex = btn.ZIndex + 2,
+			Parent = btn,
 		})
-		local valueLbl = new("TextLabel", row, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -14, 0, 8),
-			Size = UDim2.fromOffset(90, 16),
+		QY.UTIL.cornerFull(ripple)
+
+		local targetSize = math.max(size.X, size.Y) * 2.1
+		QY.UTIL.tw(ripple, 0.55, {
+			Size = UDim2.fromOffset(targetSize, targetSize),
 			BackgroundTransparency = 1,
-			Text = "",
-			TextColor3 = accent.soft,
-			Font = Enum.Font.Code,
-			TextSize = 11,
-			TextXAlignment = Enum.TextXAlignment.Right,
-		})
-		local desc
-		if hasDesc then
-			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(14, 25),
-				Size = UDim2.new(1, -28, 0, 14),
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Desc),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 10,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+		task.delay(0.6, function()
+			if ripple then
+				ripple:Destroy()
+			end
+		end)
+	end)
+end
+
+function QY.UTIL.hoverGlow(btn, accentColor, baseTransparency)
+	local baseStroke = nil
+	for _, child in ipairs(btn:GetChildren()) do
+		if child:IsA("UIStroke") then
+			baseStroke = child
+			break
+		end
+	end
+	local baseT = baseTransparency or 0.55
+	btn.MouseEnter:Connect(function()
+		QY.UTIL.tw(btn, 0.18, { BackgroundTransparency = math.max(0, baseT - 0.16) })
+		if baseStroke then
+			QY.UTIL.tw(baseStroke, 0.18, {
+				Transparency = 0.15,
+				Color = accentColor or Color3.fromRGB(255, 255, 255),
 			})
 		end
-		local track = new("Frame", row, {
-			Position = UDim2.new(0, 14, 0, hasDesc and 50 or 44),
-			Size = UDim2.new(1, -28, 0, 8),
-			BackgroundColor3 = WHITE, BackgroundTransparency = 0.88, BorderSizePixel = 0,
-		})
-		corner(track, 4)
-		local fill = new("Frame", track, {
-			Size = UDim2.fromScale(0, 1), BackgroundColor3 = accent.main, BorderSizePixel = 0,
-		})
-		corner(fill, 4)
-		gradient(fill, accent.main, accent.soft, 0)
-		local grip = new("Frame", track, {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
-			Size = UDim2.fromOffset(14, 14), BackgroundColor3 = WHITE, BorderSizePixel = 0,
-		})
-		corner(grip, 7)
-
-		local function fmt(v)
-			if step > 0 and step < 1 then
-				local nd = 2
-				if step >= 0.1 then nd = 1 elseif step < 0.01 then nd = 3 end
-				return string.format("%." .. nd .. "f", v)
-			end
-			return tostring(math.floor(v + 0.5))
-		end
-		local function snap(v)
-			v = math.clamp(tonumber(v) or defV, minV, maxV)
-			if step > 0 then
-				v = minV + math.floor((v - minV) / step + 0.5) * step
-				v = math.clamp(v, minV, maxV)
-			end
-			return v
-		end
-		local function apply(v)
-			obj.value = v
-			obj.Value.Default = v
-			local ratio = (v - minV) / (maxV - minV)
-			fill.Size = UDim2.fromScale(ratio, 1)
-			grip.Position = UDim2.new(ratio, 0, 0.5, 0)
-			valueLbl.Text = fmt(v)
-		end
-		apply(snap(defV))
-
-		local dragging = false
-		local function setFromX(x)
-			local ax = track.AbsolutePosition.X
-			local aw = track.AbsoluteSize.X
-			if aw <= 0 then return end
-			local nv = snap(minV + math.clamp((x - ax) / aw, 0, 1) * (maxV - minV))
-			if nv ~= obj.value then
-				apply(nv)
-				if type(cfg.Callback) == "function" then pcall(cfg.Callback, obj.value) end
-			end
-		end
-		track.InputBegan:Connect(function(inp)
-			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				dragging = true
-				setFromX(inp.Position.X)
-			end
-		end)
-		UserInputService.InputChanged:Connect(function(inp)
-			if not dragging then return end
-			if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
-				setFromX(inp.Position.X)
-			end
-		end)
-		UserInputService.InputEnded:Connect(function(inp)
-			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				dragging = false
-			end
-		end)
-
-		function obj:Set(v, fire, quiet)
-			local nv = snap(v)
-			local changed = (nv ~= obj.value)
-			apply(nv)
-			if changed and fire ~= false and quiet ~= true and type(cfg.Callback) == "function" then
-				pcall(cfg.Callback, obj.value)
-			end
-		end
-		function obj:Get() return obj.value end
-		function obj:SetDesc(s) if desc then desc.Text = tostring(s or "") end end
-		function obj:SetTitle(s) title.Text = tostring(s or "") end
-		return obj
-	end
-
-	local function makeDropdown(parent, cfg, overlayParent)
-		cfg = cfg or {}
-		local obj = {}
-		local values = cfg.Values or {}
-		local cur = cfg.Value
-		if cur == nil then cur = cfg.Default end
-		if cur == nil then cur = values[1] end
-		cur = tostring(cur or "")
-		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 72 or 60)
-		local hit = new("TextButton", row, {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
-			AutoButtonColor = false,
-		})
-		local title = new("TextLabel", row, {
-			Position = UDim2.fromOffset(14, hasDesc and 7 or 0),
-			Size = UDim2.new(1, -140, 0, hasDesc and 18 or 52),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		if not hasDesc then title.TextYAlignment = Enum.TextYAlignment.Center end
-		local desc
-		if hasDesc then
-			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(14, 29),
-				Size = UDim2.new(1, -150, 0, 18),
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Desc),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 12,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
+	end)
+	btn.MouseLeave:Connect(function()
+		QY.UTIL.tw(btn, 0.22, { BackgroundTransparency = baseT })
+		if baseStroke then
+			QY.UTIL.tw(baseStroke, 0.22, {
+				Transparency = 0.55,
+				Color = Color3.fromRGB(255, 255, 255),
 			})
 		end
-		local chip = new("Frame", row, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -12, 0.5, 0),
-			Size = UDim2.fromOffset(122, 28),
-			BackgroundColor3 = accent.main, BackgroundTransparency = 0.86,
-			BorderSizePixel = 0,
-		})
-		corner(chip, 9)
-		stroke(chip, accent.main, 0.55, 1)
-		local valLbl = new("TextLabel", chip, {
-			Position = UDim2.fromOffset(6, 0),
-			Size = UDim2.new(1, -22, 1, 0),
-			BackgroundTransparency = 1,
-			Text = cur,
-			TextColor3 = TEXT, Font = Enum.Font.GothamMedium, TextSize = 11,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		local arrow = new("TextLabel", chip, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.fromOffset(12, 12),
-			BackgroundTransparency = 1,
-			Text = "v", TextColor3 = accent.soft, Font = Enum.Font.GothamBold, TextSize = 10,
-		})
-		obj.Value = cur
+	end)
+end
 
-		local pop
-		local function closePop()
-			if pop then pcall(function() pop:Destroy() end) end
-			pop = nil
-		end
-		local function openPop()
-			closePop()
-			local holder = overlayParent or activeGui or screenParent()
-			local listH = math.min(#values, 8) * 34 + 12
-			local sizeW = math.clamp(row.AbsoluteSize.X, 180, 260)
-			local ax, ay = row.AbsolutePosition.X, row.AbsolutePosition.Y
-			local win = row
-			local okPos, posX, posY = pcall(function()
-				local wp = win.AbsolutePosition
-				local ws = win.AbsoluteSize
-				local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-				local px = math.clamp(ax, 8, math.max(8, vp.X - sizeW - 8))
-				local py = ay + row.AbsoluteSize.Y + 4
-				if py + listH > vp.Y - 8 then py = math.max(8, ay - listH - 4) end
-				return px, py
-			end)
-			pop = new("Frame", holder, {
-				Name = "AioveQyDropdown",
-				ZIndex = 600,
-				Position = UDim2.fromOffset(posX or ax, posY or (ay + 40)),
-				Size = UDim2.fromOffset(sizeW, listH),
-				BackgroundColor3 = Color3.fromRGB(16, 22, 40),
-				BackgroundTransparency = 0.04,
-				BorderSizePixel = 0,
-			})
-			corner(pop, 12)
-			stroke(pop, accent.main, 0.6, 1)
-			local sc = new("ScrollingFrame", pop, {
-				Size = UDim2.new(1, -8, 1, -8),
-				Position = UDim2.fromOffset(4, 4),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				CanvasSize = UDim2.new(0, 0, 0, 0),
-				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-				ScrollingDirection = Enum.ScrollingDirection.Y,
-				ScrollBarThickness = 2,
-			})
-			list(sc, 2)
-			for _, v in ipairs(values) do
-				local sv = tostring(v)
-				local item = new("TextButton", sc, {
-					Size = UDim2.new(1, 0, 0, 30),
-					BackgroundColor3 = WHITE,
-					BackgroundTransparency = (sv == cur) and 0.8 or 1,
-					BorderSizePixel = 0,
-					Text = sv,
-					TextColor3 = (sv == cur) and accent.soft or TEXT,
-					Font = Enum.Font.GothamMedium,
-					TextSize = 12,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					AutoButtonColor = false,
-				})
-				corner(item, 8)
-				local lbl = item
-				new("UIPadding", item, { PaddingLeft = UDim.new(0, 10) })
-				item.MouseButton1Click:Connect(function()
-					closePop()
-					obj:Set(v, true, false)
-				end)
-			end
-		end
-		hit.MouseButton1Click:Connect(function()
-			if pop then closePop() else openPop() end
-		end)
+function QY.UTIL.pressScale(target, scaleInst, amount)
+	target.MouseButton1Down:Connect(function()
+		QY.UTIL.tw(scaleInst, 0.1, { Scale = (scaleInst.Scale) * (1 - (amount or 0.04)) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end)
+	target.MouseButton1Up:Connect(function()
+		QY.UTIL.tw(scaleInst, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end)
+end
 
-		function obj:Set(v, fire, quiet)
-			local nv = tostring(v or "")
-			local changed = (nv ~= cur)
-			cur = nv
-			obj.Value = nv
-			valLbl.Text = nv
-			if changed and fire ~= false and quiet ~= true and type(cfg.Callback) == "function" then
-				task.spawn(function() pcall(cfg.Callback, nv) end)
-			end
-		end
-		function obj:Get() return cur end
-		function obj:SetDesc(s) if desc then desc.Text = tostring(s or "") end end
-		function obj:SetTitle(s) title.Text = tostring(s or "") end
-		function obj:Destroy() closePop() end
-		return obj
+function QY.UTIL.makeMask(parent, zindex)
+	local mask = QY.UTIL.nw("Frame", {
+		Name = "Mask",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 1,
+	}, parent)
+	return mask
+end
+
+function QY.UTIL.text(class, props, parent)
+	local label = QY.UTIL.nw(class or "TextLabel", {
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_BODY,
+		TextSize = QY.THEME.SIZES.textBody,
+		RichText = true,
+	}, parent)
+	for k, v in pairs(props or {}) do
+		label[k] = v
 	end
+	return label
+end
 
-	local function makeButton(parent, cfg)
-		cfg = cfg or {}
-		local obj = {}
-		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = new("TextButton", parent, {
-			Size = UDim2.new(1, 0, 0, hasDesc and 60 or 46),
-			BackgroundColor3 = WHITE, BackgroundTransparency = 0.94,
-			BorderSizePixel = 0, Text = "", AutoButtonColor = false,
-		})
-		corner(row, 12)
-		local glyph = new("TextLabel", row, {
-			Position = UDim2.fromOffset(12, hasDesc and 7 or 0),
-			Size = UDim2.fromOffset(18, hasDesc and 18 or 42),
-			BackgroundTransparency = 1,
-			Text = glyphOf(cfg.Icon),
-			TextColor3 = accent.soft, Font = Enum.Font.GothamBold, TextSize = 14,
-		})
-		local title = new("TextLabel", row, {
-			Position = UDim2.fromOffset(36, hasDesc and 7 or 0),
-			Size = UDim2.new(1, -52, 0, hasDesc and 18 or 42),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		if not hasDesc then title.TextYAlignment = Enum.TextYAlignment.Center end
-		local desc
-		if hasDesc then
-			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(36, 29),
-				Size = UDim2.new(1, -52, 0, 18),
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Desc),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 12,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-		end
-		row.MouseButton1Click:Connect(function()
-			if type(cfg.Callback) == "function" then
-				task.spawn(function() pcall(cfg.Callback, tostring(cfg.Title or "")) end)
-			end
-		end)
-		function obj:Set() end
-		function obj:SetDesc(s) if desc then desc.Text = tostring(s or "") end end
-		function obj:SetTitle(s) title.Text = tostring(s or "") end
-		obj.Frame = row
-		return obj
+function QY.UTIL.line(parent, thickness, color, transparency)
+	local bar = QY.UTIL.nw("Frame", {
+		Size = UDim2.new(1, 0, 0, thickness or 1),
+		BackgroundColor3 = color or Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = transparency or 0.85,
+		BorderSizePixel = 0,
+	}, parent)
+	if thickness and thickness >= 2 then
+		QY.UTIL.cornerFull(bar)
 	end
+	return bar
+end
 
-	local function makeParagraph(parent, cfg)
-		cfg = cfg or {}
-		local obj = {}
-		local row = new("Frame", parent, {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = 0.96,
-			BorderSizePixel = 0,
-		})
-		corner(row, 12)
-		local l = list(row, 3)
-		l.HorizontalAlignment = Enum.HorizontalAlignment.Left
-		pad(row, 14, 9, 14, 9)
-		local title = new("TextLabel", row, {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-		})
-		local desc = new("TextLabel", row, {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Desc or ""),
-			TextColor3 = DIM,
-			Font = Enum.Font.Gotham,
-			TextSize = 13,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			TextWrapped = true,
-		})
-		function obj:SetDesc(s) desc.Text = tostring(s or "") end
-		function obj:SetTitle(s) title.Text = tostring(s or "") end
-		function obj:Set(s) desc.Text = tostring(s or "") end
-		obj.Frame = row
-		return obj
-	end
+function QY.UTIL.ellipse(parent, size, color, transparency, zindex)
+	local dot = QY.UTIL.nw("Frame", {
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = color or Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = transparency or 0,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 1,
+	}, parent)
+	QY.UTIL.cornerFull(dot)
+	return dot
+end
 
-	local function makeInput(parent, cfg)
-		cfg = cfg or {}
-		local obj = {}
-		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 86 or 72)
-		local title = new("TextLabel", row, {
-			Position = UDim2.fromOffset(14, 7),
-			Size = UDim2.new(1, -28, 0, 16),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 13,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		local desc
-		if hasDesc then
-			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(14, 24),
-				Size = UDim2.new(1, -28, 0, 14),
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Desc),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 10,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-		end
-		local box = new("TextBox", row, {
-			Position = UDim2.new(0, 14, 0, hasDesc and 46 or 32),
-			Size = UDim2.new(1, -28, 0, 28),
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = 0.92,
-			BorderSizePixel = 0,
-			Text = tostring(cfg.Value or ""),
-			PlaceholderText = tostring(cfg.Placeholder or ""),
-			PlaceholderColor3 = FAINT,
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamMedium,
-			TextSize = 12,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ClearTextOnFocus = false,
-		})
-		corner(box, 8)
-		stroke(box, WHITE, 0.86, 1)
-		new("UIPadding", box, { PaddingLeft = UDim.new(0, 8) })
-		obj.Placeholder = tostring(cfg.Placeholder or "")
-		obj.Value = tostring(cfg.Value or "")
-		local lastText = obj.Value
+function QY.UTIL.fadeIn(inst, dur, targetTransparency)
+	inst.Visible = true
+	QY.UTIL.tw(inst, dur or 0.3, { GroupTransparency = targetTransparency or 0 })
+end
 
-		local function fire()
-			local t = box.Text or ""
-			if t ~= lastText then
-				lastText = t
-				if type(cfg.Callback) == "function" then pcall(cfg.Callback, t) end
-			end
-		end
-		box.FocusLost:Connect(function(enter)
-			if enter then fire() end
-		end)
-
-		function obj:Set(v, fire2, quiet)
-			local nv = tostring(v or "")
-			box.Text = nv
-			obj.Value = nv
-			local changed = nv ~= lastText
-			lastText = nv
-			if changed and fire2 ~= false and quiet ~= true and type(cfg.Callback) == "function" then
-				pcall(cfg.Callback, nv)
-			end
-		end
-		function obj:Get() return box.Text end
-		function obj:SetPlaceholder(s)
-			obj.Placeholder = tostring(s or "")
-			box.PlaceholderText = obj.Placeholder
-		end
-		function obj:SetDesc(s) if desc then desc.Text = tostring(s or "") end end
-		function obj:SetTitle(s) title.Text = tostring(s or "") end
-		obj.Frame = row
-		return obj
-	end
-
-	local function makeDivider(parent)
-		local row = new("Frame", parent, {
-			Size = UDim2.new(1, 0, 0, 12), BackgroundTransparency = 1,
-		})
-		local line = new("Frame", row, {
-			Position = UDim2.new(0, 10, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5),
-			Size = UDim2.new(1, -20, 0, 1),
-			BackgroundColor3 = WHITE, BackgroundTransparency = 0.86, BorderSizePixel = 0,
-		})
-		return { Frame = row, Set = function() end }
-	end
-
-	local function makeSection(page, cfg)
-		cfg = cfg or {}
-		local sec = { __type = "Section" }
-		local wrap = new("Frame", page, {
-			Name = "Section",
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-		})
-		local l = list(wrap, 8)
-		local head = new("TextButton", wrap, {
-			Name = "Head",
-			Size = UDim2.new(1, 0, 0, 40),
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = 0.93,
-			BorderSizePixel = 0,
-			Text = "", AutoButtonColor = false,
-		})
-		corner(head, 10)
-		local bar = new("Frame", head, {
-			Position = UDim2.fromOffset(11, 10),
-			Size = UDim2.fromOffset(3, 20),
-			BackgroundColor3 = accent.main, BorderSizePixel = 0,
-		})
-		corner(bar, 2)
-		local glyph = new("TextLabel", head, {
-			Position = UDim2.fromOffset(22, 0),
-			Size = UDim2.fromOffset(18, 40),
-			BackgroundTransparency = 1,
-			Text = glyphOf(cfg.Icon),
-			TextColor3 = accent.soft, Font = Enum.Font.GothamBold, TextSize = 12,
-		})
-		local ttl = new("TextLabel", head, {
-			Position = UDim2.fromOffset(44, 0),
-			Size = UDim2.new(1, -74, 1, 0),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		local arrow = new("TextLabel", head, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -12, 0.5, 0),
-			Size = UDim2.fromOffset(16, 16),
-			BackgroundTransparency = 1,
-			Text = "v",
-			TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 11,
-		})
-		local body = new("Frame", wrap, {
-			Name = "Body",
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-		})
-		list(body, 7)
-		pad(body, 2, 0, 2, 6)
-		local opened = (cfg.Opened ~= false)
-		sec.Opened = opened
-		body.Visible = opened
-		arrow.Text = opened and "v" or ">"
-		head.MouseButton1Click:Connect(function()
-			opened = not opened
-			sec.Opened = opened
-			body.Visible = opened
-			arrow.Text = opened and "v" or ">"
-		end)
-		sec.Frame = wrap
-		sec.Body = body
-		sec.Toggle = function(self, c) return makeToggle(body, c) end
-		sec.Slider = function(self, c) return makeSlider(body, c) end
-		sec.Dropdown = function(self, c) return makeDropdown(body, c) end
-		sec.Button = function(self, c) return makeButton(body, c) end
-		sec.Paragraph = function(self, c) return makeParagraph(body, c) end
-		sec.Input = function(self, c) return makeInput(body, c) end
-		sec.Divider = function(self) return makeDivider(body) end
-		sec.Keybind = function(self, c) return makeButton(body, c) end
-		sec.Colorpicker = function(self, c) return makeButton(body, c) end
-		function sec:SetDesc(s) end
-		return sec
-	end
-
-	local API = {}
-	API.__type = "WindUI"
-	API.GetThemes = function() return THEMES end
-
-	local function applyTheme(name)
-		local nm = tostring(name or "Dark")
-		local k = THEME_ALIAS[nm] or THEME_ALIAS[tostring(name or ""):lower()] or "aurora"
-		accent = ACCENTS[k] or ACCENTS.aurora
-		local th = THEMES[nm] or THEMES[nm:sub(1, 1):upper() .. nm:sub(2):lower()]
-		if th then
-			TEXT = th.Text or Color3.fromRGB(238, 245, 255)
-			DIM = th.Placeholder or Color3.fromRGB(160, 176, 206)
-		end
-	end
-
-	function API:SetTheme(name)
-		local oldText, oldDim = TEXT, DIM
-		pcall(applyTheme, name)
+function QY.UTIL.safeDestroy(inst)
+	if inst then
 		pcall(function()
-			if not activeGui then return end
-			for _, d in ipairs(activeGui:GetDescendants()) do
-				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-					if d.TextColor3 == oldText then d.TextColor3 = TEXT end
-				end
-				if d:IsA("TextLabel") and d.TextColor3 == oldDim then d.TextColor3 = DIM end
-			end
+			inst:Destroy()
 		end)
 	end
+end
 
-	local notifyGui, notifyHolder
-	local function ensureNotify()
-		if notifyGui and notifyGui.Parent then return notifyGui end
-		notifyGui = new("ScreenGui", nil, {
-			Name = "AioveQyNotify",
-			ResetOnSpawn = false,
-			IgnoreGuiInset = true,
-			DisplayOrder = 950,
-		})
-		notifyGui.Parent = screenParent()
-		API.NotificationGui = notifyGui
-		notifyHolder = new("Frame", notifyGui, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -14, 0, 64),
-			Size = UDim2.fromOffset(280, 10),
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.Y,
-		})
-		local l = list(notifyHolder, 8)
-		l.HorizontalAlignment = Enum.HorizontalAlignment.Right
-		return notifyGui
+--================================================================================
+-- [04] 动画中枢（单 RenderStepped 驱动）
+--================================================================================
+
+function QY.ANIM.add(fn)
+	table.insert(QY.TICKERS, fn)
+	return fn
+end
+
+function QY.ANIM.remove(fn)
+	for i, f in ipairs(QY.TICKERS) do
+		if f == fn then
+			table.remove(QY.TICKERS, i)
+			return true
+		end
 	end
+	return false
+end
 
-	function API:Notify(cfg)
-		cfg = cfg or {}
-		pcall(function()
-			ensureNotify()
-			local dur = math.clamp(tonumber(cfg.Duration) or 2.2, 1.2, 2.6)
-			local card = new("Frame", notifyHolder, {
-				Size = UDim2.fromOffset(280, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = Color3.fromRGB(16, 22, 40),
-				BackgroundTransparency = 0.06,
-				BorderSizePixel = 0,
-				ClipsDescendants = true,
-			})
-			corner(card, 14)
-			stroke(card, accent.main, 0.55, 1)
-			local l = list(card, 3)
-			pad(card, 14, 10, 14, 10)
-			local bar = new("Frame", card, {
-				Size = UDim2.new(1, 0, 0, 3),
-				BackgroundColor3 = accent.main,
-				BorderSizePixel = 0,
-			})
-			corner(bar, 2)
+QY.ANIM.fps = 60
+QY.ANIM.acc = 0
+QY.ANIM.frames = 0
+QY.ANIM.clock = 0
+
+function QY.ANIM.start()
+	if getgenv then
+		local prev = getgenv().QY_HUB_ANIM_CONN
+		if prev then
 			pcall(function()
-				TweenService:Create(bar, TweenInfo.new(dur, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
+				prev:Disconnect()
 			end)
-			local t = new("TextLabel", card, {
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Title or "Aiove"),
-				TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 15,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-			})
-			local c = new("TextLabel", card, {
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				Text = tostring(cfg.Content or ""),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 13,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				TextWrapped = true,
-			})
-			task.delay(dur, function()
-				if not card.Parent then return end
-				pcall(function()
-					TweenService:Create(card, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-					for _, d in ipairs(card:GetDescendants()) do
-						if d:IsA("TextLabel") then d.TextTransparency = 1 end
+		end
+	end
+	if QY.ANIM.conn then
+		pcall(function()
+			QY.ANIM.conn:Disconnect()
+		end)
+	end
+	QY.ANIM.conn = RunService.RenderStepped:Connect(function(dt)
+		QY.ANIM.clock = QY.ANIM.clock + dt
+		QY.ANIM.acc = QY.ANIM.acc + dt
+		QY.ANIM.frames = QY.ANIM.frames + 1
+		if QY.ANIM.acc >= 0.5 then
+			QY.ANIM.fps = math.floor(QY.ANIM.frames / QY.ANIM.acc + 0.5)
+			QY.ANIM.acc = 0
+			QY.ANIM.frames = 0
+			QY.STATE.stats.fps = QY.ANIM.fps
+		end
+
+		local smooth = QY.STATE.settings.smoothAnim
+		for i = #QY.TICKERS, 1, -1 do
+			local fn = QY.TICKERS[i]
+			if fn then
+				local ok, err = pcall(fn, dt, QY.ANIM.clock, smooth)
+				if not ok then
+					if QY.ANIM.errorCount == nil then
+						QY.ANIM.errorCount = 0
 					end
-				end)
-				task.wait(0.28)
-				pcall(function() card:Destroy() end)
-			end)
+					QY.ANIM.errorCount = QY.ANIM.errorCount + 1
+					if QY.ANIM.errorCount <= 6 then
+						warn("[qy hub] ticker error: " .. tostring(err))
+					end
+				end
+			end
+		end
+	end)
+	if getgenv then
+		getgenv().QY_HUB_ANIM_CONN = QY.ANIM.conn
+	end
+end
+
+function QY.ANIM.stop()
+	if QY.ANIM.conn then
+		QY.ANIM.conn:Disconnect()
+		QY.ANIM.conn = nil
+	end
+end
+
+function QY.ANIM.pulseDot(dot, baseColor, brightColor, speed)
+	local t = 0
+	return QY.ANIM.add(function(dt)
+		if not dot or not dot.Parent then
+			return
+		end
+		t = t + dt * (speed or 2)
+		local k = (math.sin(t) + 1) / 2
+		dot.BackgroundColor3 = QY.UTIL.lerpColor(baseColor, brightColor, k)
+		dot.BackgroundTransparency = 0.35 - k * 0.3
+	end)
+end
+
+function QY.ANIM.breathe(inst, minSize, maxSize, speed)
+	local t = 0
+	return QY.ANIM.add(function(dt)
+		if not inst or not inst.Parent then
+			return
+		end
+		t = t + dt * (speed or 1)
+		local k = (math.sin(t) + 1) / 2
+		inst.Size = UDim2.fromOffset(
+			QY.UTIL.lerp(minSize, maxSize, k),
+			QY.UTIL.lerp(minSize, maxSize, k)
+		)
+	end)
+end
+
+function QY.ANIM.spin(inst, speed)
+	return QY.ANIM.add(function(dt)
+		if not inst or not inst.Parent then
+			return
+		end
+		inst.Rotation = (inst.Rotation + dt * (speed or 90)) % 360
+	end)
+end
+
+function QY.ANIM.orbit(inst, radius, speed, phase)
+	local t = phase or 0
+	return QY.ANIM.add(function(dt)
+		if not inst or not inst.Parent then
+			return
+		end
+		t = t + dt * (speed or 1)
+		inst.Position = UDim2.new(0.5, math.cos(t) * radius, 0.5, math.sin(t) * radius)
+	end)
+end
+
+function QY.ANIM.float(inst, amp, speed, phase)
+	local t = phase or 0
+	local baseY = inst.Position.Y
+	return QY.ANIM.add(function(dt)
+		if not inst or not inst.Parent then
+			return
+		end
+		t = t + dt * (speed or 1)
+		inst.Position = UDim2.new(baseY.Scale, baseY.Offset, 0, math.sin(t) * amp)
+	end)
+end
+
+function QY.ANIM.shimmer(frame, speed)
+	local grad = QY.UTIL.gradient(frame, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1, 0.0, 1,
+	}, 0)
+	return QY.ANIM.add(function(dt)
+		if not grad or not grad.Parent then
+			return
+		end
+		grad.Rotation = (grad.Rotation + dt * (speed or 120)) % 360
+	end)
+end
+
+--================================================================================
+-- [05] 存档系统
+--================================================================================
+
+QY.STORE.path = QY.CFG.SAVE_PATH
+QY.STORE.memory = nil
+QY.STORE.hasFile = false
+QY.STORE.dirty = false
+QY.STORE.lastWrite = 0
+
+function QY.STORE.available()
+	return typeof(writefile) == "function" and typeof(readfile) == "function"
+end
+
+function QY.STORE.ensureDir()
+	if not QY.STORE.available() then
+		return false
+	end
+	local ok = pcall(function()
+		if typeof(isfolder) == "function" and typeof(makefolder) == "function" then
+			if not isfolder(QY.CFG.SAVE_DIR) then
+				makefolder(QY.CFG.SAVE_DIR)
+			end
+		end
+	end)
+	return ok
+end
+
+function QY.STORE.serialize()
+	local data = {
+		version = QY.CFG.VERSION,
+		toggles = QY.STATE.toggles,
+		scriptToggles = QY.STATE.scriptToggles,
+		sliders = QY.STATE.sliders,
+		settings = QY.STATE.settings,
+		booted = QY.STATE.booted,
+	}
+	local ok, encoded = pcall(function()
+		return HttpService:JSONEncode(data)
+	end)
+	if ok then
+		return encoded
+	end
+	return nil
+end
+
+function QY.STORE.load()
+	if not QY.STORE.available() then
+		QY.STORE.hasFile = false
+		return false
+	end
+	QY.STORE.ensureDir()
+	local ok, content = pcall(function()
+		return readfile(QY.STORE.path)
+	end)
+	if not ok or not content or content == "" then
+		QY.STORE.hasFile = false
+		return false
+	end
+	local okDecode, data = pcall(function()
+		return HttpService:JSONDecode(content)
+	end)
+	if not okDecode or type(data) ~= "table" then
+		QY.STORE.hasFile = false
+		return false
+	end
+	QY.STORE.memory = data
+	if type(data.settings) == "table" then
+		for k, v in pairs(data.settings) do
+			if QY.STATE.settings[k] ~= nil then
+				QY.STATE.settings[k] = v
+			end
+		end
+	end
+	if type(data.toggles) == "table" then
+		for k, v in pairs(data.toggles) do
+			QY.STATE.toggles[k] = v
+		end
+	end
+	if type(data.scriptToggles) == "table" then
+		for k, v in pairs(data.scriptToggles) do
+			QY.STATE.scriptToggles[k] = v
+		end
+	end
+	if type(data.sliders) == "table" then
+		for k, v in pairs(data.sliders) do
+			QY.STATE.sliders[k] = v
+		end
+	end
+	QY.STORE.hasFile = true
+	return true
+end
+
+function QY.STORE.save(force)
+	if not QY.STORE.available() then
+		return false
+	end
+	if not force and not QY.STATE.settings.autoSave then
+		return false
+	end
+	local payload = QY.STORE.serialize()
+	if not payload then
+		return false
+	end
+	QY.STORE.ensureDir()
+	local ok = pcall(function()
+		writefile(QY.STORE.path, payload)
+	end)
+	if ok then
+		QY.STORE.lastWrite = tick()
+		QY.STORE.dirty = false
+	end
+	return ok
+end
+
+function QY.STORE.markDirty()
+	QY.STORE.dirty = true
+	if QY.STATE.settings.autoSave then
+		QY.STORE.save(false)
+	end
+end
+
+function QY.STORE.wipe()
+	if not QY.STORE.available() then
+		return false
+	end
+	local ok = pcall(function()
+		if typeof(isfile) == "function" and isfile(QY.STORE.path) then
+			delfile(QY.STORE.path)
+		end
+	end)
+	return ok
+end
+
+function QY.STORE.resetDefaults()
+	QY.STATE.toggles = {}
+	QY.STATE.scriptToggles = {}
+	QY.STATE.sliders = {
+		speed = 60,
+		jump = 70,
+		flySpeed = 140,
+		fov = 70,
+		aimRange = 22,
+		aimSmooth = 12,
+	}
+	for _, f in ipairs(QY.CFG.FEATURES) do
+		QY.STATE.toggles[f.key] = f.default
+	end
+	for _, f in ipairs(QY.CFG.SCRIPT_FEATURES) do
+		QY.STATE.scriptToggles[f.key] = f.default
+	end
+end
+
+QY.STORE.resetDefaults()
+--================================================================================
+-- [06] 根节点与层级
+--================================================================================
+
+function QY.ROOT_BUILD()
+	local existing = PlayerGui:FindFirstChild(QY.CFG.ROOT_NAME)
+	if existing then
+		pcall(function()
+			existing:Destroy()
 		end)
 	end
 
-	function API:CreateWindow(cfg)
-		cfg = cfg or {}
-		local sg = new("ScreenGui", nil, {
-			Name = "AioveQyUI",
-			ResetOnSpawn = false,
-			IgnoreGuiInset = true,
-			DisplayOrder = 900,
-		})
-		sg.Parent = screenParent()
-		API.ScreenGui = sg
-		activeGui = sg
-		API.DropdownGui = sg
-		API.TooltipGui = sg
+	local root = Instance.new("ScreenGui")
+	root.Name = QY.CFG.ROOT_NAME
+	root.ResetOnSpawn = false
+	root.IgnoreGuiInset = true
+	root.DisplayOrder = 9999
+	root.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	root.Parent = PlayerGui
 
-		local win = { __type = "Window", Parent = sg, IsOpenButtonEnabled = true, ScreenGui = sg }
+	QY.ROOT = root
+	QY.LAYERS.root = root
 
-		local root = new("Frame", sg, {
-			Name = "AioveWindow",
+	QY.LAYERS.dim = QY.UTIL.nw("Frame", {
+		Name = "DimLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(2, 4, 10),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 5,
+	}, root)
+
+	QY.LAYERS.deco = QY.UTIL.nw("Frame", {
+		Name = "DecoLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 6,
+	}, root)
+
+	QY.LAYERS.hud = QY.UTIL.nw("Frame", {
+		Name = "HudLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 70,
+	}, root)
+
+	QY.LAYERS.islandLayer = QY.UTIL.nw("Frame", {
+		Name = "IslandLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 60,
+	}, root)
+
+	QY.LAYERS.windowLayer = QY.UTIL.nw("Frame", {
+		Name = "WindowLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 20,
+	}, root)
+
+	QY.LAYERS.notifyLayer = QY.UTIL.nw("Frame", {
+		Name = "NotifyLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 80,
+	}, root)
+
+	QY.LAYERS.overlay = QY.UTIL.nw("Frame", {
+		Name = "OverlayLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 120,
+	}, root)
+
+	QY.LAYERS.transition = QY.UTIL.nw("Frame", {
+		Name = "TransitionLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 200,
+	}, root)
+
+	QY.LAYERS.loader = QY.UTIL.nw("Frame", {
+		Name = "LoaderLayer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 300,
+	}, root)
+
+	return root
+end
+
+--================================================================================
+-- [06-B] 视觉特效库
+--================================================================================
+
+QY.FX = {}
+
+function QY.FX.aurora(parent, x, y, w, h, colorA, colorB, rotation, transparency)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "Aurora",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = colorA,
+		BackgroundTransparency = transparency or 0.86,
+		BorderSizePixel = 0,
+		Rotation = rotation or 0,
+	}, parent)
+	QY.UTIL.corner(holder, math.floor(math.min(w, h) * 0.4))
+	QY.UTIL.gradient(holder, {
+		colorA,
+		colorB,
+		colorA,
+	}, {
+		1,
+		transparency and transparency * 0.4 or 0.35,
+		1,
+	}, 30)
+	return holder
+end
+
+function QY.FX.aura(parent, x, y, size, color, transparency, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "Aura",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 1,
+	}, parent)
+
+	local layers = 5
+	for i = layers, 1, -1 do
+		local k = i / layers
+		local disc = QY.UTIL.nw("Frame", {
+			Name = "AuraDisc" .. tostring(i),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = cfg.Size or UDim2.fromOffset(780, 520),
-			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(k, k),
+			BackgroundColor3 = color,
+			BackgroundTransparency = (transparency or 0.86) + (1 - k) * 0.06,
 			BorderSizePixel = 0,
-			ClipsDescendants = false,
-		})
-		win.Root = root
+			ZIndex = zindex or 1,
+		}, holder)
+		QY.UTIL.cornerFull(disc)
+	end
 
-		local shadow = new("Frame", root, {
-			Name = "Shadow",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.52),
-			Size = UDim2.new(1, 24, 1, 24),
-			BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-			BackgroundTransparency = 0.78,
+	return holder
+end
+
+function QY.FX.starField(parent, count, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "StarField",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 1,
+	}, parent)
+
+	local stars = {}
+
+	for i = 1, count or 70 do
+		local size = math.random(1, 3)
+		local star = QY.UTIL.nw("Frame", {
+			Name = "Star" .. tostring(i),
+			Position = UDim2.fromScale(math.random() * 100 / 100, math.random() * 100 / 100),
+			Size = UDim2.fromOffset(size, size),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = math.random(20, 88) / 100,
 			BorderSizePixel = 0,
-		})
-		corner(shadow, 28)
+			ZIndex = zindex or 1,
+		}, holder)
+		QY.UTIL.cornerFull(star)
+		stars[i] = {
+			inst = star,
+			phase = math.random() * 6.28,
+			speed = 0.6 + math.random() * 1.8,
+			base = star.BackgroundTransparency,
+		}
+	end
 
-		local glass = new("Frame", root, {
-			Name = "Glass",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = DARK,
-			BackgroundTransparency = 0.05,
+	QY.ANIM.add(function(dt, clock)
+		if not holder.Parent then
+			return
+		end
+		local n = #stars
+		if n == 0 then
+			return
+		end
+		local slice = math.max(1, math.floor(n / 8))
+		local offset = math.floor(clock * 20) % n
+		for i = 1, slice do
+			local idx = ((offset + i - 1) % n) + 1
+			local s = stars[idx]
+			if s and s.inst and s.inst.Parent then
+				local k = (math.sin(clock * s.speed + s.phase) + 1) / 2
+				s.inst.BackgroundTransparency = QY.UTIL.clamp(s.base + 0.22 - k * 0.22, 0.05, 0.95)
+			end
+		end
+	end)
+
+	return holder
+end
+
+function QY.FX.gridLines(parent, color, transparency, spacing, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "GridLines",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 1,
+	}, parent)
+
+	local function makeLine(isVertical, index, total)
+		local line = QY.UTIL.nw("Frame", {
+			Name = "GridLine",
+			BackgroundColor3 = color or Color3.fromRGB(120, 200, 255),
+			BackgroundTransparency = transparency or 0.9,
 			BorderSizePixel = 0,
-			ClipsDescendants = true,
-		})
-		corner(glass, 22)
-		gradient(glass, Color3.fromRGB(20, 30, 56), Color3.fromRGB(10, 14, 28), 120)
-		local glassStroke = nil
-		win.Glass = glass
-		win.GlassStroke = glassStroke
+			ZIndex = zindex or 1,
+		}, holder)
 
-		local bgImage = new("ImageLabel", glass, {
-			Name = "BgImage",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Image = "",
-			ImageTransparency = 0.56,
-			ScaleType = Enum.ScaleType.Crop,
-			Visible = true,
-		})
-		corner(bgImage, 22)
-		win.BgImage = bgImage
-
-		local headerH = 44
-		if type(cfg.Topbar) == "table" and tonumber(cfg.Topbar.Height) then
-			headerH = math.clamp(tonumber(cfg.Topbar.Height), 34, 64)
+		if isVertical then
+			line.Size = UDim2.new(0, 1, 1, 0)
+			line.Position = UDim2.fromScale(index / total, 0)
+		else
+			line.Size = UDim2.new(1, 0, 0, 1)
+			line.Position = UDim2.fromScale(0, index / total)
 		end
 
-		local header = new("Frame", glass, {
-			Name = "Header",
-			Size = UDim2.new(1, 0, 0, headerH),
-			BackgroundTransparency = 1,
-		})
-		local title = new("TextLabel", header, {
-			Name = "Title",
-			Position = UDim2.fromOffset(18, 0),
-			Size = UDim2.new(0, 220, 1, 0),
-			BackgroundTransparency = 1,
-			Text = tostring(cfg.Title or "Aiove HUB"),
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBlack,
-			TextSize = 17,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Center,
-		})
-		win.TitleLabel = title
+		QY.UTIL.gradient(line, {
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(255, 255, 255),
+		}, {
+			1,
+			0.35,
+			1,
+		}, isVertical and 90 or 0)
 
-		-- 顶栏拖动（以窗口中心为锚点，避免一拖就跳到屏幕左上）
-		pcall(function()
-			local dragging = false
-			local startCenter, startMouse
-			header.InputBegan:Connect(function(inp)
-				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-					dragging = true
-					startMouse = inp.Position
-					startCenter = root.AbsolutePosition + root.AbsoluteSize / 2
-				end
+		return line
+	end
+
+	local count = 14
+	for i = 1, count - 1 do
+		makeLine(true, i, count)
+	end
+	for i = 1, count - 1 do
+		makeLine(false, i, count)
+	end
+
+	return holder
+end
+
+function QY.FX.sweepLine(parent, color, speed, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "SweepLine",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 2,
+	}, parent)
+
+	local line = QY.UTIL.nw("Frame", {
+		Name = "Sweep",
+		Position = UDim2.fromScale(0, -0.1),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = color or Color3.fromRGB(140, 230, 255),
+		BackgroundTransparency = 0.6,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 2,
+	}, holder)
+
+	QY.UTIL.gradient(line, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1,
+		0,
+		1,
+	}, 0)
+
+	local t = 0
+	QY.ANIM.add(function(dt)
+		if not holder.Parent then
+			return
+		end
+		t = t + dt * (speed or 0.35)
+		local p = t % 1
+		line.Position = UDim2.fromScale(0, -0.15 + p * 1.3)
+		line.BackgroundTransparency = 0.55 + math.abs(p - 0.5) * 0.4
+	end)
+
+	return holder
+end
+
+function QY.FX.vignette(parent, strength, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "Vignette",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 3,
+	}, parent)
+
+	local s = strength or 0.55
+
+	local top = QY.UTIL.nw("Frame", {
+		Size = UDim2.new(1, 0, 0.28, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 3,
+	}, holder)
+	QY.UTIL.gradient(top, {
+		Color3.fromRGB(0, 0, 0),
+		Color3.fromRGB(0, 0, 0),
+	}, {
+		s,
+		1,
+	}, 90)
+
+	local bottom = QY.UTIL.nw("Frame", {
+		Position = UDim2.fromScale(0, 0.72),
+		Size = UDim2.new(1, 0, 0.28, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 3,
+	}, holder)
+	QY.UTIL.gradient(bottom, {
+		Color3.fromRGB(0, 0, 0),
+		Color3.fromRGB(0, 0, 0),
+	}, {
+		1,
+		s,
+	}, 90)
+
+	local left = QY.UTIL.nw("Frame", {
+		Size = UDim2.new(0.22, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 3,
+	}, holder)
+	QY.UTIL.gradient(left, {
+		Color3.fromRGB(0, 0, 0),
+		Color3.fromRGB(0, 0, 0),
+	}, {
+		s,
+		1,
+	}, 0)
+
+	local right = QY.UTIL.nw("Frame", {
+		Position = UDim2.fromScale(0.78, 0),
+		Size = UDim2.new(0.22, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 3,
+	}, holder)
+	QY.UTIL.gradient(right, {
+		Color3.fromRGB(0, 0, 0),
+		Color3.fromRGB(0, 0, 0),
+	}, {
+		1,
+		s,
+	}, 0)
+
+	return holder
+end
+
+function QY.FX.glowRing(parent, size, thickness, color, transparency, zindex)
+	local ring = QY.UTIL.nw("Frame", {
+		Name = "GlowRing",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 2,
+	}, parent)
+	QY.UTIL.cornerFull(ring)
+	local s = QY.UTIL.stroke(ring, color, transparency or 0.4, thickness or 2)
+	QY.UTIL.gradient(s, {
+		color,
+		Color3.fromRGB(255, 255, 255),
+		color,
+	}, {
+		0.85,
+		0.05,
+		0.85,
+	}, 0)
+	return ring, s
+end
+
+function QY.FX.glassPanel(parent, radius, baseTransparency, tint, zindex)
+	local panel = QY.UTIL.nw("CanvasGroup", {
+		Name = "GlassPanel",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = tint or Color3.fromRGB(12, 18, 34),
+		BackgroundTransparency = baseTransparency or 0.28,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 1,
+	}, parent)
+	QY.UTIL.corner(panel, radius or QY.CFG.RADIUS)
+
+	local image = QY.UTIL.nw("ImageLabel", {
+		Name = "GlassTex",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = QY.CFG.BG_IMAGE_MAIN,
+		ScaleType = Enum.ScaleType.Crop,
+		ImageTransparency = 0.55,
+		ZIndex = (zindex or 1) + 1,
+	}, panel)
+	QY.UTIL.corner(image, radius or QY.CFG.RADIUS)
+
+	local tintLayer = QY.UTIL.nw("Frame", {
+		Name = "GlassTint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = (zindex or 1) + 2,
+	}, panel)
+	QY.UTIL.corner(tintLayer, radius or QY.CFG.RADIUS)
+	QY.UTIL.gradient(tintLayer, {
+		Color3.fromRGB(140, 210, 255),
+		Color3.fromRGB(160, 120, 255),
+		Color3.fromRGB(255, 140, 220),
+	}, {
+		0.82,
+		0.9,
+		0.95,
+	}, 130)
+
+	local sheen = QY.UTIL.nw("Frame", {
+		Name = "Sheen",
+		Size = UDim2.new(1, 0, 0.45, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = (zindex or 1) + 3,
+	}, panel)
+	QY.UTIL.gradient(sheen, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		0.72,
+		0.98,
+	}, 90)
+
+	return panel, image, tintLayer, sheen
+end
+
+function QY.FX.grainDots(parent, count, color, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "Grain",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 2,
+	}, parent)
+
+	local dots = {}
+	for i = 1, count or 60 do
+		local d = QY.UTIL.nw("Frame", {
+			Position = UDim2.fromScale(math.random() * 1000 / 1000, math.random() * 1000 / 1000),
+			Size = UDim2.fromOffset(math.random(1, 2), math.random(1, 2)),
+			BackgroundColor3 = color or Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = math.random(60, 92) / 100,
+			BorderSizePixel = 0,
+			ZIndex = zindex or 2,
+		}, holder)
+		QY.UTIL.cornerFull(d)
+		dots[i] = d
+	end
+
+	QY.ANIM.add(function(dt, clock)
+		if not holder.Parent then
+			return
+		end
+		local idx = math.floor(clock * 12) % math.max(1, #dots) + 1
+		local d = dots[idx]
+		if d and d.Parent then
+			d.Position = UDim2.fromScale(math.random(), math.random())
+			d.BackgroundTransparency = math.random(60, 92) / 100
+		end
+	end)
+
+	return holder
+end
+
+function QY.FX.conicSlices(parent, count, color, transparency, zindex)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "Conic",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zindex or 2,
+	}, parent)
+
+	local slices = {}
+	for i = 1, count or 12 do
+		local slice = QY.UTIL.nw("Frame", {
+			Name = "Slice" .. tostring(i),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 0, 0, 18),
+			BackgroundColor3 = color or Color3.fromRGB(160, 220, 255),
+			BackgroundTransparency = transparency or 0.92,
+			BorderSizePixel = 0,
+			Rotation = (i - 1) * (360 / (count or 12)),
+			ZIndex = zindex or 2,
+		}, holder)
+		QY.UTIL.gradient(slice, {
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(255, 255, 255),
+		}, {
+			0,
+			1,
+		}, 0)
+		slices[i] = slice
+	end
+
+	return holder, slices
+end
+
+function QY.FX.glowText(label, color, strokeTransparency)
+	label.TextColor3 = color or Color3.fromRGB(255, 255, 255)
+	label.TextStrokeColor3 = color or Color3.fromRGB(255, 255, 255)
+	label.TextStrokeTransparency = strokeTransparency or 0.75
+	return label
+end
+--================================================================================
+-- [07] 加载页 · 系统启动动画（紧凑卡片版 · 约占屏幕 1/4）
+--================================================================================
+
+QY.LOADER.STEPS = {
+	{ at = 0.00, p = 0.06, status = "唤醒核心运行时", line = "core.wakeup" },
+	{ at = 0.30, p = 0.18, status = "绑定服务与信号总线", line = "services.bind" },
+	{ at = 0.62, p = 0.30, status = "装载 Liquid Glass 主题", line = "theme.mount" },
+	{ at = 0.95, p = 0.42, status = "编译玻璃材质与高光", line = "glass.compile" },
+	{ at = 1.30, p = 0.54, status = "注册组件工厂", line = "component.registry" },
+	{ at = 1.62, p = 0.66, status = "构建页面与路由", line = "pages.build" },
+	{ at = 1.95, p = 0.76, status = "预热旋转过场动画", line = "transition.warmup" },
+	{ at = 2.25, p = 0.86, status = "挂载灵动岛", line = "island.mount" },
+	{ at = 2.55, p = 0.94, status = "校验本地配置存档", line = "store.load" },
+	{ at = 2.85, p = 1.00, status = "系统就绪 · 欢迎回来", line = "ready" },
+}
+
+-- 紧凑加载卡尺寸：以屏宽 60% 为基准，面积约为全屏的 1/4
+function QY.LOADER.cardSize()
+	local vp = QY.UTIL.viewport()
+	local w = QY.UTIL.clamp(vp.X * 0.60, 250, 452)
+	local h = QY.UTIL.clamp(w * 0.94, 244, 420)
+	return math.floor(w), math.floor(h)
+end
+
+function QY.LOADER.build()
+	local layer = QY.LAYERS.loader
+
+	-- 全屏只有一层很淡的遮罩，视觉主体集中在中央小卡片
+	local overlay = QY.UTIL.nw("CanvasGroup", {
+		Name = "LoadOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(2, 4, 10),
+		BackgroundTransparency = 0.42,
+		BorderSizePixel = 0,
+		GroupTransparency = 0,
+		ZIndex = 300,
+	}, layer)
+
+	local backdrop = QY.UTIL.nw("Frame", {
+		Name = "Backdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(4, 6, 14),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 0.55,
+		ZIndex = 300,
+	}, overlay)
+	QY.UTIL.gradient(backdrop, {
+		Color3.fromRGB(4, 6, 16),
+		Color3.fromRGB(10, 12, 32),
+		Color3.fromRGB(22, 10, 38),
+		Color3.fromRGB(3, 5, 12),
+	}, {
+		0.15,
+		0.5,
+		0.55,
+		0.9,
+	}, 118)
+
+	local cardW, cardH = QY.LOADER.cardSize()
+
+	local card = QY.UTIL.nw("CanvasGroup", {
+		Name = "LoadCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(cardW, cardH),
+		BackgroundColor3 = Color3.fromRGB(9, 12, 24),
+		BackgroundTransparency = 0.04,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		GroupTransparency = 0,
+		ZIndex = 312,
+	}, overlay)
+	QY.UTIL.corner(card, 22)
+	QY.UTIL.glassAdd(card, QY.THEME.accent(QY.STATE.settings.accent or "cyan").main, 22, 0.9)
+
+	local cardTint = QY.UTIL.nw("Frame", {
+		Name = "CardTint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(10, 14, 30),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 0.06,
+		ZIndex = 312,
+	}, card)
+	QY.UTIL.corner(cardTint, 22)
+	QY.UTIL.gradient(cardTint, {
+		Color3.fromRGB(18, 24, 52),
+		Color3.fromRGB(10, 12, 26),
+		Color3.fromRGB(26, 12, 40),
+	}, {
+		0.35,
+		0.5,
+		0.55,
+	}, 135)
+
+	local cardStroke = QY.UTIL.stroke(card, Color3.fromRGB(120, 200, 255), 0.30, 1.4)
+	local strokeGrad = QY.UTIL.gradient(cardStroke, {
+		Color3.fromRGB(110, 220, 255),
+		Color3.fromRGB(180, 130, 255),
+		Color3.fromRGB(255, 130, 210),
+		Color3.fromRGB(110, 220, 255),
+	}, nil, 0)
+	strokeGrad.Rotation = 0
+	QY.UTIL.gradientSpin(cardStroke, 26, 0, 360)
+
+	-- 卡片内部的氛围层（全部被卡片裁切，所以只占屏幕中间一小块）
+	QY.FX.aurora(card, 0.24, 0.22, 230, 200, Color3.fromRGB(60, 200, 255), Color3.fromRGB(120, 80, 255), 24, 0.80)
+	QY.FX.aurora(card, 0.80, 0.78, 240, 190, Color3.fromRGB(255, 80, 200), Color3.fromRGB(90, 60, 255), -18, 0.84)
+	QY.FX.starField(card, 24, 313)
+	QY.FX.gridLines(card, Color3.fromRGB(120, 190, 255), 0.93, 22, 313)
+	QY.FX.grainDots(card, 30, Color3.fromRGB(200, 240, 255), 314)
+
+	local topSpec = QY.UTIL.nw("Frame", {
+		Name = "TopSpec",
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 0.05,
+		ZIndex = 315,
+	}, card)
+	QY.UTIL.gradient(topSpec, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		0.9,
+		1,
+	}, 90)
+
+	-- 旋转 Logo hub
+	local hub = QY.UTIL.nw("Frame", {
+		Name = "Hub",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.29),
+		Size = UDim2.fromOffset(78, 78),
+		BackgroundTransparency = 1,
+		ZIndex = 318,
+	}, card)
+
+	local hubAura = QY.FX.aura(hub, 0.5, 0.5, 150, Color3.fromRGB(90, 210, 255), 0.86, 317)
+	local hubAuraDiscs = hubAura:GetChildren()
+
+	local ringOuter = QY.UTIL.nw("Frame", {
+		Name = "RingOuter",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(78, 78),
+		BackgroundTransparency = 1,
+		ZIndex = 319,
+	}, hub)
+	QY.UTIL.cornerFull(ringOuter)
+	QY.UTIL.stroke(ringOuter, Color3.fromRGB(120, 220, 255), 0.25, 1.2)
+
+	local ringMid = QY.UTIL.nw("Frame", {
+		Name = "RingMid",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(58, 58),
+		BackgroundTransparency = 1,
+		ZIndex = 319,
+	}, hub)
+	QY.UTIL.cornerFull(ringMid)
+	QY.UTIL.stroke(ringMid, Color3.fromRGB(180, 130, 255), 0.30, 1.2)
+
+	local ringInner = QY.UTIL.nw("Frame", {
+		Name = "RingInner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundTransparency = 1,
+		ZIndex = 319,
+	}, hub)
+	QY.UTIL.cornerFull(ringInner)
+	QY.UTIL.stroke(ringInner, Color3.fromRGB(255, 140, 220), 0.38, 1.2)
+
+	local ticks = {}
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 2
+		local r = 34
+		local t = QY.UTIL.nw("Frame", {
+			Name = "Tick" .. tostring(i),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, math.cos(a) * r, 0.5, math.sin(a) * r),
+			Size = UDim2.fromOffset(1.4, 4),
+			BackgroundColor3 = Color3.fromRGB(180, 235, 255),
+			BackgroundTransparency = i % 3 == 0 and 0.55 or 0.8,
+			BorderSizePixel = 0,
+			Rotation = math.deg(a) + 90,
+			ZIndex = 318,
+		}, hub)
+		QY.UTIL.cornerFull(t)
+		ticks[#ticks + 1] = t
+	end
+
+	local core = QY.UTIL.nw("Frame", {
+		Name = "Core",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundColor3 = Color3.fromRGB(20, 40, 70),
+		BorderSizePixel = 0,
+		ZIndex = 320,
+	}, hub)
+	QY.UTIL.cornerFull(core)
+	QY.UTIL.gradient(core, {
+		Color3.fromRGB(90, 230, 255),
+		Color3.fromRGB(150, 120, 255),
+		Color3.fromRGB(255, 120, 220),
+	}, {
+		0.15,
+		0.3,
+		0.35,
+	}, 45)
+
+	local coreText = QY.UTIL.nw("TextLabel", {
+		Name = "CoreText",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "qy",
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(6, 12, 24),
+		TextTransparency = 0.05,
+		ZIndex = 321,
+	}, core)
+
+	-- 标题
+	local title = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.new(0.9, 0, 0, 28),
+		BackgroundTransparency = 1,
+		Text = QY.CFG.TITLE,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(240, 248, 255),
+		ZIndex = 320,
+	}, card)
+
+	local titleSub = QY.UTIL.nw("TextLabel", {
+		Name = "TitleSub",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.53),
+		Size = UDim2.new(0.94, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Text = "LIQUID GLASS PRO · ROTATION EDITION",
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 7,
+		TextColor3 = Color3.fromRGB(150, 200, 240),
+		TextTransparency = 0.25,
+		ZIndex = 320,
+	}, card)
+
+	-- 进度条
+	local barTrack = QY.UTIL.nw("Frame", {
+		Name = "BarTrack",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.625),
+		Size = UDim2.new(0.76, 0, 0, 3),
+		BackgroundColor3 = Color3.fromRGB(28, 40, 66),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 0.2,
+		ZIndex = 318,
+	}, card)
+	QY.UTIL.cornerFull(barTrack)
+
+	local barFill = QY.UTIL.nw("Frame", {
+		Name = "BarFill",
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(120, 230, 255),
+		BorderSizePixel = 0,
+		ZIndex = 319,
+	}, barTrack)
+	QY.UTIL.cornerFull(barFill)
+	local barFillGrad = QY.UTIL.gradient(barFill, {
+		Color3.fromRGB(110, 225, 255),
+		Color3.fromRGB(150, 120, 255),
+		Color3.fromRGB(255, 120, 210),
+	}, {
+		0.05,
+		0.15,
+		0.1,
+	}, 0)
+
+	local barHead = QY.UTIL.nw("Frame", {
+		Name = "BarHead",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(5, 5),
+		BackgroundColor3 = Color3.fromRGB(235, 250, 255),
+		BorderSizePixel = 0,
+		ZIndex = 321,
+	}, barTrack)
+	QY.UTIL.cornerFull(barHead)
+
+	local percentLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Percent",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(0.985, 0, 0, -10),
+		Size = UDim2.fromOffset(56, 16),
+		BackgroundTransparency = 1,
+		Text = "0%",
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 8,
+		TextColor3 = Color3.fromRGB(170, 230, 255),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 321,
+	}, card)
+
+	local statusLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Status",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.695),
+		Size = UDim2.new(0.9, 0, 0, 20),
+		BackgroundTransparency = 1,
+		Text = "正在启动",
+		Font = QY.THEME.FONT_BODY,
+		TextSize = 9,
+		TextColor3 = Color3.fromRGB(200, 235, 255),
+		TextTransparency = 0.15,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 320,
+	}, card)
+
+	local logLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Log",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.79),
+		Size = UDim2.new(0.9, 0, 0, 40),
+		BackgroundTransparency = 1,
+		Text = "",
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 7,
+		TextColor3 = Color3.fromRGB(130, 190, 220),
+		TextTransparency = 0.25,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 320,
+	}, card)
+
+	local tipLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Tip",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.915),
+		Size = UDim2.new(0.9, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Text = "",
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 7,
+		TextColor3 = Color3.fromRGB(160, 200, 235),
+		TextTransparency = 0.35,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 320,
+	}, card)
+
+	-- 卡片四角小括号
+	local corners = {}
+	local function cornerMark(posX, posY, ax, ay, sx, sy)
+		local holder = QY.UTIL.nw("Frame", {
+			Name = "CardCorner",
+			AnchorPoint = Vector2.new(ax, ay),
+			Position = UDim2.new(posX, 0, posY, 0),
+			Size = UDim2.fromOffset(10, 10),
+			BackgroundTransparency = 1,
+			ZIndex = 316,
+		}, card)
+		local h = QY.UTIL.nw("Frame", {
+			Name = "H",
+			AnchorPoint = Vector2.new(ax, ay),
+			Position = UDim2.fromScale(0, 0),
+			Size = UDim2.new(0, 10, 0, 1),
+			BackgroundColor3 = Color3.fromRGB(150, 225, 255),
+			BackgroundTransparency = 0.45,
+			BorderSizePixel = 0,
+			ZIndex = 316,
+		}, holder)
+		local v = QY.UTIL.nw("Frame", {
+			Name = "V",
+			AnchorPoint = Vector2.new(ax, ay),
+			Position = UDim2.fromScale(0, 0),
+			Size = UDim2.new(0, 1, 0, 10),
+			BackgroundColor3 = Color3.fromRGB(150, 225, 255),
+			BackgroundTransparency = 0.45,
+			BorderSizePixel = 0,
+			ZIndex = 316,
+		}, holder)
+		return holder
+	end
+	corners[#corners + 1] = cornerMark(0.028, 0.055, 0, 0)
+	corners[#corners + 1] = cornerMark(0.972, 0.055, 1, 0)
+	corners[#corners + 1] = cornerMark(0.028, 0.945, 0, 1)
+	corners[#corners + 1] = cornerMark(0.972, 0.945, 1, 1)
+
+	-- 全屏闪白 / iris（过场用，不属于加载页主体视觉）
+	local flash = QY.UTIL.nw("Frame", {
+		Name = "Flash",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 330,
+	}, overlay)
+
+	local iris = QY.UTIL.nw("Frame", {
+		Name = "Iris",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = Color3.fromRGB(6, 9, 18),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
+		ZIndex = 329,
+	}, overlay)
+	QY.UTIL.cornerFull(iris)
+
+	-- 加载页专属动画
+	local lastVpX, lastVpY = -1, -1
+	QY.ANIM.add(function(dt, clock)
+		if not overlay.Parent then
+			return
+		end
+
+		ringOuter.Rotation = clock * 26
+		ringMid.Rotation = -clock * 38
+		ringInner.Rotation = clock * 62
+		hub.Rotation = math.sin(clock * 0.9) * 3
+
+		local pulse = math.sin(clock * 2.2) * 0.05
+		for i, disc in ipairs(hubAuraDiscs) do
+			if disc.Parent then
+				local base = 0.80 + (1 - i / #hubAuraDiscs) * 0.06
+				disc.BackgroundTransparency = base + pulse
+			end
+		end
+		coreText.TextTransparency = 0.05 + math.abs(math.sin(clock * 1.6)) * 0.15
+		title.TextTransparency = 0.02 + math.abs(math.sin(clock * 0.8)) * 0.10
+
+		local vp = QY.UTIL.viewport()
+		if vp.X ~= lastVpX or vp.Y ~= lastVpY then
+			lastVpX = vp.X
+			lastVpY = vp.Y
+			local cw, ch = QY.LOADER.cardSize()
+			card.Size = UDim2.fromOffset(cw, ch)
+		end
+	end)
+
+	local logHistory = {}
+
+	local function addLog(tag, text)
+		local line = string.format("[%s] %s", tostring(tag), tostring(text))
+		table.insert(logHistory, line)
+		while #logHistory > 3 do
+			table.remove(logHistory, 1)
+		end
+		logLabel.Text = table.concat(logHistory, "\n")
+	end
+
+	local loader = {
+		overlay = overlay,
+		card = card,
+		hub = hub,
+		hubAura = hubAura,
+		title = title,
+		titleSub = titleSub,
+		statusLabel = statusLabel,
+		percentLabel = percentLabel,
+		barTrack = barTrack,
+		barFill = barFill,
+		barHead = barHead,
+		tipLabel = tipLabel,
+		logLabel = logLabel,
+		flash = flash,
+		iris = iris,
+		targetProgress = 0,
+		currentProgress = 0,
+		addLog = addLog,
+	}
+
+	function loader.setProgress(p)
+		loader.targetProgress = QY.UTIL.clamp(p, 0, 1)
+	end
+
+	function loader.setStatus(text)
+		loader.statusLabel.Text = text
+	end
+
+	function loader.stepProgress(p)
+		local target = QY.UTIL.clamp(p, 0, 1)
+		loader.targetProgress = target
+		loader.statusLabel.TextTransparency = 0.5
+		QY.UTIL.tw(loader.statusLabel, 0.12, { TextTransparency = 0.15 })
+	end
+
+	QY.ANIM.add(function(dt)
+		if not loader.overlay.Parent then
+			return
+		end
+		local diff = loader.targetProgress - loader.currentProgress
+		if math.abs(diff) < 0.0015 then
+			loader.currentProgress = loader.targetProgress
+		else
+			loader.currentProgress = loader.currentProgress + diff * math.min(1, dt * 6.5)
+		end
+		local p = loader.currentProgress
+		loader.barFill.Size = UDim2.new(p, 0, 1, 0)
+		loader.barHead.Position = UDim2.fromScale(p, 0.5)
+		loader.percentLabel.Text = string.format("%d%%", math.floor(p * 100 + 0.5))
+		if p >= 0.999 then
+			barFillGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 255, 220)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 255, 230)),
+			})
+		end
+	end)
+
+	function loader.destroy()
+		if loader.overlay and loader.overlay.Parent then
+			QY.UTIL.tw(loader.overlay, QY.CFG.LOADER_FADE, { GroupTransparency = 1 })
+			task.delay(QY.CFG.LOADER_FADE + 0.05, function()
+				QY.UTIL.safeDestroy(loader.overlay)
 			end)
-			UserInputService.InputChanged:Connect(function(inp)
-				if not dragging then return end
-				if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
-					local d = inp.Position - startMouse
-					local sc = 1
-					if root.Size.X.Offset > 0 and root.AbsoluteSize.X > 0 then
-						sc = root.AbsoluteSize.X / root.Size.X.Offset
-					end
-					if sc < 0.05 then sc = 1 end
-					local nx = startCenter.X + d.X
-					local ny = startCenter.Y + d.Y
-					root.Position = UDim2.fromOffset(nx / sc, ny / sc)
+		end
+	end
+
+	QY.LOADER.instance = loader
+	return loader
+end
+
+function QY.LOADER.run(onDone)
+	local loader = QY.LOADER.instance
+	if not loader then
+		loader = QY.LOADER.build()
+	end
+
+	QY.UTIL.spawn(function()
+		local tipIndex = 1
+		local tipRunning = true
+
+		QY.UTIL.spawn(function()
+			while tipRunning and loader.tipLabel.Parent do
+				loader.tipLabel.Text = QY.CFG.TIPS[tipIndex]
+				loader.tipLabel.TextTransparency = 0.7
+				QY.UTIL.tw(loader.tipLabel, 0.4, { TextTransparency = 0.35 })
+				task.wait(2.6)
+				QY.UTIL.tw(loader.tipLabel, 0.3, { TextTransparency = 1 })
+				task.wait(0.32)
+				tipIndex = tipIndex + 1
+				if tipIndex > #QY.CFG.TIPS then
+					tipIndex = 1
 				end
-			end)
-			UserInputService.InputEnded:Connect(function(inp)
-				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-					dragging = false
+			end
+		end)
+
+		task.wait(0.18)
+		loader.addLog("boot", "initializing qy hub core")
+
+		local start = tick()
+		for _, step in ipairs(QY.LOADER.STEPS) do
+			local waitTime = 0.28
+			if step.at and step.at > 0 then
+				local elapsed = tick() - start
+				local remain = step.at - elapsed
+				if remain > 0 then
+					waitTime = remain
+				end
+			end
+			task.wait(waitTime)
+			loader.stepProgress(step.p)
+			loader.setStatus(step.status)
+			loader.addLog(step.line, step.status)
+		end
+
+		local elapsed = tick() - start
+		if elapsed < QY.CFG.LOADER_MIN_TIME then
+			task.wait(QY.CFG.LOADER_MIN_TIME - elapsed)
+		end
+
+		tipRunning = false
+
+		loader.setStatus("正在进入 · 旋转过场预热")
+		task.wait(0.24)
+
+		QY.UTIL.tw(loader.flash, 0.18, { BackgroundTransparency = 0.35 })
+		task.wait(0.18)
+		QY.UTIL.tw(loader.flash, 0.75, { BackgroundTransparency = 1 })
+
+		loader.iris.BackgroundTransparency = 0
+		QY.UTIL.tw(loader.iris, 0.5, {
+			Size = UDim2.fromOffset(math.max(QY.UTIL.viewport().X, QY.UTIL.viewport().Y) * 1.9, math.max(QY.UTIL.viewport().X, QY.UTIL.viewport().Y) * 1.9),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+
+		task.wait(0.34)
+		QY.UTIL.tw(loader.overlay, 0.42, { GroupTransparency = 1 })
+		task.wait(0.44)
+
+		if onDone then
+			local ok, err = pcall(onDone)
+			if not ok then
+				warn("[qy hub] loader callback error: " .. tostring(err))
+			end
+		end
+
+		QY.UTIL.safeDestroy(loader.overlay)
+		QY.LOADER.instance = nil
+	end)
+end
+--================================================================================
+-- [08] 音效与通知系统
+--================================================================================
+
+QY.AUDIO.enabled = false
+QY.AUDIO.volume = 0.35
+
+function QY.AUDIO.click()
+	if not QY.STATE.toggles.sfx then
+		return
+	end
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.Name = "qyUiClick"
+		s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		s.Volume = QY.AUDIO.volume
+		s.PlaybackSpeed = 1.6
+		s.Parent = QY.ROOT or workspace
+		s:Play()
+		task.delay(0.8, function()
+			QY.UTIL.safeDestroy(s)
+		end)
+	end)
+end
+
+function QY.AUDIO.tap()
+	if not QY.STATE.toggles.sfx then
+		return
+	end
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.Name = "qyUiTap"
+		s.SoundId = "rbxasset://sounds/button.wav"
+		s.Volume = QY.AUDIO.volume
+		s.PlaybackSpeed = 1.3
+		s.Parent = QY.ROOT or workspace
+		s:Play()
+		task.delay(0.8, function()
+			QY.UTIL.safeDestroy(s)
+		end)
+	end)
+end
+
+QY.NOTIFY.stack = {}
+QY.NOTIFY.order = 0
+
+function QY.NOTIFY.init()
+	if QY.NOTIFY.container and QY.NOTIFY.container.Parent then
+		return QY.NOTIFY.container
+	end
+
+	local container = QY.UTIL.nw("Frame", {
+		Name = "NotifyContainer",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -18, 0.5, 0),
+		Size = UDim2.fromOffset(QY.CFG.NOTIFY_WIDTH, 520),
+		BackgroundTransparency = 1,
+		ZIndex = 80,
+	}, QY.LAYERS.notifyLayer)
+
+	local layout = QY.UTIL.list(container, 10, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Right)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	QY.NOTIFY.container = container
+	return container
+end
+
+function QY.NOTIFY.dismiss(card, animate)
+	if not card or not card.inst or card.closed then
+		return
+	end
+	card.closed = true
+	if animate == false then
+		QY.UTIL.safeDestroy(card.inst)
+		return
+	end
+	local inst = card.inst
+	QY.UTIL.tw(inst, 0.24, {
+		GroupTransparency = 1,
+	}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local sc = inst:FindFirstChildOfClass("UIScale")
+	if sc then
+		QY.UTIL.tw(sc, 0.24, { Scale = 0.78 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	end
+	task.delay(0.28, function()
+		QY.UTIL.safeDestroy(inst)
+	end)
+end
+
+function QY.NOTIFY.trim()
+	while #QY.NOTIFY.stack > QY.CFG.NOTIFY_MAX do
+		local oldest = table.remove(QY.NOTIFY.stack, 1)
+		if oldest then
+			QY.NOTIFY.dismiss(oldest, true)
+		end
+	end
+end
+
+function QY.NOTIFY.push(title, body, accentKey, life, glyph)
+	local container = QY.NOTIFY.init()
+	QY.NOTIFY.order = QY.NOTIFY.order + 1
+
+	local accent = QY.THEME.accent(accentKey or QY.STATE.settings.accent)
+
+	local card = {}
+	card.closed = false
+	card.life = life or QY.CFG.NOTIFY_LIFE
+
+	local inst = QY.UTIL.nw("CanvasGroup", {
+		Name = "NotifyCard",
+		Size = UDim2.fromOffset(QY.CFG.NOTIFY_WIDTH, QY.CFG.NOTIFY_HEIGHT),
+		Position = UDim2.new(0, 0, 0, 0),
+		BackgroundColor3 = Color3.fromRGB(10, 14, 26),
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 80,
+	}, container)
+	inst.LayoutOrder = QY.NOTIFY.order
+	QY.UTIL.corner(inst, 16)
+	local cardScale = QY.UTIL.scale(inst, 0.82)
+
+	local tint = QY.UTIL.nw("Frame", {
+		Name = "Tint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = accent.deep,
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		ZIndex = 81,
+	}, inst)
+	QY.UTIL.corner(tint, 16)
+	QY.UTIL.gradient(tint, {
+		accent.main,
+		accent.deep,
+		Color3.fromRGB(10, 14, 26),
+	}, {
+		0.72,
+		0.88,
+		0.92,
+	}, 160)
+
+	local stroke = QY.UTIL.stroke(inst, accent.main, 0.7, 1)
+	QY.UTIL.gradient(stroke, {
+		accent.main,
+		Color3.fromRGB(255, 255, 255),
+		accent.deep,
+	}, {
+		0.6,
+		0.2,
+		0.8,
+	}, 0)
+
+	local accentBar = QY.UTIL.nw("Frame", {
+		Name = "AccentBar",
+		Position = UDim2.new(0, 0, 0, 10),
+		Size = UDim2.fromOffset(3, QY.CFG.NOTIFY_HEIGHT - 20),
+		BackgroundColor3 = accent.main,
+		BorderSizePixel = 0,
+		ZIndex = 82,
+	}, inst)
+	QY.UTIL.cornerFull(accentBar)
+	QY.FX.aura(accentBar, 0.5, 0.5, 34, accent.main, 0.88, 82)
+
+	local iconCircle = QY.UTIL.nw("Frame", {
+		Name = "Icon",
+		Position = UDim2.new(0, 14, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+		ZIndex = 82,
+	}, inst)
+	QY.UTIL.cornerFull(iconCircle)
+	local iconStroke = QY.UTIL.stroke(iconCircle, accent.main, 0.45, 1)
+
+	local iconLabel = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = glyph or "✦",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 14,
+		ZIndex = 83,
+	}, iconCircle)
+
+	local titleLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.new(0, 52, 0, 11),
+		Size = UDim2.new(1, -66, 0, 16),
+		BackgroundTransparency = 1,
+		Text = title or "",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 83,
+	}, inst)
+
+	local bodyLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Body",
+		Position = UDim2.new(0, 52, 0, 28),
+		Size = UDim2.new(1, -66, 0, 24),
+		BackgroundTransparency = 1,
+		Text = body or "",
+		TextColor3 = accent.soft,
+		TextTransparency = 0.18,
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 11,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 83,
+	}, inst)
+
+	local lifeBarBg = QY.UTIL.nw("Frame", {
+		Name = "LifeBg",
+		Position = UDim2.new(0, 52, 1, -6),
+		Size = UDim2.new(1, -66, 0, 2),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 82,
+	}, inst)
+	QY.UTIL.cornerFull(lifeBarBg)
+
+	local lifeBar = QY.UTIL.nw("Frame", {
+		Name = "Life",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		ZIndex = 83,
+	}, lifeBarBg)
+	QY.UTIL.cornerFull(lifeBar)
+
+	local btn = QY.UTIL.nw("TextButton", {
+		Name = "Hit",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 84,
+	}, inst)
+
+	card.inst = inst
+	card.life = life or QY.CFG.NOTIFY_LIFE
+	table.insert(QY.NOTIFY.stack, card)
+	QY.NOTIFY.trim()
+
+	QY.UTIL.tw(inst, 0.34, { GroupTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	QY.UTIL.tw(cardScale, 0.46, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	QY.ANIM.pulseDot(iconCircle, accent.deep, accent.main, 3.2)
+	QY.UTIL.tw(lifeBar, card.life, { Size = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+
+	btn.MouseButton1Click:Connect(function()
+		QY.NOTIFY.dismiss(card, true)
+		QY.AUDIO.click()
+	end)
+
+	task.delay(card.life, function()
+		QY.NOTIFY.dismiss(card, true)
+	end)
+
+	return card
+end
+
+function QY.NOTIFY.clear()
+	for i = #QY.NOTIFY.stack, 1, -1 do
+		local card = QY.NOTIFY.stack[i]
+		QY.NOTIFY.dismiss(card, true)
+	end
+	QY.NOTIFY.stack = {}
+end
+
+function QY.NOTIFY.ok(title, body)
+	return QY.NOTIFY.push(title, body, "lime", QY.CFG.NOTIFY_LIFE, "✓")
+end
+
+function QY.NOTIFY.warn(title, body)
+	return QY.NOTIFY.push(title, body, "amber", QY.CFG.NOTIFY_LIFE, "!")
+end
+
+function QY.NOTIFY.err(title, body)
+	return QY.NOTIFY.push(title, body, "rose", 4.0, "×")
+end
+
+function QY.NOTIFY.info(title, body)
+	return QY.NOTIFY.push(title, body, "cyan", QY.CFG.NOTIFY_LIFE, "i")
+end
+
+--================================================================================
+-- [09] 对话框系统
+--================================================================================
+
+QY.DIALOG.queue = {}
+QY.DIALOG.current = nil
+
+function QY.DIALOG.init()
+	if QY.DIALOG.overlay and QY.DIALOG.overlay.Parent then
+		return
+	end
+
+	local overlay = QY.UTIL.nw("TextButton", {
+		Name = "DialogOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(2, 4, 10),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		Visible = false,
+		ZIndex = 120,
+	}, QY.LAYERS.overlay)
+
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "DialogHolder",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(384, 222),
+		BackgroundTransparency = 1,
+		ZIndex = 121,
+	}, overlay)
+
+	local scaleInst = QY.UTIL.scale(holder, 0.86)
+
+	local card = QY.UTIL.nw("CanvasGroup", {
+		Name = "Card",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(10, 15, 28),
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		GroupTransparency = 0,
+		ZIndex = 122,
+	}, holder)
+	QY.UTIL.corner(card, 22)
+	QY.UTIL.glassAdd(card, QY.THEME.accent(QY.STATE.settings.accent or "cyan").main, 22, 0.85)
+
+	local tint = QY.UTIL.nw("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(100, 130, 220),
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 123,
+	}, card)
+	QY.UTIL.corner(tint, 22)
+	QY.UTIL.gradient(tint, {
+		Color3.fromRGB(90, 200, 255),
+		Color3.fromRGB(180, 90, 255),
+		Color3.fromRGB(255, 90, 200),
+	}, {
+		0.8,
+		0.9,
+		0.94,
+	}, 135)
+
+	local stroke = QY.UTIL.stroke(card, Color3.fromRGB(150, 230, 255), 0.35, 1.5)
+	QY.UTIL.gradient(stroke, {
+		Color3.fromRGB(150, 230, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(190, 120, 255),
+	}, {
+		0.8,
+		0.05,
+		0.8,
+	}, 0)
+
+	local glowRot = 0
+	QY.ANIM.add(function(dt)
+		if not card.Parent then
+			return
+		end
+		glowRot = (glowRot + dt * 40) % 360
+		local g = stroke:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Rotation = glowRot
+		end
+	end)
+
+	local iconWrap = QY.UTIL.nw("Frame", {
+		Name = "IconWrap",
+		Position = UDim2.new(0.5, 0, 0, -22),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = Color3.fromRGB(14, 22, 40),
+		BorderSizePixel = 0,
+		ZIndex = 124,
+	}, card)
+	QY.UTIL.cornerFull(iconWrap)
+	local iconStroke = QY.UTIL.stroke(iconWrap, Color3.fromRGB(150, 230, 255), 0.25, 2)
+	QY.UTIL.gradient(iconStroke, {
+		Color3.fromRGB(150, 230, 255),
+		Color3.fromRGB(255, 140, 220),
+	}, nil, 0)
+	QY.FX.aura(iconWrap, 0.5, 0.5, 70, Color3.fromRGB(140, 220, 255), 0.9, 124)
+
+	local iconGlyph = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "?",
+		TextColor3 = Color3.fromRGB(220, 245, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 20,
+		ZIndex = 125,
+	}, iconWrap)
+
+	local titleLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.new(0, 22, 0, 42),
+		Size = UDim2.new(1, -44, 0, 30),
+		BackgroundTransparency = 1,
+		Text = "提示",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 18,
+		ZIndex = 124,
+	}, card)
+
+	local bodyLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Body",
+		Position = UDim2.new(0, 22, 0, 80),
+		Size = UDim2.new(1, -44, 0, 52),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = Color3.fromRGB(190, 215, 240),
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 13,
+		TextWrapped = true,
+		ZIndex = 124,
+	}, card)
+
+	local inputBox = QY.UTIL.nw("TextBox", {
+		Name = "Input",
+		Position = UDim2.new(0, 22, 0, 140),
+		Size = UDim2.new(1, -44, 0, 40),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.9,
+		Text = "",
+		PlaceholderText = "请输入…",
+		PlaceholderColor3 = Color3.fromRGB(120, 140, 170),
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_BODY,
+		TextSize = 13,
+		ClearTextOnFocus = false,
+		Visible = false,
+		ZIndex = 124,
+	}, card)
+	QY.UTIL.corner(inputBox, 10)
+	QY.UTIL.stroke(inputBox, Color3.fromRGB(150, 230, 255), 0.6, 1)
+
+	local btnHolder = QY.UTIL.nw("Frame", {
+		Name = "Buttons",
+		Position = UDim2.new(0, 22, 1, -60),
+		Size = UDim2.new(1, -44, 0, 44),
+		BackgroundTransparency = 1,
+		ZIndex = 124,
+	}, card)
+	local btnLayout = QY.UTIL.list(btnHolder, 12, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center)
+	btnLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	QY.DIALOG.overlay = overlay
+	QY.DIALOG.holder = holder
+	QY.DIALOG.scale = scaleInst
+	QY.DIALOG.card = card
+	QY.DIALOG.title = titleLabel
+	QY.DIALOG.body = bodyLabel
+	QY.DIALOG.input = inputBox
+	QY.DIALOG.icon = iconGlyph
+	QY.DIALOG.buttons = btnHolder
+	QY.DIALOG.stroke = stroke
+
+	overlay.MouseButton1Click:Connect(function()
+		if QY.DIALOG.current and QY.DIALOG.current.onCancel then
+			local fn = QY.DIALOG.current.onCancel
+			QY.DIALOG.current = nil
+			QY.DIALOG.hide()
+			fn()
+		else
+			QY.DIALOG.current = nil
+			QY.DIALOG.hide()
+		end
+	end)
+end
+
+function QY.DIALOG.show()
+	QY.DIALOG.init()
+	QY.DIALOG.overlay.Visible = true
+	QY.DIALOG.overlay.BackgroundTransparency = 1
+	QY.DIALOG.card.GroupTransparency = 1
+	QY.DIALOG.scale.Scale = 0.86
+	QY.UTIL.tw(QY.DIALOG.overlay, 0.24, { BackgroundTransparency = 0.55 })
+	QY.UTIL.tw(QY.DIALOG.card, 0.3, { GroupTransparency = 0 })
+	QY.UTIL.tw(QY.DIALOG.scale, 0.34, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+end
+
+function QY.DIALOG.hide()
+	if not QY.DIALOG.overlay then
+		return
+	end
+	QY.UTIL.tw(QY.DIALOG.card, 0.2, { GroupTransparency = 1 })
+	QY.UTIL.tw(QY.DIALOG.scale, 0.2, { Scale = 0.9 })
+	QY.UTIL.tw(QY.DIALOG.overlay, 0.24, { BackgroundTransparency = 1 })
+	task.delay(0.26, function()
+		if QY.DIALOG.overlay then
+			QY.DIALOG.overlay.Visible = false
+		end
+	end)
+end
+
+function QY.DIALOG.makeButton(text, primary, accent)
+	local b = QY.UTIL.nw("TextButton", {
+		Name = "DialogBtn",
+		Size = UDim2.fromOffset(primary and 132 or 96, 36),
+		BackgroundColor3 = primary and accent.main or Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = primary and 0.12 or 0.88,
+		BorderSizePixel = 0,
+		Text = text,
+		TextColor3 = primary and Color3.fromRGB(8, 12, 20) or Color3.fromRGB(225, 235, 250),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 13,
+		AutoButtonColor = false,
+		ZIndex = 125,
+	}, QY.DIALOG.buttons)
+	QY.UTIL.corner(b, 11)
+	local s = QY.UTIL.stroke(b, primary and accent.soft or Color3.fromRGB(255, 255, 255), primary and 0.5 or 0.7, 1)
+	QY.UTIL.hoverGlow(b, primary and accent.soft or Color3.fromRGB(200, 220, 255), b.BackgroundTransparency)
+	QY.UTIL.buttonRipple(b, primary and accent.soft or Color3.fromRGB(200, 220, 255))
+	return b
+end
+
+function QY.DIALOG.clearButtons()
+	for _, c in ipairs(QY.DIALOG.buttons:GetChildren()) do
+		if c:IsA("TextButton") then
+			c:Destroy()
+		end
+	end
+end
+
+function QY.DIALOG.ask(opts)
+	QY.DIALOG.init()
+	QY.DIALOG.clearButtons()
+
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	QY.DIALOG.title.Text = opts.title or "提示"
+	QY.DIALOG.body.Text = opts.body or ""
+	QY.DIALOG.icon.Text = opts.glyph or "?"
+	QY.DIALOG.input.Visible = false
+
+	local targetH = 190
+	QY.DIALOG.holder.Size = UDim2.fromOffset(340, targetH)
+
+	local cancelBtn = QY.DIALOG.makeButton(opts.cancelText or "取消", false, accent)
+	local okBtn = QY.DIALOG.makeButton(opts.confirmText or "确定", true, accent)
+
+	QY.DIALOG.current = {
+		onConfirm = opts.onConfirm,
+		onCancel = opts.onCancel,
+	}
+
+	cancelBtn.MouseButton1Click:Connect(function()
+		QY.DIALOG.current = nil
+		QY.DIALOG.hide()
+		QY.AUDIO.tap()
+		if opts.onCancel then
+			opts.onCancel()
+		end
+	end)
+
+	okBtn.MouseButton1Click:Connect(function()
+		QY.DIALOG.current = nil
+		QY.DIALOG.hide()
+		QY.AUDIO.click()
+		if opts.onConfirm then
+			opts.onConfirm()
+		end
+	end)
+
+	QY.DIALOG.show()
+end
+
+function QY.DIALOG.alert(opts)
+	QY.DIALOG.init()
+	QY.DIALOG.clearButtons()
+
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	QY.DIALOG.title.Text = opts.title or "提示"
+	QY.DIALOG.body.Text = opts.body or ""
+	QY.DIALOG.icon.Text = opts.glyph or "i"
+	QY.DIALOG.input.Visible = false
+	QY.DIALOG.holder.Size = UDim2.fromOffset(340, 178)
+
+	local okBtn = QY.DIALOG.makeButton(opts.confirmText or "知道了", true, accent)
+	okBtn.Size = UDim2.fromOffset(140, 36)
+
+	QY.DIALOG.current = {
+		onConfirm = opts.onConfirm,
+	}
+
+	okBtn.MouseButton1Click:Connect(function()
+		QY.DIALOG.current = nil
+		QY.DIALOG.hide()
+		QY.AUDIO.click()
+		if opts.onConfirm then
+			opts.onConfirm()
+		end
+	end)
+
+	QY.DIALOG.show()
+end
+
+function QY.DIALOG.input2(opts)
+	QY.DIALOG.init()
+	QY.DIALOG.clearButtons()
+
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	QY.DIALOG.title.Text = opts.title or "输入"
+	QY.DIALOG.body.Text = opts.body or ""
+	QY.DIALOG.icon.Text = opts.glyph or "✎"
+	QY.DIALOG.input.Visible = true
+	QY.DIALOG.input.Text = opts.value or ""
+	QY.DIALOG.input.PlaceholderText = opts.placeholder or "请输入…"
+	QY.DIALOG.holder.Size = UDim2.fromOffset(340, 214)
+
+	local cancelBtn = QY.DIALOG.makeButton(opts.cancelText or "取消", false, accent)
+	local okBtn = QY.DIALOG.makeButton(opts.confirmText or "提交", true, accent)
+
+	QY.DIALOG.current = {
+		onConfirm = opts.onConfirm,
+		onCancel = opts.onCancel,
+	}
+
+	cancelBtn.MouseButton1Click:Connect(function()
+		QY.DIALOG.current = nil
+		QY.DIALOG.hide()
+		QY.AUDIO.tap()
+		if opts.onCancel then
+			opts.onCancel()
+		end
+	end)
+
+	okBtn.MouseButton1Click:Connect(function()
+		local value = QY.DIALOG.input.Text
+		QY.DIALOG.current = nil
+		QY.DIALOG.hide()
+		QY.AUDIO.click()
+		if opts.onConfirm then
+			opts.onConfirm(value)
+		end
+	end)
+
+	QY.DIALOG.show()
+end
+
+--================================================================================
+-- [09-B] 顶部 HUD（帧率 / 时钟 / 状态）
+--================================================================================
+
+function QY.HUD.build()
+	if QY.HUD.inst and QY.HUD.inst.Parent then
+		return QY.HUD.inst
+	end
+
+	local wrap = QY.UTIL.nw("Frame", {
+		Name = "HudWrap",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 14),
+		Size = UDim2.fromOffset(150, 56),
+		BackgroundTransparency = 1,
+		ZIndex = 70,
+	}, QY.LAYERS.hud)
+
+	local card = QY.UTIL.nw("CanvasGroup", {
+		Name = "HudCard",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(8, 12, 24),
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		ZIndex = 70,
+	}, wrap)
+	QY.UTIL.corner(card, 14)
+
+	local stroke = QY.UTIL.stroke(card, Color3.fromRGB(140, 220, 255), 0.65, 1)
+	QY.UTIL.gradient(stroke, {
+		Color3.fromRGB(140, 220, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(180, 120, 255),
+	}, {
+		0.6,
+		0.2,
+		0.7,
+	}, 0)
+
+	local fpsLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Fps",
+		Position = UDim2.new(0, 12, 0, 9),
+		Size = UDim2.new(0.5, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Text = "60 FPS",
+		TextColor3 = Color3.fromRGB(150, 255, 220),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 71,
+	}, card)
+
+	local clockLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Clock",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 9),
+		Size = UDim2.new(0.5, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Text = "00:00",
+		TextColor3 = Color3.fromRGB(190, 215, 245),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 71,
+	}, card)
+
+	local pingBar = QY.UTIL.nw("Frame", {
+		Name = "PingBar",
+		Position = UDim2.new(0, 12, 1, -18),
+		Size = UDim2.new(1, -24, 0, 4),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		ZIndex = 71,
+	}, card)
+	QY.UTIL.cornerFull(pingBar)
+
+	local pingFill = QY.UTIL.nw("Frame", {
+		Name = "PingFill",
+		Size = UDim2.new(0.6, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(140, 230, 255),
+		BorderSizePixel = 0,
+		ZIndex = 72,
+	}, pingBar)
+	QY.UTIL.cornerFull(pingFill)
+	QY.UTIL.gradient(pingFill, {
+		Color3.fromRGB(120, 240, 255),
+		Color3.fromRGB(160, 130, 255),
+	}, nil, 0)
+
+	QY.ANIM.add(function(dt)
+		if not card.Parent then
+			return
+		end
+		local fps = QY.STATE.stats.fps
+		fpsLabel.Text = tostring(fps) .. " FPS"
+		if fps >= 50 then
+			fpsLabel.TextColor3 = Color3.fromRGB(150, 255, 200)
+		elseif fps >= 30 then
+			fpsLabel.TextColor3 = Color3.fromRGB(255, 220, 140)
+		else
+			fpsLabel.TextColor3 = Color3.fromRGB(255, 140, 160)
+		end
+		clockLabel.Text = QY.UTIL.clockShort()
+		local ratio = QY.UTIL.clamp(fps / 60, 0.08, 1)
+		pingFill.Size = UDim2.new(ratio, 0, 1, 0)
+		pingFill.BackgroundColor3 = QY.UTIL.lerpColor(
+			Color3.fromRGB(255, 120, 150),
+			Color3.fromRGB(140, 240, 255),
+			ratio
+		)
+	end)
+
+	QY.HUD.inst = wrap
+	return wrap
+end
+
+function QY.HUD.setVisible(state)
+	if QY.HUD.inst then
+		QY.HUD.inst.Visible = state
+	end
+end
+--================================================================================
+-- [10] 灵动岛
+--================================================================================
+
+QY.ISLAND.W = 264
+QY.ISLAND.H = 48
+
+function QY.ISLAND.build()
+	if QY.ISLAND.root and QY.ISLAND.root.Parent then
+		return QY.ISLAND.root
+	end
+
+	local island = QY.UTIL.nw("TextButton", {
+		Name = "QyIsland",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 16),
+		Size = UDim2.fromOffset(QY.ISLAND.W, QY.ISLAND.H),
+		BackgroundColor3 = Color3.fromRGB(9, 12, 22),
+		BackgroundTransparency = 0.04,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 60,
+	}, QY.LAYERS.islandLayer)
+
+	QY.UTIL.cornerFull(island)
+	QY.UTIL.glassAdd(island, QY.THEME.accent(QY.STATE.settings.accent or "cyan").main, 999, 0.9)
+
+	local tint = QY.UTIL.nw("Frame", {
+		Name = "Tint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(60, 120, 200),
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		ZIndex = 60,
+	}, island)
+	QY.UTIL.cornerFull(tint)
+	QY.UTIL.gradient(tint, {
+		Color3.fromRGB(120, 230, 255),
+		Color3.fromRGB(120, 80, 255),
+		Color3.fromRGB(255, 90, 200),
+	}, {
+		0.84,
+		0.9,
+		0.92,
+	}, 20)
+
+	local glassTex = QY.UTIL.nw("ImageLabel", {
+		Name = "GlassTex",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = QY.CFG.BG_IMAGE_MAIN,
+		ScaleType = Enum.ScaleType.Crop,
+		ImageTransparency = 0.55,
+		ZIndex = 61,
+	}, island)
+	QY.UTIL.cornerFull(glassTex)
+
+	local sheen = QY.UTIL.nw("Frame", {
+		Name = "Sheen",
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.new(1, 0, 0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 62,
+	}, island)
+	QY.UTIL.gradient(sheen, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		0.78,
+		0.98,
+	}, 90)
+
+	local stroke = QY.UTIL.stroke(island, Color3.fromRGB(160, 230, 255), 0.6, 1)
+	QY.UTIL.gradient(stroke, {
+		Color3.fromRGB(160, 230, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(190, 120, 255),
+		Color3.fromRGB(255, 140, 220),
+	}, {
+		0.55,
+		0.05,
+		0.4,
+		0.6,
+	}, 0)
+
+	local orbWrap = QY.UTIL.nw("Frame", {
+		Name = "OrbWrap",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 15, 0.5, 0),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundTransparency = 1,
+		ZIndex = 63,
+	}, island)
+
+	local orbRing = QY.UTIL.nw("Frame", {
+		Name = "OrbRing",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 63,
+	}, orbWrap)
+	QY.UTIL.cornerFull(orbRing)
+	local orbRingStroke = QY.UTIL.stroke(orbRing, Color3.fromRGB(150, 240, 255), 0.55, 1.5)
+	QY.UTIL.gradient(orbRingStroke, {
+		Color3.fromRGB(150, 240, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 140, 220),
+	}, {
+		0.9,
+		0.05,
+		0.9,
+	}, 0)
+
+	local orbCore = QY.UTIL.nw("Frame", {
+		Name = "OrbCore",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(11, 11),
+		BackgroundColor3 = Color3.fromRGB(140, 240, 255),
+		BorderSizePixel = 0,
+		ZIndex = 64,
+	}, orbWrap)
+	QY.UTIL.cornerFull(orbCore)
+	QY.FX.aura(orbWrap, 0.5, 0.5, 40, Color3.fromRGB(130, 230, 255), 0.88, 63)
+
+	local titleLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 45, 0.5, -8),
+		Size = UDim2.new(1, -120, 0, 16),
+		BackgroundTransparency = 1,
+		Text = QY.CFG.ISLAND_TEXT,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextStrokeColor3 = Color3.fromRGB(0, 0, 0),
+		TextStrokeTransparency = 0.85,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 64,
+	}, island)
+
+	local subLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Sub",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 45, 0.5, 8),
+		Size = UDim2.new(1, -120, 0, 12),
+		BackgroundTransparency = 1,
+		Text = "● HUB ONLINE · V" .. QY.CFG.VERSION,
+		TextColor3 = Color3.fromRGB(150, 235, 210),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 0.15,
+		ZIndex = 64,
+	}, island)
+
+	local eqHolder = QY.UTIL.nw("Frame", {
+		Name = "Eq",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -74, 0.5, 0),
+		Size = UDim2.fromOffset(26, 18),
+		BackgroundTransparency = 1,
+		ZIndex = 64,
+	}, island)
+
+	local eqBars = {}
+	for i = 1, 4 do
+		local bar = QY.UTIL.nw("Frame", {
+			Name = "EqBar" .. tostring(i),
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, (i - 1) * 6, 1, 0),
+			Size = UDim2.new(0, 3, 0, 6),
+			BackgroundColor3 = Color3.fromRGB(150, 240, 255),
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			ZIndex = 64,
+		}, eqHolder)
+		QY.UTIL.cornerFull(bar)
+		eqBars[i] = { inst = bar, phase = math.random() * 6.28, speed = 1.4 + math.random() * 2 }
+	end
+
+	local growBtn = QY.UTIL.nw("TextButton", {
+		Name = "GrowBtn",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		Size = UDim2.fromOffset(62, 34),
+		BackgroundColor3 = Color3.fromRGB(140, 240, 255),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		Text = "展开",
+		TextColor3 = Color3.fromRGB(230, 250, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 11,
+		AutoButtonColor = false,
+		ZIndex = 65,
+	}, island)
+	QY.UTIL.cornerFull(growBtn)
+	local growStroke = QY.UTIL.stroke(growBtn, Color3.fromRGB(180, 245, 255), 0.45, 1)
+	QY.UTIL.buttonRipple(growBtn, Color3.fromRGB(180, 245, 255))
+
+	local scaleInst = QY.UTIL.scale(island, 1)
+
+	QY.ISLAND.root = island
+	QY.ISLAND.orb = orbCore
+	QY.ISLAND.orbRing = orbRing
+	QY.ISLAND.title = titleLabel
+	QY.ISLAND.sub = subLabel
+	QY.ISLAND.growBtn = growBtn
+	QY.ISLAND.scale = scaleInst
+	QY.ISLAND.eqBars = eqBars
+	QY.ISLAND.stroke = stroke
+
+	QY.ANIM.add(function(dt)
+		if not island.Parent then
+			return
+		end
+		local k = (math.sin(QY.ANIM.clock * 2.2) + 1) / 2
+		orbCore.BackgroundColor3 = QY.UTIL.lerpColor(
+			Color3.fromRGB(90, 210, 255),
+			Color3.fromRGB(180, 255, 235),
+			k
+		)
+		orbCore.BackgroundTransparency = 0.1 + k * 0.25
+		orbRingStroke.Transparency = 0.65 - k * 0.3
+		orbRingStroke.Parent.Rotation = (orbRingStroke.Parent.Rotation + dt * 30) % 360
+	end)
+
+	QY.ANIM.add(function(dt, clock)
+		if not island.Parent then
+			return
+		end
+		for _, bar in ipairs(eqBars) do
+			local h = 4 + (math.sin(clock * bar.speed + bar.phase) + 1) / 2 * 12
+			bar.inst.Size = UDim2.new(0, 3, 0, h)
+			bar.inst.BackgroundTransparency = 0.45 - (h - 4) / 12 * 0.35
+		end
+	end)
+
+	-- 拖动
+	local downPos = nil
+	local startPos = nil
+	local moved = false
+
+	island.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			downPos = input.Position
+			startPos = island.Position
+			moved = false
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not downPos then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = Vector2.new(input.Position.X - downPos.X, input.Position.Y - downPos.Y)
+			if delta.Magnitude > 8 then
+				moved = true
+			end
+			if moved then
+				local vp = QY.UTIL.viewport()
+				local nx = startPos.X.Offset + delta.X
+				local ny = startPos.Y.Offset + delta.Y
+				island.Position = UDim2.new(
+					startPos.X.Scale,
+					math.clamp(nx, -vp.X * 0.4, vp.X * 0.4),
+					startPos.Y.Scale,
+					math.clamp(ny, -12, vp.Y - QY.ISLAND.H * 2)
+				)
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if not downPos then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local wasMove = moved
+			downPos = nil
+			startPos = nil
+			moved = false
+			if not wasMove then
+				QY.ISLAND.expand()
+			end
+		end
+	end)
+
+	growBtn.MouseButton1Click:Connect(function()
+		QY.ISLAND.expand()
+	end)
+
+	return island
+end
+
+function QY.ISLAND.show(animated)
+	local island = QY.ISLAND.build()
+	island.Visible = true
+	QY.STATE.stats.islandOpen = true
+	if animated ~= false then
+		QY.ISLAND.scale.Scale = 0.55
+		island.BackgroundTransparency = 1
+		island.Position = UDim2.new(0.5, 0, 0, -30)
+		QY.UTIL.tw(QY.ISLAND.scale, 0.55, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		QY.UTIL.tw(island, 0.5, { BackgroundTransparency = 0.04 })
+		QY.UTIL.tw(island, 0.6, { Position = UDim2.new(0.5, 0, 0, 16) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	end
+end
+
+function QY.ISLAND.hide(animated)
+	local island = QY.ISLAND.root
+	if not island then
+		return
+	end
+	QY.STATE.stats.islandOpen = false
+	if animated == false then
+		island.Visible = false
+		return
+	end
+	QY.UTIL.tw(QY.ISLAND.scale, 0.3, { Scale = 0.4 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	QY.UTIL.tw(island, 0.3, { BackgroundTransparency = 1 })
+	task.delay(0.32, function()
+		island.Visible = false
+		QY.ISLAND.scale.Scale = 1
+	end)
+end
+
+function QY.ISLAND.expand()
+	if QY.WIN.isOpen then
+		return
+	end
+	QY.AUDIO.click()
+	QY.UTIL.haptic("Medium")
+	QY.TRANS.open()
+end
+
+function QY.ISLAND.setStatus(text, color)
+	if QY.ISLAND.sub then
+		QY.ISLAND.sub.Text = text
+		if color then
+			QY.ISLAND.sub.TextColor3 = color
+		end
+	end
+end
+
+function QY.ISLAND.pulse()
+	local island = QY.ISLAND.root
+	if not island then
+		return
+	end
+	local ghost = QY.UTIL.nw("Frame", {
+		Name = "IslandPulse",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 59,
+	}, island)
+	QY.UTIL.cornerFull(ghost)
+	local s = QY.UTIL.stroke(ghost, Color3.fromRGB(150, 240, 255), 0.2, 2)
+	QY.UTIL.tw(ghost, 0.7, {
+		Size = UDim2.new(1, 46, 1, 46),
+	}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	QY.UTIL.tw(s, 0.7, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay(0.75, function()
+		QY.UTIL.safeDestroy(ghost)
+	end)
+end
+--================================================================================
+-- [11] 旋转过场（灵动岛 ⇄ 功能面板）
+--================================================================================
+
+QY.TRANS.BLADES = 26
+QY.TRANS.busy = false
+
+function QY.TRANS.build()
+	if QY.TRANS.holder and QY.TRANS.holder.Parent then
+		return QY.TRANS.holder
+	end
+
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "RotateTransition",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = false,
+		Visible = false,
+		ZIndex = 200,
+	}, QY.LAYERS.transition)
+
+	local center = QY.UTIL.nw("Frame", {
+		Name = "Center",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(10, 10),
+		BackgroundTransparency = 1,
+		ZIndex = 201,
+	}, holder)
+
+	-- 核心光球
+	local coreLayers = {}
+	for i = 1, 6 do
+		local k = i / 6
+		local disc = QY.UTIL.nw("Frame", {
+			Name = "CoreDisc" .. tostring(i),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(k * 160, k * 160),
+			BackgroundColor3 = QY.UTIL.lerpColor(Color3.fromRGB(160, 240, 255), Color3.fromRGB(140, 110, 255), k),
+			BackgroundTransparency = 0.55 + (1 - k) * 0.3,
+			BorderSizePixel = 0,
+			ZIndex = 201,
+		}, center)
+		QY.UTIL.cornerFull(disc)
+		coreLayers[i] = disc
+	end
+
+	-- 旋转扇叶
+	local bladeHolder = QY.UTIL.nw("Frame", {
+		Name = "BladeHolder",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(2400, 2400),
+		BackgroundTransparency = 1,
+		ZIndex = 202,
+	}, center)
+
+	local blades = {}
+	for i = 1, QY.TRANS.BLADES do
+		local blade = QY.UTIL.nw("Frame", {
+			Name = "Blade" .. tostring(i),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(0.5, 0, 0, 26),
+			BackgroundColor3 = QY.UTIL.lerpColor(
+				Color3.fromRGB(150, 240, 255),
+				Color3.fromRGB(190, 120, 255),
+				(i % 8) / 8
+			),
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			Rotation = (i - 1) * (360 / QY.TRANS.BLADES),
+			ZIndex = 202,
+		}, bladeHolder)
+		QY.UTIL.gradient(blade, {
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(255, 255, 255),
+		}, {
+			0.05,
+			0.95,
+		}, 0)
+		blades[i] = blade
+	end
+
+	-- 旋转环
+	local rings = {}
+	for i = 1, 3 do
+		local ring = QY.UTIL.nw("Frame", {
+			Name = "TransRing" .. tostring(i),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(120, 120),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 203,
+		}, center)
+		QY.UTIL.cornerFull(ring)
+		local s = QY.UTIL.stroke(ring, Color3.fromRGB(170, 240, 255), 0.2, 2 + i)
+		QY.UTIL.gradient(s, {
+			Color3.fromRGB(150, 240, 255),
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(190, 120, 255),
+			Color3.fromRGB(150, 240, 255),
+		}, {
+			0.9,
+			0.05,
+			0.5,
+			0.9,
+		}, 0)
+		rings[i] = ring
+	end
+
+	-- 闪光
+	local flash = QY.UTIL.nw("Frame", {
+		Name = "Flash",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 205,
+	}, holder)
+
+	-- 屏幕外旋转弧线
+	local arcHolder = QY.UTIL.nw("Frame", {
+		Name = "ArcHolder",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(1600, 1600),
+		BackgroundTransparency = 1,
+		ZIndex = 199,
+	}, holder)
+
+	local arcs = {}
+	for i = 1, 4 do
+		local arc = QY.UTIL.nw("Frame", {
+			Name = "Arc" .. tostring(i),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(900 + i * 130, 900 + i * 130),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 199,
+			Rotation = i * 24,
+		}, arcHolder)
+		QY.UTIL.cornerFull(arc)
+		local s = QY.UTIL.stroke(arc, Color3.fromRGB(140, 220, 255), 0.85, 2)
+		QY.UTIL.gradient(s, {
+			Color3.fromRGB(140, 220, 255),
+			Color3.fromRGB(255, 255, 255),
+			Color3.fromRGB(140, 220, 255),
+		}, {
+			1,
+			0.25,
+			1,
+		}, 0)
+		arcs[i] = arc
+	end
+
+	QY.TRANS.holder = holder
+	QY.TRANS.center = center
+	QY.TRANS.blades = blades
+	QY.TRANS.bladeHolder = bladeHolder
+	QY.TRANS.rings = rings
+	QY.TRANS.flash = flash
+	QY.TRANS.arcHolder = arcHolder
+	QY.TRANS.arcs = arcs
+	QY.TRANS.coreLayers = coreLayers
+
+	return holder
+end
+
+function QY.TRANS.streaks(fromX, fromY, count, colorA, colorB)
+	local holder = QY.TRANS.holder
+	if not holder then
+		return
+	end
+
+	local parts = {}
+	for i = 1, count or 18 do
+		local ang = (i / (count or 18)) * math.pi * 2 + math.random() * 0.4
+		local len = math.random(40, 120)
+		local streak = QY.UTIL.nw("Frame", {
+			Name = "Streak",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(fromX, fromY),
+			Size = UDim2.fromOffset(2, 2),
+			BackgroundColor3 = QY.UTIL.lerpColor(colorA, colorB, math.random()),
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			ZIndex = 204,
+			Rotation = math.deg(ang),
+		}, holder)
+		QY.UTIL.cornerFull(streak)
+		parts[i] = {
+			inst = streak,
+			ang = ang,
+			speed = math.random(600, 1400),
+			life = 0,
+			maxLife = 0.38 + math.random() * 0.22,
+			len = len,
+		}
+	end
+
+	local dead = false
+	local function tick(dt)
+		if dead then
+			return
+		end
+		local alive = false
+		for _, p in ipairs(parts) do
+			if p.inst and p.inst.Parent and p.life < p.maxLife then
+				alive = true
+				p.life = p.life + dt
+				local d = p.speed * p.life
+				local sx = fromX + math.cos(p.ang) * d / math.max(1, QY.UTIL.viewport().X)
+				local sy = fromY + math.sin(p.ang) * d / math.max(1, QY.UTIL.viewport().Y)
+				p.inst.Position = UDim2.fromScale(sx, sy)
+				p.inst.Size = UDim2.fromOffset(2, p.len * (1 - p.life / p.maxLife))
+				p.inst.BackgroundTransparency = 0.2 + (p.life / p.maxLife) * 0.8
+			end
+		end
+		if not alive then
+			dead = true
+			for _, p in ipairs(parts) do
+				QY.UTIL.safeDestroy(p.inst)
+			end
+			QY.ANIM.remove(tick)
+		end
+	end
+	QY.ANIM.add(tick)
+end
+
+function QY.TRANS.play(fromScale, direction)
+	local holder = QY.TRANS.build()
+	holder.Visible = true
+
+	local vp = QY.UTIL.viewport()
+	local strongest = math.max(vp.X, vp.Y)
+
+	QY.TRANS.arcHolder.Rotation = direction == "close" and 0 or -40
+	QY.TRANS.bladeHolder.Rotation = 0
+
+	for _, arc in ipairs(QY.TRANS.arcs) do
+		QY.UTIL.tw(arc, 0.6, {
+			Size = UDim2.fromOffset(strongest * 1.6, strongest * 1.6),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local s = arc:FindFirstChildOfClass("UIStroke")
+		if s then
+			QY.UTIL.tw(s, 0.6, { Transparency = 1 })
+		end
+	end
+
+	QY.UTIL.tw(QY.TRANS.arcHolder, 0.62, {
+		Rotation = direction == "close" and -120 or 120,
+	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+	for _, ring in ipairs(QY.TRANS.rings) do
+		local s = ring:FindFirstChildOfClass("UIStroke")
+		QY.UTIL.tw(ring, 0.55, {
+			Size = UDim2.fromOffset(strongest * 1.1, strongest * 1.1),
+		}, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+		if s then
+			QY.UTIL.tw(s, 0.55, { Transparency = 1 })
+		end
+	end
+
+	QY.UTIL.tw(QY.TRANS.bladeHolder, 0.58, {
+		Rotation = direction == "close" and 200 or -220,
+	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+	for i, blade in ipairs(QY.TRANS.blades) do
+		QY.UTIL.delay(0.02 * (i % 5), function()
+			blade.BackgroundTransparency = 0.35
+			QY.UTIL.tw(blade, 0.42, {
+				Size = UDim2.new(0.5, 0, 0, 80),
+				BackgroundTransparency = 1,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(0.46, function()
+				if blade and blade.Parent then
+					blade.Size = UDim2.new(0.5, 0, 0, 26)
+					blade.BackgroundTransparency = 0.55
 				end
 			end)
 		end)
+	end
 
-		-- 右侧按钮
-		local minBtn = new("TextButton", header, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -46, 0.5, 0),
-			Size = UDim2.fromOffset(28, 26),
-			BackgroundColor3 = WHITE, BackgroundTransparency = 0.93,
-			BorderSizePixel = 0, Text = "—", TextColor3 = Color3.fromRGB(210, 230, 255),
-			Font = Enum.Font.GothamBold, TextSize = 13, AutoButtonColor = false,
-		})
-		corner(minBtn, 8)
-		local closeBtn = new("TextButton", header, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -12, 0.5, 0),
-			Size = UDim2.fromOffset(28, 26),
-			BackgroundColor3 = WHITE, BackgroundTransparency = 0.93,
-			BorderSizePixel = 0, Text = "×", TextColor3 = Color3.fromRGB(255, 150, 170),
-			Font = Enum.Font.GothamBold, TextSize = 15, AutoButtonColor = false,
-		})
-		corner(closeBtn, 8)
-
-		-- 顶栏 tag 容器
-		local tagHolder = new("Frame", header, {
-			Name = "TagHolder",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 0),
-			Size = UDim2.fromOffset(10, 26),
+	for i, disc in ipairs(QY.TRANS.coreLayers) do
+		QY.UTIL.tw(disc, 0.44, {
+			Size = UDim2.fromOffset(180 + i * 90, 180 + i * 90),
 			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-		})
-		local tagLayout = Instance.new("UIListLayout")
-		tagLayout.FillDirection = Enum.FillDirection.Horizontal
-		tagLayout.Padding = UDim.new(0, 8)
-		tagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		tagLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-		tagLayout.Parent = tagHolder
+		}, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+		task.delay(0.5, function()
+			if disc and disc.Parent then
+				disc.Size = UDim2.fromOffset((i / 6) * 160, (i / 6) * 160)
+				disc.BackgroundTransparency = 0.55 + (1 - i / 6) * 0.3
+			end
+		end)
+	end
 
-		-- 侧栏
-		local sbw = math.clamp(tonumber(cfg.SideBarWidth) or 185, 120, 240)
-		local sidebar = new("ScrollingFrame", glass, {
-			Name = "Sidebar",
-			Position = UDim2.new(0, 10, 0, headerH + 4),
-			Size = UDim2.new(0, sbw - 8, 1, -(headerH + 4) - 12),
-			BackgroundColor3 = WHITE,
-			BackgroundTransparency = 0.94,
+	QY.TRANS.streaks(0.5, 0.42, 22, Color3.fromRGB(150, 240, 255), Color3.fromRGB(200, 130, 255))
+
+	QY.UTIL.tw(QY.TRANS.flash, 0.12, { BackgroundTransparency = 0.62 })
+	task.delay(0.13, function()
+		QY.UTIL.tw(QY.TRANS.flash, 0.4, { BackgroundTransparency = 1 })
+	end)
+
+	task.delay(0.62, function()
+		if QY.TRANS.holder then
+			QY.TRANS.holder.Visible = false
+			for _, arc in ipairs(QY.TRANS.arcs) do
+				arc.Size = UDim2.fromOffset(900 + 130, 900 + 130)
+				local s = arc:FindFirstChildOfClass("UIStroke")
+				if s then
+					s.Transparency = 0.85
+				end
+			end
+			for _, ring in ipairs(QY.TRANS.rings) do
+				ring.Size = UDim2.fromOffset(120, 120)
+				local s = ring:FindFirstChildOfClass("UIStroke")
+				if s then
+					s.Transparency = 0.2
+				end
+			end
+		end
+	end)
+end
+
+function QY.TRANS.openBody()
+	if QY.TRANS.busy then
+		return
+	end
+	QY.TRANS.busy = true
+
+	local island = QY.ISLAND.root
+	if island then
+		QY.UTIL.tw(island, 0.4, { Rotation = -90 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		QY.UTIL.tw(QY.ISLAND.scale, 0.4, { Scale = 0.2 })
+		QY.UTIL.tw(island, 0.4, { BackgroundTransparency = 1 })
+	end
+
+	QY.TRANS.play(1, "open")
+
+	task.delay(0.1, function()
+		QY.WIN.open()
+	end)
+
+	task.wait(0.62)
+
+	if island then
+		island.Visible = false
+		island.Rotation = 0
+		island.BackgroundTransparency = 0.04
+		if QY.ISLAND.scale then
+			QY.ISLAND.scale.Scale = 1
+		end
+	end
+	QY.STATE.stats.islandOpen = false
+	QY.TRANS.busy = false
+end
+
+function QY.TRANS.closeBody()
+	if QY.TRANS.busy then
+		return
+	end
+	QY.TRANS.busy = true
+
+	QY.WIN.closeWithSpin()
+	QY.TRANS.play(1, "close")
+
+	task.delay(0.42, function()
+		QY.ISLAND.show(true)
+		QY.ISLAND.pulse()
+	end)
+
+	task.wait(0.72)
+	QY.TRANS.busy = false
+end
+
+function QY.TRANS.open()
+	task.spawn(QY.TRANS.openBody)
+end
+
+function QY.TRANS.close()
+	task.spawn(QY.TRANS.closeBody)
+end
+
+function QY.TRANS.flashScreen(color, strength)
+	local flash = QY.UTIL.nw("Frame", {
+		Name = "ScreenFlash",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = color or Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 250,
+	}, QY.LAYERS.transition)
+
+	QY.UTIL.tw(flash, 0.1, { BackgroundTransparency = 1 - (strength or 0.5) })
+	task.delay(0.12, function()
+		QY.UTIL.tw(flash, 0.42, { BackgroundTransparency = 1 })
+	end)
+	task.delay(0.6, function()
+		QY.UTIL.safeDestroy(flash)
+	end)
+end
+--================================================================================
+-- [12] 主窗口 · 玻璃外壳
+--================================================================================
+
+QY.WIN.isOpen = false
+QY.WIN.W = QY.CFG.WINDOW_W
+QY.WIN.H = QY.CFG.WINDOW_H
+
+function QY.WIN.build()
+	if QY.WIN.root and QY.WIN.root.Parent then
+		return QY.WIN.root
+	end
+
+	local winLayer = QY.LAYERS.windowLayer
+
+	local root = QY.UTIL.nw("CanvasGroup", {
+		Name = "qyWindow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(QY.WIN.W, QY.WIN.H),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = false,
+		GroupTransparency = 1,
+		Visible = false,
+		ZIndex = 20,
+	}, winLayer)
+
+	local outerScale = QY.UTIL.scale(root, 1)
+
+	-- 投影
+	local shadow = QY.UTIL.nw("Frame", {
+		Name = "Shadow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.new(1, 40, 1, 40),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+		ZIndex = 20,
+	}, root)
+	QY.UTIL.corner(shadow, QY.CFG.RADIUS + 10)
+	QY.UTIL.gradient(shadow, {
+		Color3.fromRGB(0, 0, 0),
+		Color3.fromRGB(0, 0, 0),
+	}, {
+		1,
+		0.15,
+		1,
+	}, 90)
+
+	-- 玻璃主体
+	local glass = QY.UTIL.nw("CanvasGroup", {
+		Name = "Glass",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(9, 13, 24),
+		BackgroundTransparency = 0.02,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 21,
+	}, root)
+	QY.UTIL.corner(glass, QY.CFG.RADIUS)
+
+	local glassBase = QY.UTIL.nw("Frame", {
+		Name = "GlassBase",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(10, 16, 30),
+		BorderSizePixel = 0,
+		ZIndex = 21,
+	}, glass)
+	QY.UTIL.corner(glassBase, QY.CFG.RADIUS)
+	QY.UTIL.gradient(glassBase, {
+		Color3.fromRGB(16, 24, 46),
+		Color3.fromRGB(10, 13, 26),
+		Color3.fromRGB(20, 12, 34),
+	}, {
+		0.02,
+		0,
+		0.04,
+	}, 120)
+
+	local glassTex = QY.UTIL.nw("ImageLabel", {
+		Name = "GlassTex",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = QY.CFG.BG_IMAGE_MAIN,
+		ScaleType = Enum.ScaleType.Crop,
+		ImageTransparency = 0.62,
+		ZIndex = 22,
+	}, glass)
+	QY.UTIL.corner(glassTex, QY.CFG.RADIUS)
+
+	local glassTint = QY.UTIL.nw("Frame", {
+		Name = "GlassTint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 23,
+	}, glass)
+	QY.UTIL.corner(glassTint, QY.CFG.RADIUS)
+	QY.UTIL.gradient(glassTint, {
+		Color3.fromRGB(120, 200, 255),
+		Color3.fromRGB(150, 110, 255),
+		Color3.fromRGB(255, 130, 210),
+	}, {
+		0.86,
+		0.92,
+		0.95,
+	}, 135)
+
+	-- 背景动效
+	local decoHolder = QY.UTIL.nw("Frame", {
+		Name = "Deco",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 24,
+	}, glass)
+
+	QY.FX.aurora(decoHolder, 0.22, 0.26, 620, 420, Color3.fromRGB(60, 190, 255), Color3.fromRGB(120, 70, 255), 18, 0.9)
+	QY.FX.aurora(decoHolder, 0.82, 0.78, 560, 380, Color3.fromRGB(255, 70, 190), Color3.fromRGB(80, 60, 255), -22, 0.92)
+	QY.FX.starField(decoHolder, 46, 24)
+	QY.FX.gridLines(decoHolder, Color3.fromRGB(130, 190, 255), 0.95, 12, 24)
+
+	QY.ANIM.add(function(dt)
+		if not decoHolder.Parent then
+			return
+		end
+		decoHolder.Rotation = math.sin(QY.ANIM.clock * 0.25) * 1.2
+	end)
+
+	-- 顶部高光
+	local specular = QY.UTIL.nw("Frame", {
+		Name = "Specular",
+		Position = UDim2.new(0, 18, 0, 6),
+		Size = UDim2.new(1, -36, 0, 2),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ZIndex = 26,
+	}, glass)
+	QY.UTIL.cornerFull(specular)
+	QY.UTIL.gradient(specular, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(180, 240, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1,
+		0.15,
+		1,
+	}, 0)
+
+	-- 玻璃描边
+	local borderStroke = QY.UTIL.stroke(glass, Color3.fromRGB(160, 230, 255), 0.4, 1.6)
+	QY.UTIL.gradient(borderStroke, {
+		Color3.fromRGB(160, 230, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(190, 120, 255),
+		Color3.fromRGB(255, 140, 220),
+		Color3.fromRGB(160, 230, 255),
+	}, {
+		0.55,
+		0.05,
+		0.35,
+		0.55,
+		0.55,
+	}, 0)
+
+	local strokeRot = 0
+	QY.ANIM.add(function(dt)
+		if not glass.Parent then
+			return
+		end
+		strokeRot = (strokeRot + dt * 22) % 360
+		local g = borderStroke:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Rotation = strokeRot
+		end
+	end)
+
+	-- 四角装饰
+	local function cornerTick(ax, ay)
+		local holder = QY.UTIL.nw("Frame", {
+			Name = "Corner",
+			AnchorPoint = Vector2.new(ax, ay),
+			Position = UDim2.new(ax, ax == 0 and 14 or -14, ay, ay == 0 and 14 or -14),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundTransparency = 1,
+			ZIndex = 30,
+		}, glass)
+
+		local h = QY.UTIL.nw("Frame", {
+			AnchorPoint = Vector2.new(0, ay),
+			Position = UDim2.new(0, 0, ay, 0),
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = Color3.fromRGB(170, 240, 255),
+			BackgroundTransparency = 0.5,
 			BorderSizePixel = 0,
-			ScrollBarThickness = 0,
+			ZIndex = 30,
+		}, holder)
+		QY.UTIL.cornerFull(h)
+
+		local v = QY.UTIL.nw("Frame", {
+			AnchorPoint = Vector2.new(ax, 0),
+			Position = UDim2.new(ax, 0, 0, 0),
+			Size = UDim2.new(0, 1, 1, 0),
+			BackgroundColor3 = Color3.fromRGB(170, 240, 255),
+			BackgroundTransparency = 0.5,
+			BorderSizePixel = 0,
+			ZIndex = 30,
+		}, holder)
+		QY.UTIL.cornerFull(v)
+
+		return holder
+	end
+	cornerTick(0, 0)
+	cornerTick(1, 0)
+	cornerTick(0, 1)
+	cornerTick(1, 1)
+
+	-- 内容根
+	local content = QY.UTIL.nw("Frame", {
+		Name = "Content",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 40,
+	}, glass)
+
+	-- 标题栏
+	local header = QY.UTIL.nw("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, QY.CFG.HEADER_H),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Active = true,
+		ZIndex = 41,
+	}, content)
+
+	local headerLine = QY.UTIL.nw("Frame", {
+		Name = "HeaderLine",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, 0),
+		Size = UDim2.new(1, -32, 0, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		ZIndex = 42,
+	}, header)
+	QY.UTIL.gradient(headerLine, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1,
+		0.35,
+		1,
+	}, 0)
+
+	local avatarHolder = QY.UTIL.nw("Frame", {
+		Name = "AvatarHolder",
+		Position = UDim2.new(0, 16, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.fromOffset(32, 32),
+		BackgroundColor3 = Color3.fromRGB(20, 30, 50),
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, header)
+	QY.UTIL.cornerFull(avatarHolder)
+	local avatarStroke = QY.UTIL.stroke(avatarHolder, Color3.fromRGB(160, 235, 255), 0.35, 1.5)
+	QY.UTIL.gradient(avatarStroke, {
+		Color3.fromRGB(160, 235, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(190, 120, 255),
+	}, {
+		0.85,
+		0.1,
+		0.85,
+	}, 0)
+
+	local avatarImg = QY.UTIL.nw("ImageLabel", {
+		Name = "Avatar",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = "",
+		ZIndex = 44,
+	}, avatarHolder)
+	QY.UTIL.cornerFull(avatarImg)
+
+	local avatarFallback = QY.UTIL.nw("TextLabel", {
+		Name = "Fallback",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "qy",
+		TextColor3 = Color3.fromRGB(180, 235, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 13,
+		ZIndex = 44,
+	}, avatarHolder)
+
+	task.spawn(function()
+		local ok, url = pcall(function()
+			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and url and avatarImg.Parent then
+			avatarImg.Image = url
+			avatarFallback.Visible = false
+		end
+	end)
+
+	local titleGroup = QY.UTIL.nw("Frame", {
+		Name = "TitleGroup",
+		Position = UDim2.new(0, 58, 0, 0),
+		Size = UDim2.new(0, 220, 1, 0),
+		BackgroundTransparency = 1,
+		ZIndex = 43,
+	}, header)
+
+	local titleMain = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.new(0, 0, 0, 11),
+		Size = UDim2.new(1, 0, 0, 18),
+		BackgroundTransparency = 1,
+		Text = QY.CFG.TITLE .. "  <font color='#8CE4FF'>·</font>  HUB",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		RichText = true,
+		ZIndex = 43,
+	}, titleGroup)
+
+	local titleSub = QY.UTIL.nw("TextLabel", {
+		Name = "Sub",
+		Position = UDim2.new(0, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 12),
+		BackgroundTransparency = 1,
+		Text = "LIQUID GLASS PRO  ·  V" .. QY.CFG.VERSION .. "  ·  " .. LocalPlayer.DisplayName,
+		TextColor3 = Color3.fromRGB(150, 185, 220),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 0.2,
+		ZIndex = 43,
+	}, titleGroup)
+
+	-- 右侧工具区
+	local toolHolder = QY.UTIL.nw("Frame", {
+		Name = "Tools",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(186, 34),
+		BackgroundTransparency = 1,
+		ZIndex = 43,
+	}, header)
+	local toolLayout = QY.UTIL.list(toolHolder, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right)
+	toolLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local function makeToolBtn(glyph, width, accentColor)
+		local b = QY.UTIL.nw("TextButton", {
+			Name = "ToolBtn",
+			Size = UDim2.fromOffset(width or 34, 28),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.9,
+			BorderSizePixel = 0,
+			Text = glyph,
+			TextColor3 = Color3.fromRGB(225, 240, 255),
+			Font = QY.THEME.FONT_HEAD,
+			TextSize = 13,
+			AutoButtonColor = false,
+			ZIndex = 44,
+		}, toolHolder)
+		QY.UTIL.corner(b, 9)
+		local s = QY.UTIL.stroke(b, accentColor or Color3.fromRGB(190, 230, 255), 0.72, 1)
+		QY.UTIL.buttonRipple(b, accentColor or Color3.fromRGB(190, 230, 255))
+		QY.UTIL.hoverGlow(b, accentColor or Color3.fromRGB(190, 230, 255), 0.9)
+		return b
+	end
+
+	local fpsChip = QY.UTIL.nw("Frame", {
+		Name = "FpsChip",
+		Size = UDim2.fromOffset(62, 28),
+		BackgroundColor3 = Color3.fromRGB(120, 240, 200),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, toolHolder)
+	QY.UTIL.corner(fpsChip, 9)
+	local fpsStroke = QY.UTIL.stroke(fpsChip, Color3.fromRGB(140, 240, 200), 0.65, 1)
+	local fpsLabel = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "60 FPS",
+		TextColor3 = Color3.fromRGB(160, 255, 215),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 10,
+		ZIndex = 45,
+	}, fpsChip)
+
+	QY.ANIM.add(function()
+		if not fpsChip.Parent then
+			return
+		end
+		local fps = QY.STATE.stats.fps
+		fpsLabel.Text = tostring(fps) .. " FPS"
+		if fps >= 50 then
+			fpsLabel.TextColor3 = Color3.fromRGB(160, 255, 215)
+		elseif fps >= 30 then
+			fpsLabel.TextColor3 = Color3.fromRGB(255, 225, 150)
+		else
+			fpsLabel.TextColor3 = Color3.fromRGB(255, 150, 170)
+		end
+	end)
+
+	local clockChip = QY.UTIL.nw("Frame", {
+		Name = "ClockChip",
+		Size = UDim2.fromOffset(58, 28),
+		BackgroundColor3 = Color3.fromRGB(120, 190, 255),
+		BackgroundTransparency = 0.92,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, toolHolder)
+	QY.UTIL.corner(clockChip, 9)
+	local clockStroke = QY.UTIL.stroke(clockChip, Color3.fromRGB(150, 210, 255), 0.65, 1)
+
+	local clockLabel = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "00:00",
+		TextColor3 = Color3.fromRGB(205, 230, 255),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 10,
+		ZIndex = 45,
+	}, clockChip)
+
+	QY.ANIM.add(function()
+		if not clockChip.Parent then
+			return
+		end
+		clockLabel.Text = QY.UTIL.clockShort()
+	end)
+
+	local minBtn = makeToolBtn("—", 30, Color3.fromRGB(210, 230, 255))
+	local closeBtn = makeToolBtn("×", 30, Color3.fromRGB(255, 150, 170))
+
+	-- 侧边栏
+	local sidebar = QY.UTIL.nw("Frame", {
+		Name = "Sidebar",
+		Position = UDim2.new(0, 12, 0, QY.CFG.HEADER_H + 4),
+		Size = UDim2.new(0, QY.CFG.SIDEBAR_W, 1, -(QY.CFG.HEADER_H + 4) - (QY.CFG.FOOTER_H + 10)),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.94,
+		BorderSizePixel = 0,
+		ZIndex = 41,
+	}, content)
+	QY.UTIL.corner(sidebar, 18)
+	local sidebarStroke = QY.UTIL.stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.82, 1)
+
+	local sideTint = QY.UTIL.nw("Frame", {
+		Name = "SideTint",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(90, 150, 255),
+		BackgroundTransparency = 0.95,
+		BorderSizePixel = 0,
+		ZIndex = 41,
+	}, sidebar)
+	QY.UTIL.corner(sideTint, 18)
+	QY.UTIL.gradient(sideTint, {
+		Color3.fromRGB(90, 180, 255),
+		Color3.fromRGB(140, 90, 255),
+	}, {
+		0.9,
+		0.96,
+	}, 130)
+
+	local sideList = QY.UTIL.nw("Frame", {
+		Name = "MenuList",
+		Position = UDim2.new(0, 8, 0, 12),
+		Size = UDim2.new(1, -16, 1, -24),
+		BackgroundTransparency = 1,
+		ZIndex = 43,
+	}, sidebar)
+	QY.UTIL.list(sideList, 6, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
+
+	local sideFoot = QY.UTIL.nw("Frame", {
+		Name = "SideFoot",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -10),
+		Size = UDim2.new(1, -16, 0, 44),
+		BackgroundColor3 = Color3.fromRGB(120, 200, 255),
+		BackgroundTransparency = 0.94,
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, sidebar)
+
+	local activePill = QY.UTIL.nw("Frame", {
+		Name = "ActivePill",
+		Position = UDim2.new(0, 8, 0, 12),
+		Size = UDim2.new(1, -16, 0, 44),
+		BackgroundColor3 = Color3.fromRGB(140, 235, 255),
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 42,
+	}, sidebar)
+	QY.UTIL.corner(activePill, 12)
+	local pillStroke = QY.UTIL.stroke(activePill, Color3.fromRGB(170, 240, 255), 0.4, 1)
+	QY.UTIL.gradient(activePill, {
+		Color3.fromRGB(120, 220, 255),
+		Color3.fromRGB(170, 110, 255),
+	}, {
+		0.75,
+		0.9,
+	}, 30)
+
+	local menuButtons = {}
+	local pillY = 0
+
+	local function setActive(key, animate)
+		for k, item in pairs(menuButtons) do
+			local isActive = (k == key)
+			QY.UTIL.tw(item.button, 0.22, {
+				BackgroundTransparency = isActive and 0.9 or 1,
+			})
+			QY.UTIL.tw(item.glyph, 0.22, {
+				TextColor3 = isActive and Color3.fromRGB(235, 250, 255) or Color3.fromRGB(150, 180, 215),
+				TextTransparency = isActive and 0 or 0.25,
+			})
+			QY.UTIL.tw(item.label, 0.22, {
+				TextColor3 = isActive and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(175, 200, 230),
+				TextTransparency = isActive and 0 or 0.22,
+			})
+			QY.UTIL.tw(item.bar, 0.22, {
+				BackgroundTransparency = isActive and 0.1 or 1,
+			})
+		end
+		local targetY = 12
+		for idx, item in ipairs(QY.CFG.MENU) do
+			if item.key == key then
+				targetY = 12 + (idx - 1) * 58
+				break
+			end
+		end
+		pillY = targetY
+		if animate == false then
+			activePill.Position = UDim2.new(0, 8, 0, targetY)
+		else
+			QY.UTIL.tw(activePill, 0.34, {
+				Position = UDim2.new(0, 8, 0, targetY),
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		end
+	end
+
+	for i, item in ipairs(QY.CFG.MENU) do
+		local accent = QY.THEME.accent(item.accent)
+
+		local btn = QY.UTIL.nw("TextButton", {
+			Name = "Menu_" .. item.key,
+			Size = UDim2.new(1, 0, 0, 52),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 43,
+		}, sideList)
+		btn.LayoutOrder = i + 10
+		QY.UTIL.corner(btn, 12)
+
+		local glyph = QY.UTIL.nw("TextLabel", {
+			Name = "Glyph",
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.fromOffset(26, 52),
+			BackgroundTransparency = 1,
+			Text = item.glyph,
+			TextColor3 = Color3.fromRGB(150, 180, 215),
+			Font = QY.THEME.FONT_HEAD,
+			TextSize = 14,
+			TextTransparency = 0.25,
+			ZIndex = 44,
+		}, btn)
+
+		local label = QY.UTIL.nw("TextLabel", {
+			Name = "Label",
+			Position = UDim2.fromOffset(38, 0),
+			Size = UDim2.new(1, -46, 1, 0),
+			BackgroundTransparency = 1,
+			Text = item.name,
+			TextColor3 = Color3.fromRGB(175, 200, 230),
+			TextTransparency = 0.22,
+			Font = QY.THEME.FONT_BOLD,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 44,
+		}, btn)
+
+		local bar = QY.UTIL.nw("Frame", {
+			Name = "AccentBar",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(3, 18),
+			BackgroundColor3 = accent.main,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 44,
+		}, btn)
+		QY.UTIL.cornerFull(bar)
+
+		btn.MouseButton1Click:Connect(function()
+			QY.PAGE.show(item.key)
+			setActive(item.key, true)
+			QY.AUDIO.click()
+		end)
+
+		btn.MouseEnter:Connect(function()
+			QY.UTIL.tw(btn, 0.16, { BackgroundTransparency = 0.94 })
+		end)
+		btn.MouseLeave:Connect(function()
+			if QY.STATE.stats.page ~= item.key then
+				QY.UTIL.tw(btn, 0.2, { BackgroundTransparency = 1 })
+			end
+		end)
+
+		menuButtons[item.key] = {
+			button = btn,
+			glyph = glyph,
+			label = label,
+			bar = bar,
+			accent = accent,
+		}
+	end
+
+	-- 侧边栏底部信息
+	QY.UTIL.corner(sideFoot, 12)
+	QY.UTIL.stroke(sideFoot, Color3.fromRGB(160, 230, 255), 0.8, 1)
+
+	local sideFootText = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.new(1, -20, 0, 14),
+		BackgroundTransparency = 1,
+		Text = "qy  ·  online",
+		TextColor3 = Color3.fromRGB(180, 235, 255),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, sideFoot)
+
+	local sideFootSub = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(10, 22),
+		Size = UDim2.new(1, -20, 0, 14),
+		BackgroundTransparency = 1,
+		Text = "uptime 0s",
+		TextColor3 = Color3.fromRGB(150, 190, 225),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 0.25,
+		ZIndex = 44,
+	}, sideFoot)
+
+	QY.ANIM.add(function()
+		if not sideFoot.Parent then
+			return
+		end
+		sideFootSub.Text = "uptime " .. QY.UTIL.uptimeText(QY.STATE.stats.uptime)
+	end)
+
+	-- 页面容器
+	local pageHolder = QY.UTIL.nw("Frame", {
+		Name = "PageHolder",
+		Position = UDim2.new(0, QY.CFG.SIDEBAR_W + 22, 0, QY.CFG.HEADER_H + 8),
+		Size = UDim2.new(1, -(QY.CFG.SIDEBAR_W + 22) - 14, 1, -(QY.CFG.HEADER_H + 8) - (QY.CFG.FOOTER_H + 14)),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 41,
+	}, content)
+
+	-- 底栏
+	local footer = QY.UTIL.nw("Frame", {
+		Name = "Footer",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 14, 1, -6),
+		Size = UDim2.new(1, -28, 0, QY.CFG.FOOTER_H),
+		BackgroundTransparency = 1,
+		ZIndex = 41,
+	}, content)
+
+	local footLeft = QY.UTIL.nw("TextLabel", {
+		Name = "Status",
+		Size = UDim2.new(0.6, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "就绪",
+		TextColor3 = Color3.fromRGB(150, 185, 220),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 0.15,
+		ZIndex = 42,
+	}, footer)
+
+	local footRight = QY.UTIL.nw("TextLabel", {
+		Name = "Hint",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(0.5, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "标题栏拖动  ·  右下角缩放  ·  F2 收起",
+		TextColor3 = Color3.fromRGB(140, 175, 210),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTransparency = 0.3,
+		ZIndex = 42,
+	}, footer)
+
+	-- 缩放把手
+	local resizeHandle = QY.UTIL.nw("TextButton", {
+		Name = "ResizeHandle",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -6, 1, -4),
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundTransparency = 1,
+		Text = "◢",
+		TextColor3 = Color3.fromRGB(150, 220, 255),
+		TextTransparency = 0.45,
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 16,
+		AutoButtonColor = false,
+		ZIndex = 46,
+	}, glass)
+
+	QY.WIN.root = root
+	QY.WIN.glass = glass
+	QY.WIN.shadow = shadow
+	QY.WIN.scale = outerScale
+	QY.WIN.header = header
+	QY.WIN.sidebar = sidebar
+	QY.WIN.pageHolder = pageHolder
+	QY.WIN.footer = footLeft
+	QY.WIN.footerHint = footRight
+	QY.WIN.borderStroke = borderStroke
+	QY.WIN.resizeHandle = resizeHandle
+	QY.WIN.minBtn = minBtn
+	QY.WIN.closeBtn = closeBtn
+	QY.WIN.setActive = setActive
+	QY.WIN.activePill = activePill
+	QY.WIN.sideList = sideList
+	QY.WIN.sidebarStroke = sidebarStroke
+	QY.WIN.glassTex = glassTex
+	QY.WIN.glassTint = glassTint
+	QY.WIN.fpsChip = fpsChip
+	QY.WIN.clockChip = clockChip
+
+	-- 拖动
+	local dragging = false
+	local dragStart = nil
+	local startPos = nil
+
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = root.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = Vector2.new(input.Position.X - dragStart.X, input.Position.Y - dragStart.Y)
+			root.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+
+	-- 缩放
+	local resizing = false
+	local resizeStart = nil
+	local startSize = nil
+
+	resizeHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			resizing = true
+			resizeStart = input.Position
+			startSize = root.Size
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not resizing then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = input.Position - resizeStart
+			local nw = math.clamp(startSize.X.Offset + delta.X, QY.CFG.WINDOW_MIN_W, QY.CFG.WINDOW_MAX_W)
+			local nh = math.clamp(startSize.Y.Offset + delta.Y, QY.CFG.WINDOW_MIN_H, QY.CFG.WINDOW_MAX_H)
+			root.Size = UDim2.fromOffset(nw, nh)
+			QY.WIN.W = nw
+			QY.WIN.H = nh
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			resizing = false
+		end
+	end)
+
+	-- 关闭 / 最小化
+	closeBtn.MouseButton1Click:Connect(function()
+		QY.AUDIO.tap()
+		QY.DIALOG.ask({
+			title = "完全关闭脚本",
+			body = "将同时移除功能面板与灵动岛，\n本脚本彻底停止运行（自动保存配置）。",
+			confirmText = "全部关闭",
+			cancelText = "继续使用",
+			accent = "rose",
+			glyph = "⏻",
+			onConfirm = function()
+				QY.BOOT.shutdown()
+			end,
+		})
+	end)
+
+	minBtn.MouseButton1Click:Connect(function()
+		QY.AUDIO.tap()
+		QY.TRANS.close()
+	end)
+
+	-- 缩放适配
+	QY.WIN.applyScale()
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.F2 then
+			if QY.WIN.isOpen then
+				QY.TRANS.close()
+			else
+				QY.TRANS.open()
+			end
+		elseif input.KeyCode == Enum.KeyCode.F3 then
+			if QY.ISLAND.root then
+				QY.ISLAND.root.Visible = not QY.ISLAND.root.Visible
+			end
+		end
+	end)
+
+	return root
+end
+
+function QY.WIN.applyScale()
+	local vp = QY.UTIL.viewport()
+	if not QY.WIN.root then
+		return
+	end
+	local base = math.clamp(math.min(vp.X / (QY.CFG.WINDOW_W + 120), vp.Y / (QY.CFG.WINDOW_H + 120)), 0.68, 1.12)
+	local target = base * (QY.STATE.settings.uiScale or 1)
+	QY.STATE.scale = target
+	if QY.WIN.scale then
+		QY.WIN.scale.Scale = target
+	end
+end
+
+function QY.WIN.open()
+	local root = QY.WIN.build()
+	if QY.WIN.isOpen then
+		return
+	end
+	QY.WIN.isOpen = true
+	QY.STATE.stats.windowOpen = true
+
+	QY.LAYERS.dim.Visible = true
+	QY.UTIL.tw(QY.LAYERS.dim, 0.35, { BackgroundTransparency = 0.55 })
+
+	QY.WIN.applyScale()
+
+	root.Visible = true
+	root.GroupTransparency = 1
+	root.Rotation = -6
+	QY.WIN.scale.Scale = (QY.STATE.scale or 1) * 0.9
+
+	QY.UTIL.tw(root, 0.24, {
+		GroupTransparency = 0,
+	}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+	QY.UTIL.tw(root, 0.46, {
+		Rotation = 0,
+	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+	QY.UTIL.tw(QY.WIN.scale, 0.44, {
+		Scale = QY.STATE.scale or 1,
+	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+	if root:FindFirstChild("Glass") then
+		pcall(QY.UTIL.glassSweep, root.Glass, 0.78)
+	end
+
+	QY.PAGE.show(QY.STATE.stats.page or "general")
+end
+
+function QY.WIN.closeWithSpin()
+	if not QY.WIN.isOpen then
+		return
+	end
+	QY.WIN.isOpen = false
+	QY.STATE.stats.windowOpen = false
+
+	local root = QY.WIN.root
+	if not root then
+		return
+	end
+
+	QY.UTIL.tw(root, 0.4, {
+		GroupTransparency = 1,
+		Rotation = 14,
+	}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+	QY.UTIL.tw(QY.WIN.scale, 0.4, {
+		Scale = (QY.STATE.scale or 1) * 0.6,
+	}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+	QY.UTIL.tw(QY.LAYERS.dim, 0.32, { BackgroundTransparency = 1 })
+
+	task.delay(0.44, function()
+		if root then
+			root.Visible = false
+			root.Rotation = 0
+			root.GroupTransparency = 1
+			QY.WIN.scale.Scale = QY.STATE.scale or 1
+		end
+		QY.LAYERS.dim.Visible = false
+	end)
+end
+
+function QY.WIN.setStatus(text)
+	if QY.WIN.footer then
+		QY.WIN.footer.Text = text
+	end
+end
+--================================================================================
+-- [15] 页面容器与路由
+--================================================================================
+
+QY.PAGE.frames = {}
+QY.PAGE.order = {}
+QY.PAGE.animating = false
+
+function QY.PAGE.register(key, frame, title)
+	QY.PAGE.frames[key] = frame
+	table.insert(QY.PAGE.order, key)
+	frame.Visible = false
+	frame.GroupTransparency = 1
+	QY.PAGE.titles = QY.PAGE.titles or {}
+	QY.PAGE.titles[key] = title or key
+	return frame
+end
+
+function QY.PAGE.show(key)
+	if not key or not QY.PAGE.frames[key] then
+		return
+	end
+	local current = QY.PAGE.frames[QY.STATE.stats.page]
+	local target = QY.PAGE.frames[key]
+	if current == target and target.Visible then
+		if QY.WIN.setActive then
+			QY.WIN.setActive(key, true)
+		end
+		return
+	end
+
+	QY.STATE.stats.page = key
+
+	for k, frame in pairs(QY.PAGE.frames) do
+		if k ~= key and frame.Visible then
+			QY.UTIL.tw(frame, 0.16, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(0.17, function()
+				if QY.STATE.stats.page ~= k then
+					frame.Visible = false
+				end
+			end)
+		end
+	end
+
+	target.Visible = true
+	target.GroupTransparency = 1
+	target.Position = UDim2.new(0, 26, 0, 0)
+	QY.UTIL.tw(target, 0.34, { GroupTransparency = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	QY.UTIL.tw(target, 0.42, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+	if QY.WIN.setActive then
+		QY.WIN.setActive(key, true)
+	end
+
+	if QY.WIN.setStatus then
+		QY.WIN.setStatus("页面 · " .. (QY.PAGE.titles[key] or key))
+	end
+end
+
+function QY.COMP.page(key, title, subtitle, icon)
+	local holder = QY.WIN.pageHolder
+	local page = QY.UTIL.nw("CanvasGroup", {
+		Name = "Page_" .. key,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		ClipsDescendants = false,
+		ZIndex = 41,
+	}, holder)
+
+	local scroll = QY.UTIL.nw("ScrollingFrame", {
+		Name = "Scroll",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = Color3.fromRGB(150, 220, 255),
+		ScrollBarImageTransparency = 0.35,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+		ZIndex = 41,
+	}, page)
+
+	QY.UTIL.padding(scroll, 2, 8, 14, 2)
+	local layout = QY.UTIL.list(scroll, 10, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+	-- 页头
+	local head = QY.UTIL.nw("Frame", {
+		Name = "PageHead",
+		Size = UDim2.new(1, 0, 0, 46),
+		BackgroundTransparency = 1,
+		ZIndex = 42,
+	}, scroll)
+	head.LayoutOrder = 1
+
+	local headIcon = QY.UTIL.nw("Frame", {
+		Name = "Icon",
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.fromOffset(38, 38),
+		BackgroundColor3 = Color3.fromRGB(120, 220, 255),
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 42,
+	}, head)
+	QY.UTIL.corner(headIcon, 12)
+	QY.UTIL.stroke(headIcon, Color3.fromRGB(160, 235, 255), 0.6, 1)
+	QY.FX.aura(headIcon, 0.5, 0.5, 60, Color3.fromRGB(130, 220, 255), 0.93, 42)
+
+	local headGlyph = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = icon or "◈",
+		TextColor3 = Color3.fromRGB(215, 245, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 16,
+		ZIndex = 43,
+	}, headIcon)
+
+	local headTitle = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.fromOffset(50, 1),
+		Size = UDim2.new(1, -60, 0, 20),
+		BackgroundTransparency = 1,
+		Text = title,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 42,
+	}, head)
+
+	local headSub = QY.UTIL.nw("TextLabel", {
+		Name = "Sub",
+		Position = UDim2.fromOffset(50, 21),
+		Size = UDim2.new(1, -60, 0, 14),
+		BackgroundTransparency = 1,
+		Text = subtitle or "",
+		TextColor3 = Color3.fromRGB(150, 190, 225),
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextTransparency = 0.15,
+		ZIndex = 42,
+	}, head)
+
+	QY.PAGE.register(key, page, title)
+	return page, scroll, layout
+end
+
+--================================================================================
+-- [14] 组件工厂
+--================================================================================
+
+QY.COMP.row = function(parent, height, zindex)
+	local h = height or QY.THEME.SIZES.rowH
+	if height and h <= 96 then
+		h = h + 10
+	end
+	local row = QY.UTIL.nw("Frame", {
+		Name = "Row",
+		Size = UDim2.new(1, 0, 0, h),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.93,
+		BorderSizePixel = 0,
+		ZIndex = zindex or 42,
+	}, parent)
+	QY.UTIL.corner(row, 15)
+	QY.UTIL.stroke(row, Color3.fromRGB(255, 255, 255), 0.82, 1)
+	QY.UTIL.glassAdd(row, QY.THEME.accent(QY.STATE.settings.accent or "cyan").main, 15, 0.55)
+	return row
+end
+
+QY.COMP.section = function(parent, title, desc)
+	local section = QY.UTIL.nw("Frame", {
+		Name = "Section",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 42,
+	}, parent)
+	section.LayoutOrder = (#parent:GetChildren()) + 10
+
+	local labelRow = QY.UTIL.nw("Frame", {
+		Name = "LabelRow",
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		ZIndex = 42,
+	}, section)
+	labelRow.LayoutOrder = 1
+
+	local dot = QY.UTIL.nw("Frame", {
+		Name = "Dot",
+		Position = UDim2.fromOffset(2, 11),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = Color3.fromRGB(140, 235, 255),
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, labelRow)
+	QY.UTIL.cornerFull(dot)
+	QY.FX.aura(dot, 0.5, 0.5, 24, Color3.fromRGB(140, 235, 255), 0.9, 43)
+
+	local titleLabel = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -120, 1, 0),
+		BackgroundTransparency = 1,
+		Text = title or "分组",
+		TextColor3 = Color3.fromRGB(210, 235, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 43,
+	}, labelRow)
+
+	local descLabel = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 4),
+		Size = UDim2.fromOffset(160, 16),
+		BackgroundTransparency = 1,
+		Text = desc or "",
+		TextColor3 = Color3.fromRGB(140, 175, 210),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTransparency = 0.25,
+		ZIndex = 43,
+	}, labelRow)
+
+	local body = QY.UTIL.nw("Frame", {
+		Name = "Body",
+		Position = UDim2.new(0, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 42,
+	}, section)
+	body.LayoutOrder = 2
+	QY.UTIL.list(body, 8, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
+
+	return body, section
+end
+
+QY.COMP.toggle = function(parent, opts)
+	local row = QY.COMP.row(parent, opts.height or QY.THEME.SIZES.rowH)
+
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+
+	local iconBubble = QY.UTIL.nw("Frame", {
+		Name = "Icon",
+		Position = UDim2.fromOffset(12, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.fromOffset(32, 32),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, row)
+	iconBubble.AnchorPoint = Vector2.new(0, 0.5)
+	iconBubble.Position = UDim2.new(0, 12, 0.5, 0)
+	QY.UTIL.corner(iconBubble, 9)
+	QY.UTIL.stroke(iconBubble, accent.main, 0.6, 1)
+
+	local iconLabel = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = opts.glyph or "•",
+		TextColor3 = accent.soft,
+		TextTransparency = 0.15,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 13,
+		ZIndex = 44,
+	}, iconBubble)
+
+	local title = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.fromOffset(52, 8),
+		Size = UDim2.new(1, -168, 0, 22),
+		BackgroundTransparency = 1,
+		Text = opts.text or "开关",
+		TextColor3 = Color3.fromRGB(240, 248, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 44,
+	}, row)
+
+	local desc = QY.UTIL.nw("TextLabel", {
+		Name = "Desc",
+		Position = UDim2.fromOffset(52, 33),
+		Size = UDim2.new(1, -168, 0, 18),
+		BackgroundTransparency = 1,
+		Text = opts.desc or "",
+		TextColor3 = Color3.fromRGB(150, 185, 220),
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextTransparency = 0.18,
+		ZIndex = 44,
+	}, row)
+
+	local track = QY.UTIL.nw("Frame", {
+		Name = "Track",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(48, 26),
+		BackgroundColor3 = Color3.fromRGB(70, 85, 110),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, row)
+	QY.UTIL.cornerFull(track)
+	local trackStroke = QY.UTIL.stroke(track, Color3.fromRGB(255, 255, 255), 0.75, 1)
+
+	local knob = QY.UTIL.nw("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 13, 0.5, 0),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		ZIndex = 45,
+	}, track)
+	QY.UTIL.cornerFull(knob)
+	local knobStroke = QY.UTIL.stroke(knob, Color3.fromRGB(255, 255, 255), 0.2, 1)
+
+	local hit = QY.UTIL.nw("TextButton", {
+		Name = "Hit",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(60, 44),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 46,
+	}, row)
+
+	local state = opts.value
+	if state == nil then
+		state = false
+	end
+
+	local api = {}
+
+	api.onChanged = opts.onChanged
+
+	function api.apply(value, animate)
+		state = value and true or false
+		if api.onChanged and not animate then
+			api.onChanged(state)
+		end
+		local info = TweenInfo.new(animate == nil and 0.24 or 0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		if state then
+			QY.UTIL.tw(track, 0.24, { BackgroundColor3 = accent.main, BackgroundTransparency = 0.32 })
+			QY.UTIL.tw(knob, 0.26, { Position = UDim2.new(1, -13, 0.5, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			QY.UTIL.tw(trackStroke, 0.24, { Color = accent.soft, Transparency = 0.35 })
+			QY.UTIL.tw(knobStroke, 0.24, { Color = accent.soft, Transparency = 0.1 })
+			QY.UTIL.tw(iconBubble, 0.24, { BackgroundTransparency = 0.72 })
+			QY.UTIL.tw(iconLabel, 0.24, { TextTransparency = 0 })
+		else
+			QY.UTIL.tw(track, 0.24, { BackgroundColor3 = Color3.fromRGB(70, 85, 110), BackgroundTransparency = 0.35 })
+			QY.UTIL.tw(knob, 0.26, { Position = UDim2.new(0, 13, 0.5, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			QY.UTIL.tw(trackStroke, 0.24, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.75 })
+			QY.UTIL.tw(knobStroke, 0.24, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.2 })
+			QY.UTIL.tw(iconBubble, 0.24, { BackgroundTransparency = 0.86 })
+			QY.UTIL.tw(iconLabel, 0.24, { TextTransparency = 0.35 })
+		end
+	end
+
+	function api.get()
+		return state
+	end
+
+	function api.set(value)
+		api.apply(value, true)
+	end
+
+	hit.MouseButton1Click:Connect(function()
+		api.apply(not state, true)
+		QY.AUDIO.click()
+		QY.UTIL.haptic("Light")
+		if api.onChanged then
+			api.onChanged(state)
+		end
+	end)
+
+	QY.UTIL.hoverGlow(row, accent.main, 0.955)
+
+	api.row = row
+	api.instance = row
+	api.knob = knob
+	api.track = track
+
+	api.apply(state, true)
+
+	return api
+end
+
+QY.COMP.slider = function(parent, opts)
+	local row = QY.COMP.row(parent, 66)
+
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	local minV = opts.min or 0
+	local maxV = opts.max or 1
+	local step = opts.step or 0
+	local value = opts.value or minV
+
+	local title = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.fromOffset(14, 9),
+		Size = UDim2.new(0.6, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Text = opts.text or "滑块",
+		TextColor3 = Color3.fromRGB(240, 248, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local valueLabel = QY.UTIL.nw("TextLabel", {
+		Name = "Value",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 9),
+		Size = UDim2.fromOffset(90, 16),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 44,
+	}, row)
+
+	local trackBg = QY.UTIL.nw("Frame", {
+		Name = "TrackBg",
+		Position = UDim2.new(0, 14, 0, 44),
+		Size = UDim2.new(1, -28, 0, 8),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, row)
+	QY.UTIL.cornerFull(trackBg)
+
+	local fill = QY.UTIL.nw("Frame", {
+		Name = "Fill",
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = accent.main,
+		BorderSizePixel = 0,
+		ZIndex = 45,
+	}, trackBg)
+	QY.UTIL.cornerFull(fill)
+	QY.UTIL.gradient(fill, {
+		accent.main,
+		accent.soft,
+	}, nil, 0)
+
+	local knob = QY.UTIL.nw("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		ZIndex = 46,
+	}, trackBg)
+	QY.UTIL.cornerFull(knob)
+	QY.UTIL.stroke(knob, accent.soft, 0.1, 2)
+
+	local hit = QY.UTIL.nw("TextButton", {
+		Name = "Hit",
+		Position = UDim2.new(0, 8, 0, 34),
+		Size = UDim2.new(1, -16, 0, 28),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 47,
+	}, row)
+
+	local api = {}
+	local dragging = false
+
+	local function alpha()
+		return (value - minV) / math.max(0.0001, maxV - minV)
+	end
+
+	local function render(animate)
+		local a = QY.UTIL.clamp(alpha(), 0, 1)
+		if animate then
+			QY.UTIL.tw(fill, 0.16, { Size = UDim2.new(a, 0, 1, 0) })
+			QY.UTIL.tw(knob, 0.16, { Position = UDim2.new(a, 0, 0.5, 0) })
+		else
+			fill.Size = UDim2.new(a, 0, 1, 0)
+			knob.Position = UDim2.new(a, 0, 0.5, 0)
+		end
+		local suffix = opts.suffix or ""
+		if opts.format then
+			valueLabel.Text = opts.format(value)
+		else
+			valueLabel.Text = QY.UTIL.fixed(value, opts.digits or 2) .. suffix
+		end
+	end
+
+	function api.setValue(v, silent)
+		local nv = QY.UTIL.clamp(v, minV, maxV)
+		if step > 0 then
+			nv = QY.UTIL.round(nv, step)
+		end
+		value = QY.UTIL.clamp(nv, minV, maxV)
+		render(true)
+		if not silent and api.onChanged then
+			api.onChanged(value)
+		end
+	end
+
+	function api.getValue()
+		return value
+	end
+
+	local function fromX(x)
+		local abs = trackBg.AbsolutePosition
+		local size = trackBg.AbsoluteSize
+		local a = QY.UTIL.clamp((x - abs.X) / math.max(1, size.X), 0, 1)
+		return minV + (maxV - minV) * a
+	end
+
+	hit.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			api.setValue(fromX(input.Position.X))
+			QY.UTIL.haptic("Light")
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			api.setValue(fromX(input.Position.X))
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if not dragging then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+			if api.onRelease then
+				api.onRelease(value)
+			end
+		end
+	end)
+
+	api.row = row
+	api.fill = fill
+	api.knob = knob
+	api.label = valueLabel
+	api.trackBg = trackBg
+
+	render(false)
+	if opts.onChanged then
+		api.onChanged = opts.onChanged
+	end
+
+	return api
+end
+
+QY.COMP.button = function(parent, opts)
+	local height = opts.height or 46
+	local row = QY.COMP.row(parent, height)
+
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	local primary = opts.style == "primary"
+	local danger = opts.style == "danger"
+
+	local btn = QY.UTIL.nw("TextButton", {
+		Name = "Btn",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = primary and accent.main or (danger and Color3.fromRGB(255, 95, 115) or Color3.fromRGB(255, 255, 255)),
+		BackgroundTransparency = primary and 0.12 or (danger and 0.24 or 0.955),
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 45,
+	}, row)
+	QY.UTIL.corner(btn, 14)
+
+	local strokeInst = QY.UTIL.stroke(btn, primary and accent.soft or (danger and Color3.fromRGB(255, 150, 170) or Color3.fromRGB(255, 255, 255)), primary and 0.5 or 0.85, 1)
+
+	local glyph = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.fromOffset(22, height),
+		BackgroundTransparency = 1,
+		Text = opts.glyph or "",
+		TextColor3 = primary and Color3.fromRGB(10, 20, 30) or accent.soft,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 14,
+		TextTransparency = primary and 0.2 or 0.1,
+		ZIndex = 46,
+	}, btn)
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(opts.glyph and 46 or 16, opts.desc and 6 or 0),
+		Size = UDim2.new(1, -110, opts.desc and 18 or height, 0),
+		BackgroundTransparency = 1,
+		Text = opts.text or "按钮",
+		TextColor3 = primary and Color3.fromRGB(8, 16, 26) or Color3.fromRGB(240, 248, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 46,
+	}, btn)
+
+	if opts.desc then
+		local d = QY.UTIL.nw("TextLabel", {
+			Position = UDim2.fromOffset(opts.glyph and 46 or 16, 24),
+			Size = UDim2.new(1, -110, 0, 14),
+			BackgroundTransparency = 1,
+			Text = opts.desc,
+			TextColor3 = primary and Color3.fromRGB(20, 50, 60) or Color3.fromRGB(150, 185, 220),
+			TextTransparency = primary and 0.2 or 0.2,
+			Font = QY.THEME.FONT_SOFT,
+			TextSize = 10,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 46,
+		}, btn)
+	end
+
+	local arrow = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0.5, 0),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundTransparency = 1,
+		Text = opts.arrow or "›",
+		TextColor3 = primary and Color3.fromRGB(15, 40, 50) or Color3.fromRGB(170, 210, 240),
+		TextTransparency = primary and 0.3 or 0.35,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 15,
+		ZIndex = 46,
+	}, btn)
+
+	btn.MouseButton1Click:Connect(function()
+		QY.AUDIO.click()
+		if opts.ripple ~= false then
+			QY.UTIL.buttonRipple(btn, primary and Color3.fromRGB(255, 255, 255) or accent.main)
+		end
+		if opts.onClick then
+			opts.onClick()
+		end
+	end)
+
+	if not primary then
+		QY.UTIL.hoverGlow(btn, accent.main, 0.955)
+	end
+
+	local api = {}
+	api.row = row
+	api.btn = btn
+	api.label = label
+
+	function api.setText(text)
+		label.Text = text
+	end
+
+	function api.setDesc(text)
+		local d = btn:FindFirstChild("Desc")
+		if d then
+			d.Text = text
+		end
+	end
+
+	return api
+end
+
+QY.COMP.chip = function(parent, opts)
+	local chip = QY.UTIL.nw("Frame", {
+		Name = "Chip",
+		Size = UDim2.fromOffset(opts.width or 0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = QY.THEME.accent(opts.accent or "cyan").main,
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, parent)
+	QY.UTIL.cornerFull(chip)
+	QY.UTIL.padding(chip, 0, 12, 0, 12)
+	QY.UTIL.stroke(chip, QY.THEME.accent(opts.accent or "cyan").main, 0.65, 1)
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Text = opts.text or "",
+		TextColor3 = QY.THEME.accent(opts.accent or "cyan").soft,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 10,
+		ZIndex = 45,
+	}, chip)
+
+	return chip
+end
+
+QY.COMP.infoRow = function(parent, opts)
+	local row = QY.COMP.row(parent, 34)
+
+	local key = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0.45, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = opts.label or "键",
+		TextColor3 = Color3.fromRGB(160, 195, 230),
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local value = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.new(0.55, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = opts.value or "",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 44,
+	}, row)
+
+	local api = {}
+	function api.setValue(text)
+		value.Text = tostring(text)
+	end
+	api.row = row
+	api.label = value
+	return api
+end
+
+QY.COMP.divider = function(parent)
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "Divider",
+		Size = UDim2.new(1, 0, 0, 10),
+		BackgroundTransparency = 1,
+	}, parent)
+	local line = QY.UTIL.nw("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -20, 0, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+	}, holder)
+	QY.UTIL.gradient(line, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 255, 255),
+	}, {
+		1,
+		0.5,
+		1,
+	}, 0)
+	return holder
+end
+
+QY.COMP.statTile = function(parent, opts)
+	local tile = QY.UTIL.nw("Frame", {
+		Name = "StatTile",
+		Size = UDim2.fromOffset(opts.width or 150, opts.height or 64),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.95,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, parent)
+	QY.UTIL.corner(tile, 14)
+	local accent = QY.THEME.accent(opts.accent or "cyan")
+	QY.UTIL.stroke(tile, accent.main, 0.8, 1)
+
+	local top = QY.UTIL.nw("Frame", {
+		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.fromOffset(22, 2),
+		BackgroundColor3 = accent.main,
+		BorderSizePixel = 0,
+		ZIndex = 45,
+	}, tile)
+	QY.UTIL.cornerFull(top)
+
+	local value = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(12, 20),
+		Size = UDim2.new(1, -24, 0, 24),
+		BackgroundTransparency = 1,
+		Text = opts.value or "0",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 17,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 45,
+	}, tile)
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(12, 44),
+		Size = UDim2.new(1, -24, 0, 14),
+		BackgroundTransparency = 1,
+		Text = opts.label or "",
+		TextColor3 = Color3.fromRGB(150, 190, 225),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTransparency = 0.2,
+		ZIndex = 45,
+	}, tile)
+
+	local api = {}
+	function api.setValue(text)
+		value.Text = tostring(text)
+	end
+	api.tile = tile
+	api.value = value
+	return api
+end
+QY.COMP.dropdown = function(parent, opts)
+	local row = QY.COMP.row(parent, 46)
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	local options = opts.options or {}
+	local value = opts.value or (options[1] and options[1].value) or ""
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0.45, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = opts.text or "选择",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local display = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(0.5, -40, 1, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 44,
+	}, row)
+	display.AnchorPoint = Vector2.new(1, 0.5)
+	display.Position = UDim2.new(1, -44, 0.5, 0)
+
+	local caret = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
+		BackgroundTransparency = 1,
+		Text = "▾",
+		TextColor3 = accent.soft,
+		TextTransparency = 0.3,
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 11,
+		ZIndex = 44,
+	}, row)
+
+	local hit = QY.UTIL.nw("TextButton", {
+		Name = "Hit",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 45,
+	}, row)
+	hit.BackgroundTransparency = 1
+	QY.UTIL.corner(hit, 14)
+
+	local api = {}
+	local popup = nil
+	local backdrop = nil
+
+	local function findLabel(v)
+		for _, opt in ipairs(options) do
+			if opt.value == v then
+				return opt.label or tostring(v)
+			end
+		end
+		return tostring(v)
+	end
+
+	local function close()
+		if popup then
+			local p = popup
+			popup = nil
+			QY.UTIL.tw(p, 0.16, { GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.18, function()
+				QY.UTIL.safeDestroy(p)
+			end)
+		end
+		if backdrop then
+			local b = backdrop
+			backdrop = nil
+			QY.UTIL.safeDestroy(b)
+		end
+	end
+
+	local function open()
+		if popup then
+			close()
+			return
+		end
+
+		backdrop = QY.UTIL.nw("TextButton", {
+			Name = "DropBackdrop",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 128,
+		}, QY.LAYERS.overlay)
+		backdrop.MouseButton1Click:Connect(close)
+
+		local abs = hit.AbsolutePosition
+		local size = hit.AbsoluteSize
+		local listH = math.min(#options * 34 + 12, 232)
+
+		popup = QY.UTIL.nw("CanvasGroup", {
+			Name = "DropPopup",
+			Position = UDim2.fromOffset(abs.X + 6, abs.Y + size.Y + 4),
+			Size = UDim2.fromOffset(math.max(size.X - 12, 140), listH),
+			BackgroundColor3 = Color3.fromRGB(10, 15, 28),
+			BackgroundTransparency = 0.04,
+			BorderSizePixel = 0,
+			GroupTransparency = 1,
+			ZIndex = 129,
+		}, QY.LAYERS.overlay)
+		QY.UTIL.corner(popup, 12)
+		QY.UTIL.stroke(popup, accent.main, 0.55, 1)
+		QY.UTIL.padding(popup, 6, 6, 6, 6)
+
+		local listFrame = QY.UTIL.nw("ScrollingFrame", {
+			Name = "List",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 2,
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-			ClipsDescendants = true,
-		})
-		corner(sidebar, 16)
-		stroke(sidebar, WHITE, 0.86, 1)
-		local sideList = new("Frame", sidebar, {
-			Name = "SideList",
-			Position = UDim2.new(0, 6, 0, 8),
-			Size = UDim2.new(1, -12, 0, 0),
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.Y,
-		})
-		list(sideList, 4)
+			ZIndex = 130,
+		}, popup)
+		QY.UTIL.list(listFrame, 4, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
 
-		-- 内容区
-		local content = new("Frame", glass, {
-			Name = "Content",
-			Position = UDim2.new(0, sbw + 4, 0, headerH + 4),
-			Size = UDim2.new(1, -(sbw + 14), 1, -(headerH + 16)),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ClipsDescendants = true,
-		})
-
-		-- 兼容用的假结构（脚本内部会探测这些节点）
-		local mainHolder = new("Frame", glass, {
-			Name = "AioveMainHolder",
-			Size = UDim2.new(0, 0, 0, 0),
-			BackgroundTransparency = 1,
-			Visible = true,
-		})
-		local scaleObj = new("UIScale", root, { Scale = 1 })
-		local _baseW = (typeof(cfg.Size) == "UDim2" and cfg.Size.X.Offset > 0) and cfg.Size.X.Offset or 760
-		local _baseH = (typeof(cfg.Size) == "UDim2" and cfg.Size.Y.Offset > 0) and cfg.Size.Y.Offset or 520
-		local function _fit()
-			pcall(function()
-				local cam = workspace.CurrentCamera
-				local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-				scaleObj.Scale = math.clamp(math.min(1, (vp.X - 12) / _baseW, (vp.Y - 12) / _baseH), 0.3, 1.1)
-			end)
-		end
-		_fit()
-		pcall(function()
-			glass.Size = UDim2.fromOffset(_baseW, _baseH)
-			glass:GetPropertyChangedSignal("Size"):Connect(function()
-				local sz = glass.Size
-				if sz.X.Scale == 0 and sz.Y.Scale == 0 and sz.X.Offset > 0 and sz.Y.Offset > 0 then
-					root.Size = UDim2.fromOffset(sz.X.Offset, sz.Y.Offset)
-					_baseW = sz.X.Offset
-					_baseH = sz.Y.Offset
-					_fit()
-					glass.Size = UDim2.fromScale(1, 1)
-				end
-			end)
-		end)
-		pcall(function()
-			local cam = workspace.CurrentCamera
-			if cam then cam:GetPropertyChangedSignal("ViewportSize"):Connect(_fit) end
-		end)
-		local mainProxy = new("Frame", mainHolder, {
-			Name = "Main",
-			Size = UDim2.new(0, 0, 0, 0),
-			BackgroundTransparency = 1,
-			Visible = false,
-		})
-		local topbarProxy = new("Frame", mainProxy, {
-			Name = "Topbar",
-			Size = UDim2.new(0, 0, 0, 0),
-			BackgroundTransparency = 1,
-			Visible = false,
-		})
-		local rightProxy = new("Frame", topbarProxy, {
-			Name = "Right",
-			Size = UDim2.new(0, 0, 0, 0),
-			BackgroundTransparency = 1,
-			Visible = false,
-		})
-		win.UIElements = {
-			Main = glass,
-			SideBar = nil,
-			SideBarContainer = sidebar,
-		}
-
-		-- 打开按钮（胶囊）
-		local openBtn = new("TextButton", sg, {
-			Name = "OpenButton",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -18, 0.5, 0),
-			Size = UDim2.fromOffset(96, 34),
-			BackgroundColor3 = Color3.fromRGB(10, 16, 30),
-			BackgroundTransparency = 0.05,
-			BorderSizePixel = 0,
-			Text = "Aiove HUB",
-			TextColor3 = TEXT,
-			Font = Enum.Font.GothamBold,
-			TextSize = 12,
-			AutoButtonColor = false,
-			Visible = false,
-		})
-		corner(openBtn, 17)
-		local openStroke = stroke(openBtn, accent.main, 0.5, 1.4)
-		local openObj = {}
-		function openObj:Visible(v)
-			openBtn.Visible = v and true or false
-		end
-		openObj.Instance = openBtn
-		do
-			local dragging, startCenter, startMouse, moved = false, nil, nil, false
-			openBtn.InputBegan:Connect(function(inp)
-				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-					dragging = true
-					moved = false
-					startMouse = inp.Position
-					startCenter = openBtn.AbsolutePosition + openBtn.AbsoluteSize / 2
-				end
-			end)
-			UserInputService.InputChanged:Connect(function(inp)
-				if not dragging then return end
-				if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
-					local d = inp.Position - startMouse
-					if math.abs(d.X) + math.abs(d.Y) > 6 then moved = true end
-					if moved then
-						pcall(function()
-							openBtn.Position = UDim2.fromOffset(startCenter.X + d.X, startCenter.Y + d.Y)
-						end)
-					end
-				end
-			end)
-			UserInputService.InputEnded:Connect(function(inp)
-				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-					if dragging and not moved then
-						if win.IsOpenButtonEnabled then win:Open() end
-					end
-					dragging = false
-				end
-			end)
-		end
-		win.OpenButtonMain = openObj
-		win._openBtn = openBtn
-
-		local tabs, tabByTitle = {}, {}
-
-		local function selectTab(idx)
-			if type(idx) == "string" then
-				idx = tabByTitle[idx]
-			end
-			if not idx then idx = 1 end
-			idx = math.clamp(tonumber(idx) or 1, 1, math.max(#tabs, 1))
-			for i, t in ipairs(tabs) do
-				local on = (i == idx)
-				pcall(function()
-					t.__item.BackgroundTransparency = on and 0.86 or 1
-					t.__item.BackgroundColor3 = on and accent.main or WHITE
-					t.__label.TextColor3 = on and Color3.fromRGB(12, 20, 34) or DIM
-					t.__glyph.TextColor3 = on and Color3.fromRGB(12, 20, 34) or DIM
-					t.__page.Visible = on
-					t.Selected = on
-				end)
-			end
-			win.__curTab = idx
-		end
-
-		function win:SelectTab(idx) pcall(selectTab, idx) end
-
-		function win:Tab(tcfg)
-			tcfg = tcfg or {}
-			local titleText = tostring(tcfg.Title or "Tab")
-			local page = new("ScrollingFrame", content, {
-				Name = "Page_" .. titleText,
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				CanvasSize = UDim2.new(0, 0, 0, 0),
-				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-				ScrollingDirection = Enum.ScrollingDirection.Y,
-				ScrollBarThickness = 3,
-				ScrollBarImageColor3 = accent.main,
-				ScrollBarImageTransparency = 0.3,
-				Visible = false,
-				ClipsDescendants = true,
-			})
-			list(page, 10)
-			pad(page, 4, 4, 14, 48)
-
-			local n = #tabs + 1
-			local item = new("TextButton", sideList, {
-				Name = "Tab_" .. titleText,
-				Size = UDim2.new(1, 0, 0, 40),
-				BackgroundColor3 = WHITE,
-				BackgroundTransparency = 1,
+		for i, opt in ipairs(options) do
+			local optBtn = QY.UTIL.nw("TextButton", {
+				Name = "Opt",
+				Size = UDim2.new(1, 0, 0, 30),
+				BackgroundColor3 = (opt.value == value) and accent.main or Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = (opt.value == value) and 0.72 or 0.96,
 				BorderSizePixel = 0,
 				Text = "",
 				AutoButtonColor = false,
-				LayoutOrder = n,
-			})
-			corner(item, 10)
-			local glyph = new("TextLabel", item, {
-				Position = UDim2.fromOffset(9, 0),
-				Size = UDim2.fromOffset(18, 40),
+				ZIndex = 131,
+			}, listFrame)
+			optBtn.LayoutOrder = i
+			QY.UTIL.corner(optBtn, 8)
+
+			local optLabel = QY.UTIL.nw("TextLabel", {
+				Position = UDim2.fromOffset(10, 0),
+				Size = UDim2.new(1, -24, 1, 0),
 				BackgroundTransparency = 1,
-				Text = glyphOf(tcfg.Icon),
-				TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 13,
-				TextXAlignment = Enum.TextXAlignment.Center,
-			})
-			local lbl = new("TextLabel", item, {
-				Position = UDim2.fromOffset(30, 0),
-				Size = UDim2.new(1, -34, 1, 0),
-				BackgroundTransparency = 1,
-				Text = titleText,
-				TextColor3 = DIM,
-				Font = Enum.Font.GothamMedium,
-				TextSize = 14,
+				Text = opt.label or tostring(opt.value),
+				TextColor3 = (opt.value == value) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 225, 245),
+				Font = QY.THEME.FONT_BODY,
+				TextSize = 11,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-			item.MouseButton1Click:Connect(function()
-				selectTab(n)
+				ZIndex = 132,
+			}, optBtn)
+
+			local tick = QY.UTIL.nw("TextLabel", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				Size = UDim2.fromOffset(16, 16),
+				BackgroundTransparency = 1,
+				Text = "✓",
+				TextColor3 = accent.soft,
+				TextTransparency = (opt.value == value) and 0 or 1,
+				Font = QY.THEME.FONT_HEAD,
+				TextSize = 11,
+				ZIndex = 132,
+			}, optBtn)
+
+			optBtn.MouseButton1Click:Connect(function()
+				value = opt.value
+				display.Text = findLabel(value)
+				close()
+				QY.AUDIO.click()
+				if opts.onChanged then
+					opts.onChanged(value)
+				end
 			end)
 
-			local tab = { __type = "Tab", __page = page, __item = item, __label = lbl, __glyph = glyph, Title = titleText, Selected = false }
-			tab.UIElements = { Main = item }
-			tab.Section = function(self, c) return makeSection(page, c) end
-			tab.Toggle = function(self, c) return makeToggle(page, c) end
-			tab.Slider = function(self, c) return makeSlider(page, c) end
-			tab.Dropdown = function(self, c) return makeDropdown(page, c) end
-			tab.Button = function(self, c) return makeButton(page, c) end
-			tab.Paragraph = function(self, c) return makeParagraph(page, c) end
-			tab.Input = function(self, c) return makeInput(page, c) end
-			tab.Divider = function(self) return makeDivider(page) end
-			tabs[n] = tab
-			tabByTitle[titleText] = n
-			if n == 1 then selectTab(1) end
-			return tab
+			QY.UTIL.hoverGlow(optBtn, accent.main, (opt.value == value) and 0.72 or 0.96)
 		end
 
-		-- 顶栏 Tag
-		function win:Tag(tcfg)
-			tcfg = tcfg or {}
-			local pill = new("Frame", tagHolder, {
-				Size = UDim2.fromOffset(10, 24),
-				BackgroundColor3 = Color3.fromRGB(20, 30, 50),
-				BackgroundTransparency = 0.1,
-				BorderSizePixel = 0,
-				AutomaticSize = Enum.AutomaticSize.X,
+		QY.UTIL.tw(popup, 0.24, { GroupTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end
+
+	display.Text = findLabel(value)
+
+	hit.MouseButton1Click:Connect(function()
+		open()
+		QY.UTIL.haptic("Light")
+	end)
+
+	function api.getValue()
+		return value
+	end
+
+	function api.setValue(v, silent)
+		value = v
+		display.Text = findLabel(v)
+		if not silent and opts.onChanged then
+			opts.onChanged(v)
+		end
+	end
+
+	api.row = row
+	api.display = display
+	api.close = close
+
+	return api
+end
+
+QY.COMP.textboxRow = function(parent, opts)
+	local row = QY.COMP.row(parent, 46)
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.fromOffset(96, 1),
+		BackgroundTransparency = 1,
+		Text = opts.text or "输入",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+	label.Size = UDim2.new(0, 96, 1, 0)
+
+	local box = QY.UTIL.nw("TextBox", {
+		Name = "Box",
+		Position = UDim2.new(0, 108, 0, 8),
+		Size = UDim2.new(1, -152, 0, 30),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.93,
+		BorderSizePixel = 0,
+		Text = opts.value or "",
+		PlaceholderText = opts.placeholder or "请输入…",
+		PlaceholderColor3 = Color3.fromRGB(120, 145, 175),
+		TextColor3 = Color3.fromRGB(240, 248, 255),
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 11,
+		ClearTextOnFocus = false,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 45,
+	}, row)
+	QY.UTIL.corner(box, 9)
+	QY.UTIL.stroke(box, Color3.fromRGB(255, 255, 255), 0.85, 1)
+	QY.UTIL.padding(box, 0, 8, 0, 8)
+
+	local action = QY.UTIL.nw("TextButton", {
+		Name = "Action",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(42, 26),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.8,
+		BorderSizePixel = 0,
+		Text = opts.actionText or "确定",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 10,
+		AutoButtonColor = false,
+		ZIndex = 46,
+	}, row)
+	QY.UTIL.corner(action, 8)
+	QY.UTIL.stroke(action, accent.main, 0.6, 1)
+	QY.UTIL.buttonRipple(action, accent.soft)
+
+	box.Focused:Connect(function()
+		QY.UTIL.tw(box, 0.18, { BackgroundTransparency = 0.86 })
+		QY.UTIL.tw(box:FindFirstChildOfClass("UIStroke"), 0.18, { Color = accent.main, Transparency = 0.4 })
+	end)
+
+	box.FocusLost:Connect(function()
+		QY.UTIL.tw(box, 0.18, { BackgroundTransparency = 0.93 })
+		QY.UTIL.tw(box:FindFirstChildOfClass("UIStroke"), 0.18, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.85 })
+		if opts.onSubmit then
+			opts.onSubmit(box.Text)
+		end
+	end)
+
+	action.MouseButton1Click:Connect(function()
+		QY.AUDIO.click()
+		if opts.onSubmit then
+			opts.onSubmit(box.Text)
+		end
+	end)
+
+	local api = {}
+	api.row = row
+	api.box = box
+	function api.getText()
+		return box.Text
+	end
+	function api.setText(v)
+		box.Text = v
+	end
+	return api
+end
+
+QY.COMP.keybind = function(parent, opts)
+	local row = QY.COMP.row(parent, 46)
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0.55, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = opts.text or "快捷键",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local keyBtn = QY.UTIL.nw("TextButton", {
+		Name = "KeyBtn",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(104, 28),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		Text = opts.key or "未绑定",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 11,
+		AutoButtonColor = false,
+		ZIndex = 45,
+	}, row)
+	QY.UTIL.corner(keyBtn, 9)
+	local keyStroke = QY.UTIL.stroke(keyBtn, accent.main, 0.7, 1)
+
+	local api = {}
+	local listening = false
+	local current = opts.key or ""
+
+	api.setListening = function(state)
+		listening = state
+		if state then
+			keyBtn.Text = "按下按键…"
+			QY.UTIL.tw(keyBtn, 0.2, { BackgroundTransparency = 0.78 })
+			QY.UTIL.tw(keyStroke, 0.2, { Color = accent.main, Transparency = 0.25 })
+		else
+			keyBtn.Text = (current ~= "" and current) or "未绑定"
+			QY.UTIL.tw(keyBtn, 0.2, { BackgroundTransparency = 0.9 })
+			QY.UTIL.tw(keyStroke, 0.2, { Color = accent.main, Transparency = 0.7 })
+		end
+	end
+
+	keyBtn.MouseButton1Click:Connect(function()
+		api.setListening(not listening)
+		QY.AUDIO.click()
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not listening then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			current = input.KeyCode.Name
+			api.setListening(false)
+			if opts.onChanged then
+				opts.onChanged(current)
+			end
+			QY.AUDIO.click()
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			current = "MB1"
+			api.setListening(false)
+			if opts.onChanged then
+				opts.onChanged(current)
+			end
+		end
+	end)
+
+	api.row = row
+	api.btn = keyBtn
+	function api.get()
+		return current
+	end
+
+	return api
+end
+
+QY.COMP.segmented = function(parent, opts)
+	local row = QY.COMP.row(parent, 44)
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+	local options = opts.options or {}
+	local value = opts.value or (options[1] and options[1].value)
+
+	local titleLabel = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0.4, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = opts.text or "",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local holder = QY.UTIL.nw("Frame", {
+		Name = "SegHolder",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(math.min(#options * 62, 260), 30),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.94,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, row)
+	QY.UTIL.corner(holder, 10)
+	QY.UTIL.stroke(holder, Color3.fromRGB(255, 255, 255), 0.88, 1)
+
+	local pill = QY.UTIL.nw("Frame", {
+		Name = "Pill",
+		Size = UDim2.new(1 / math.max(1, #options), 0, 1, -6),
+		Position = UDim2.new(0, 0, 0, 3),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+		ZIndex = 45,
+	}, holder)
+	QY.UTIL.corner(pill, 8)
+
+	local buttons = {}
+	local api = {}
+
+	local function select(v, silent)
+		value = v
+		for i, opt in ipairs(options) do
+			if opt.value == v then
+				local w = holder.AbsoluteSize.X / math.max(1, #options)
+				QY.UTIL.tw(pill, 0.24, {
+					Position = UDim2.new((i - 1) / #options, 0, 0, 3),
+					Size = UDim2.new(1 / #options, 0, 1, -6),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			end
+			if buttons[i] then
+				QY.UTIL.tw(buttons[i], 0.2, {
+					TextColor3 = (opt.value == v) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 195, 230),
+				})
+			end
+		end
+		if not silent and opts.onChanged then
+			opts.onChanged(v)
+		end
+	end
+
+	for i, opt in ipairs(options) do
+		local btn = QY.UTIL.nw("TextButton", {
+			Name = "Seg",
+			Position = UDim2.new((i - 1) / #options, 0, 0, 0),
+			Size = UDim2.new(1 / #options, 0, 1, 0),
+			BackgroundTransparency = 1,
+			Text = opt.label or tostring(opt.value),
+			TextColor3 = (opt.value == value) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 195, 230),
+			Font = QY.THEME.FONT_BOLD,
+			TextSize = 10,
+			AutoButtonColor = false,
+			ZIndex = 46,
+		}, holder)
+
+		btn.MouseButton1Click:Connect(function()
+			select(opt.value)
+			QY.AUDIO.click()
+		end)
+
+		buttons[i] = btn
+	end
+
+	api.row = row
+	api.setValue = function(v)
+		select(v, true)
+	end
+	api.getValue = function()
+		return value
+	end
+
+	select(value, true)
+
+	return api
+end
+
+QY.COMP.progressRow = function(parent, opts)
+	local row = QY.COMP.row(parent, 48)
+	local accent = QY.THEME.accent(opts.accent or QY.STATE.settings.accent)
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 9),
+		Size = UDim2.new(0.6, 0, 0, 15),
+		BackgroundTransparency = 1,
+		Text = opts.text or "进度",
+		TextColor3 = Color3.fromRGB(230, 242, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local valueLabel = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 9),
+		Size = UDim2.fromOffset(80, 15),
+		BackgroundTransparency = 1,
+		Text = "0%",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 44,
+	}, row)
+
+	local bg = QY.UTIL.nw("Frame", {
+		Position = UDim2.new(0, 14, 0, 28),
+		Size = UDim2.new(1, -28, 0, 6),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, row)
+	QY.UTIL.cornerFull(bg)
+
+	local fill = QY.UTIL.nw("Frame", {
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = accent.main,
+		BorderSizePixel = 0,
+		ZIndex = 45,
+	}, bg)
+	QY.UTIL.cornerFull(fill)
+	QY.UTIL.gradient(fill, {
+		accent.main,
+		accent.soft,
+	}, nil, 0)
+
+	local api = {}
+	function api.set(value, text)
+		local v = QY.UTIL.clamp(value, 0, 1)
+		QY.UTIL.tw(fill, 0.3, { Size = UDim2.new(v, 0, 1, 0) })
+		valueLabel.Text = text or QY.UTIL.pct(v)
+	end
+	api.row = row
+	api.fill = fill
+	return api
+end
+
+QY.COMP.swatches = function(parent, opts)
+	local row = QY.COMP.row(parent, 52)
+	local current = opts.value or "cyan"
+
+	local label = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0.42, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = opts.text or "强调色",
+		TextColor3 = Color3.fromRGB(235, 245, 255),
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, row)
+
+	local keys = { "cyan", "violet", "magenta", "lime", "amber", "ice", "rose" }
+	local holder = QY.UTIL.nw("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(#keys * 26, 26),
+		BackgroundTransparency = 1,
+		ZIndex = 44,
+	}, row)
+
+	local dots = {}
+	local api = {}
+
+	local function apply(key, silent)
+		current = key
+		for k, dot in pairs(dots) do
+			local isOn = (k == key)
+			QY.UTIL.tw(dot.ring, 0.2, { Transparency = isOn and 0.05 or 0.85 })
+			QY.UTIL.tw(dot.inst, 0.2, { Size = UDim2.fromOffset(isOn and 18 or 13, isOn and 18 or 13) })
+		end
+		if not silent and opts.onChanged then
+			opts.onChanged(key)
+		end
+	end
+
+	for i, key in ipairs(keys) do
+		local accent = QY.THEME.accent(key)
+		local wrap = QY.UTIL.nw("Frame", {
+			Name = "Swatch_" .. key,
+			Position = UDim2.fromOffset((i - 1) * 26, 0),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundTransparency = 1,
+			ZIndex = 44,
+		}, holder)
+
+		local dot = QY.UTIL.nw("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(key == current and 18 or 13, key == current and 18 or 13),
+			BackgroundColor3 = accent.main,
+			BorderSizePixel = 0,
+			ZIndex = 45,
+		}, wrap)
+		QY.UTIL.cornerFull(dot)
+
+		local ring = QY.UTIL.nw("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 44,
+		}, wrap)
+		QY.UTIL.cornerFull(ring)
+		local rs = QY.UTIL.stroke(ring, accent.main, key == current and 0.05 or 0.85, 1)
+
+		local hit = QY.UTIL.nw("TextButton", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 46,
+		}, wrap)
+		hit.MouseButton1Click:Connect(function()
+			apply(key)
+			QY.AUDIO.click()
+		end)
+
+		dots[key] = { inst = dot, ring = rs, wrap = wrap }
+	end
+
+	api.row = row
+	api.apply = function(key)
+		apply(key, true)
+	end
+	api.getValue = function()
+		return current
+	end
+
+	apply(current, true)
+
+	return api
+end
+
+QY.COMP.heroCard = function(parent, opts)
+	local card = QY.UTIL.nw("CanvasGroup", {
+		Name = "Hero",
+		Size = UDim2.new(1, 0, 0, opts.height or 96),
+		BackgroundColor3 = Color3.fromRGB(14, 22, 40),
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 42,
+	}, parent)
+	QY.UTIL.corner(card, 18)
+
+	local accent = QY.THEME.accent(opts.accent or "cyan")
+	local accent2 = QY.THEME.accent(opts.accent2 or "violet")
+
+	local bg = QY.UTIL.nw("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = accent.deep,
+		BackgroundTransparency = 0.14,
+		BorderSizePixel = 0,
+		ZIndex = 42,
+	}, card)
+	QY.UTIL.corner(bg, 18)
+	QY.UTIL.gradient(bg, {
+		accent.deep,
+		accent2.deep,
+		Color3.fromRGB(10, 14, 26),
+	}, {
+		0.1,
+		0.3,
+		0.55,
+	}, 120)
+
+	local stroke = QY.UTIL.stroke(card, accent.main, 0.55, 1)
+	QY.UTIL.gradient(stroke, {
+		accent.main,
+		Color3.fromRGB(255, 255, 255),
+		accent2.main,
+	}, {
+		0.7,
+		0.15,
+		0.8,
+	}, 0)
+
+	QY.FX.gridLines(card, accent.main, 0.94, 10, 43)
+	QY.FX.aura(card, 0.92, 0.2, 160, accent.main, 0.9, 43)
+	QY.UTIL.glassAdd(card, accent.main, 18, 0.8)
+
+	local title = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(18, 16),
+		Size = UDim2.new(1, -120, 0, 22),
+		BackgroundTransparency = 1,
+		Text = opts.title or "标题",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, card)
+
+	local sub = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(18, 40),
+		Size = UDim2.new(1, -120, 0, 32),
+		BackgroundTransparency = 1,
+		Text = opts.desc or "",
+		TextColor3 = accent.soft,
+		TextTransparency = 0.2,
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 11,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 44,
+	}, card)
+
+	local badge = QY.UTIL.nw("Frame", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 14),
+		Size = UDim2.fromOffset(58, 22),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, card)
+	QY.UTIL.cornerFull(badge)
+
+	local badgeLabel = QY.UTIL.nw("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = opts.badge or "PRO",
+		TextColor3 = accent.soft,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		ZIndex = 45,
+	}, badge)
+
+	QY.ANIM.add(function(dt)
+		if not card.Parent then
+			return
+		end
+		local g = stroke:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Rotation = (g.Rotation + dt * 26) % 360
+		end
+	end)
+
+	return card
+end
+--================================================================================
+-- [17] 音乐引擎（UI 层）
+--================================================================================
+
+QY.MUSIC = {}
+QY.MUSIC.sound = nil
+QY.MUSIC.name = ""
+QY.MUSIC.duration = 0
+QY.MUSIC.position = 0
+QY.MUSIC.playing = false
+
+QY.MUSIC.SONGS = {
+	{ name = "进击的巨人 · 主题", id = "89711807693889" },
+	{ name = "误闯天家", id = "124384558101360" },
+	{ name = "夜航星", id = "1837720974" },
+	{ name = "Lofi 雨夜", id = "1837879088" },
+}
+
+function QY.MUSIC.stop(notify)
+	if QY.MUSIC.sound then
+		pcall(function()
+			QY.MUSIC.sound:Stop()
+			QY.MUSIC.sound:Destroy()
+		end)
+		QY.MUSIC.sound = nil
+	end
+	QY.MUSIC.playing = false
+	QY.MUSIC.name = ""
+	QY.MUSIC.position = 0
+	QY.STATE.stats.musicPlaying = false
+	QY.STATE.stats.musicName = ""
+	if QY.ISLAND and QY.ISLAND.setStatus then
+		QY.ISLAND.setStatus("● HUB ONLINE · V" .. QY.CFG.VERSION, Color3.fromRGB(150, 235, 210))
+	end
+	if notify then
+		QY.NOTIFY.info("播放已停止", "音乐已关闭")
+	end
+end
+
+function QY.MUSIC.play(id, name)
+	QY.MUSIC.stop(false)
+
+	local soundId = tostring(id)
+	soundId = soundId:gsub("%s", "")
+	if not string.find(soundId, "rbxassetid://") then
+		soundId = "rbxassetid://" .. soundId
+	end
+
+	local sound = Instance.new("Sound")
+	sound.Name = "qyMusicPlayer"
+	sound.SoundId = soundId
+	sound.Volume = QY.STATE.settings.musicVolume or 1
+	sound.Looped = QY.STATE.settings.musicLoop or false
+	sound.Parent = workspace
+
+	local ok = pcall(function()
+		sound:Play()
+	end)
+
+	if not ok then
+		QY.UTIL.safeDestroy(sound)
+		QY.NOTIFY.err("播放失败", "无法加载该音频：" .. tostring(id))
+		return false
+	end
+
+	QY.MUSIC.sound = sound
+	QY.MUSIC.name = name or "未知曲目"
+	QY.MUSIC.playing = true
+	QY.STATE.stats.musicPlaying = true
+	QY.STATE.stats.musicName = QY.MUSIC.name
+
+	sound.Ended:Connect(function()
+		if QY.MUSIC.sound == sound and not sound.Looped then
+			QY.MUSIC.playing = false
+			QY.STATE.stats.musicPlaying = false
+			QY.MUSIC.stop(false)
+			QY.NOTIFY.info("播放结束", QY.MUSIC.name .. " 已结束")
+		end
+	end)
+
+	QY.NOTIFY.ok("正在播放", QY.MUSIC.name)
+	if QY.ISLAND and QY.ISLAND.setStatus then
+		QY.ISLAND.setStatus("♫ " .. QY.MUSIC.name, Color3.fromRGB(255, 180, 235))
+	end
+	return true
+end
+
+function QY.MUSIC.setVolume(v)
+	local vol = QY.UTIL.clamp(v, 0, 1)
+	QY.STATE.settings.musicVolume = vol
+	QY.STATE.stats.musicVolume = vol
+	if QY.MUSIC.sound then
+		QY.MUSIC.sound.Volume = vol
+	end
+end
+
+function QY.MUSIC.setLoop(state)
+	QY.STATE.settings.musicLoop = state and true or false
+	if QY.MUSIC.sound then
+		QY.MUSIC.sound.Looped = QY.STATE.settings.musicLoop
+	end
+end
+
+function QY.MUSIC.toggle()
+	if QY.MUSIC.playing then
+		QY.MUSIC.stop(true)
+	else
+		local first = QY.MUSIC.SONGS[1]
+		if first then
+			QY.MUSIC.play(first.id, first.name)
+		end
+	end
+end
+
+QY.ANIM.add(function()
+	local s = QY.MUSIC.sound
+	if s and s.Parent then
+		QY.MUSIC.position = s.TimePosition or 0
+		QY.MUSIC.duration = s.TimeLength or 0
+	end
+end)
+
+--================================================================================
+-- [16-B] 主题应用
+--================================================================================
+
+QY.UI = QY.UI or {}
+
+function QY.UI.applyGlass(v)
+	QY.STATE.bgTrans = v
+	if QY.WIN.glassTex then
+		QY.WIN.glassTex.ImageTransparency = QY.UTIL.clamp(v * 0.7, 0.05, 0.92)
+	end
+	if QY.WIN.glassTint then
+		local grad = QY.WIN.glassTint:FindFirstChildOfClass("UIGradient")
+		if grad then
+			grad.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, QY.UTIL.clamp(v + 0.02, 0, 1)),
+				NumberSequenceKeypoint.new(0.5, QY.UTIL.clamp(v + 0.07, 0, 1)),
+				NumberSequenceKeypoint.new(1, QY.UTIL.clamp(v + 0.1, 0, 1)),
 			})
-			corner(pill, 12)
-			stroke(pill, tcfg.Color or accent.main, 0.55, 1)
-			local l = Instance.new("UIListLayout")
-			l.FillDirection = Enum.FillDirection.Horizontal
-			l.Padding = UDim.new(0, 5)
-			l.VerticalAlignment = Enum.VerticalAlignment.Center
-			l.Parent = pill
-			new("UIPadding", pill, { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
-			local icon = new("TextLabel", pill, {
-				Size = UDim2.fromOffset(12, 12),
+		end
+	end
+end
+
+function QY.UI.applyAccent(key)
+	local accent = QY.THEME.accent(key)
+	QY.STATE.settings.accent = key
+	local secondary = QY.THEME.accent("violet")
+	if key == "violet" then
+		secondary = QY.THEME.accent("magenta")
+	elseif key == "magenta" then
+		secondary = QY.THEME.accent("violet")
+	elseif key == "lime" then
+		secondary = QY.THEME.accent("cyan")
+	elseif key == "amber" then
+		secondary = QY.THEME.accent("rose")
+	elseif key == "rose" then
+		secondary = QY.THEME.accent("magenta")
+	elseif key == "ice" then
+		secondary = QY.THEME.accent("cyan")
+	end
+
+	if QY.WIN.borderStroke then
+		local g = QY.WIN.borderStroke:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, accent.main),
+				ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(0.55, secondary.main),
+				ColorSequenceKeypoint.new(0.8, accent.soft),
+				ColorSequenceKeypoint.new(1, accent.main),
+			})
+		end
+		QY.UTIL.tw(QY.WIN.borderStroke, 0.3, { Color = accent.main })
+	end
+
+	if QY.WIN.activePill then
+		local g = QY.WIN.activePill:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new(accent.main, secondary.main)
+		end
+		QY.WIN.activePill.BackgroundColor3 = accent.main
+	end
+
+	if QY.ISLAND.root then
+		local tint = QY.ISLAND.root:FindFirstChild("Tint")
+		if tint then
+			local g = tint:FindFirstChildOfClass("UIGradient")
+			if g then
+				g.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, accent.main),
+					ColorSequenceKeypoint.new(0.45, secondary.main),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 120, 210)),
+				})
+			end
+		end
+		if QY.ISLAND.stroke then
+			local g = QY.ISLAND.stroke:FindFirstChildOfClass("UIGradient")
+			if g then
+				g.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, accent.main),
+					ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 255, 255)),
+					ColorSequenceKeypoint.new(0.7, secondary.main),
+					ColorSequenceKeypoint.new(1, accent.soft),
+				})
+			end
+		end
+	end
+
+	if QY.LOADER.instance then
+		local l = QY.LOADER.instance
+		if l.barFill then
+			local g = l.barFill:FindFirstChildOfClass("UIGradient")
+			if g then
+				g.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, accent.main),
+					ColorSequenceKeypoint.new(0.5, secondary.main),
+					ColorSequenceKeypoint.new(1, accent.soft),
+				})
+			end
+		end
+	end
+
+	QY.STORE.markDirty()
+end
+
+function QY.UI.applyThemePreset(key)
+	local preset = QY.THEME.preset(key)
+	QY.STATE.settings.theme = preset.key
+	QY.STATE.settings.accent = preset.a
+	QY.UI.applyAccent(preset.a)
+
+	if QY.LAYERS.dim then
+		QY.LAYERS.dim.BackgroundColor3 = Color3.fromRGB(2, 4, 10)
+	end
+	if QY.WIN.root then
+		local base = QY.WIN.root:FindFirstChild("Glass")
+		if base then
+			local gb = base:FindFirstChild("GlassBase")
+			if gb then
+				local g = gb:FindFirstChildOfClass("UIGradient")
+				if g then
+					local a = QY.THEME.accent(preset.a)
+					local b = QY.THEME.accent(preset.b)
+					g.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, QY.UTIL.lerpColor(preset.bg, a.deep, 0.16)),
+						ColorSequenceKeypoint.new(0.5, preset.bg),
+						ColorSequenceKeypoint.new(1, QY.UTIL.lerpColor(preset.bg, b.deep, 0.18)),
+					})
+				end
+			end
+		end
+	end
+
+	QY.STORE.markDirty()
+end
+
+function QY.UI.applyUiScale(v)
+	QY.STATE.settings.uiScale = QY.UTIL.clamp(v, 0.6, 1.4)
+	QY.WIN.applyScale()
+	QY.STORE.markDirty()
+end
+
+function QY.UI.statusOfFeature(key, state)
+	if state then
+		return "已开启 · " .. key
+	end
+	return "已关闭 · " .. key
+end
+
+function QY.UI.refreshAllToggles()
+	if QY.UI.toggleRefs then
+		for key, api in pairs(QY.UI.toggleRefs) do
+			if QY.STATE.toggles[key] ~= nil then
+				api.set(QY.STATE.toggles[key])
+			end
+		end
+	end
+	if QY.UI.scriptToggleRefs then
+		for key, api in pairs(QY.UI.scriptToggleRefs) do
+			if QY.STATE.scriptToggles[key] ~= nil then
+				api.set(QY.STATE.scriptToggles[key])
+			end
+		end
+	end
+end
+
+QY.UI.toggleRefs = {}
+QY.UI.scriptToggleRefs = {}
+
+--================================================================================
+-- [15-A] 页面：通用功能
+--================================================================================
+
+function QY.PAGE.buildGeneral()
+	local page, scroll, layout = QY.COMP.page("general", "通用功能", "界面行为 · 视觉反馈 · 快捷操作", "◈")
+
+	local hero = QY.COMP.heroCard(scroll, {
+		title = "qy 控制中心",
+		desc = "Liquid Glass Pro 面板 · 所有开关即时生效并自动存档",
+		badge = "CORE",
+		accent = "cyan",
+		accent2 = "violet",
+		height = 92,
+	})
+	hero.LayoutOrder = 2
+
+	local toggleSection = QY.COMP.section(scroll, "界面开关", "6 项")
+	local featureOrder = 3
+
+	for _, feature in ipairs(QY.CFG.FEATURES) do
+		local api = QY.COMP.toggle(toggleSection, {
+			text = feature.name,
+			desc = feature.desc,
+			value = QY.STATE.toggles[feature.key] ~= false and (QY.STATE.toggles[feature.key] or feature.default),
+			glyph = feature.key == "uiVisible" and "◉" or (feature.key == "bgBlur" and "◇" or (feature.key == "sfx" and "♪" or (feature.key == "autoSave" and "⛁" or (feature.key == "smoothAnim" and "≈" or "▣")))),
+			accent = "cyan",
+			onChanged = function(state)
+				QY.STATE.toggles[feature.key] = state
+				QY.STORE.markDirty()
+				if feature.key == "bgBlur" then
+					if state then
+						QY.UI.applyGlass(QY.STATE.settings.bgTransparency)
+					else
+						QY.UI.applyGlass(1)
+					end
+				elseif feature.key == "islandAlways" then
+					if not state and not QY.WIN.isOpen then
+						QY.NOTIFY.warn("灵动岛已关闭", "下次展开需要按 F2")
+					end
+				end
+				QY.WIN.setStatus("通用 · " .. feature.name .. (state and " 开启" or " 关闭"))
+			end,
+		})
+		api.row.LayoutOrder = featureOrder
+		featureOrder = featureOrder + 1
+		QY.UI.toggleRefs[feature.key] = api
+	end
+
+	local sliderSection = QY.COMP.section(scroll, "视觉参数", "实时预览")
+
+	local glassSlider = QY.COMP.slider(sliderSection, {
+		text = "玻璃透明度",
+		min = 0.1,
+		max = 1,
+		step = 0.01,
+		digits = 2,
+		value = QY.STATE.settings.bgTransparency,
+		accent = "cyan",
+		onChanged = function(v)
+			QY.STATE.settings.bgTransparency = v
+			QY.UI.applyGlass(v)
+		end,
+		onRelease = function()
+			QY.STORE.markDirty()
+		end,
+	})
+	glassSlider.row.LayoutOrder = 1
+
+	local animSlider = QY.COMP.slider(sliderSection, {
+		text = "动画速度",
+		min = 0.5,
+		max = 2,
+		step = 0.05,
+		digits = 2,
+		suffix = "x",
+		value = QY.STATE.settings.animSpeed,
+		accent = "violet",
+		onChanged = function(v)
+			QY.STATE.settings.animSpeed = v
+		end,
+		onRelease = function()
+			QY.STORE.markDirty()
+		end,
+	})
+	animSlider.row.LayoutOrder = 2
+
+	local quickSection = QY.COMP.section(scroll, "快捷操作", "调试")
+
+	local testNotify = QY.COMP.button(quickSection, {
+		text = "测试通知卡片",
+		desc = "从右侧滑入的玻璃提示",
+		glyph = "✦",
+		accent = "ice",
+		onClick = function()
+			QY.NOTIFY.push("系统提示", "这是一条来自 qy hub 的玻璃通知", "ice", 3.2, "◈")
+		end,
+	})
+	testNotify.row.LayoutOrder = 1
+
+	local testFlash = QY.COMP.button(quickSection, {
+		text = "屏幕闪光",
+		desc = "触发一次全屏高光",
+		glyph = "✷",
+		accent = "violet",
+		onClick = function()
+			QY.TRANS.flashScreen(Color3.fromRGB(180, 235, 255), 0.45)
+		end,
+	})
+	testFlash.row.LayoutOrder = 2
+
+	local testRotate = QY.COMP.button(quickSection, {
+		text = "重播旋转过场",
+		desc = "体验灵动岛 → 面板的旋转动效",
+		glyph = "⟳",
+		accent = "magenta",
+		onClick = function()
+			QY.TRANS.close()
+		end,
+	})
+	testRotate.row.LayoutOrder = 3
+
+	local resetUi = QY.COMP.button(quickSection, {
+		text = "恢复默认参数",
+		desc = "玻璃 / 动画 / 缩放回到出厂值",
+		glyph = "↺",
+		accent = "amber",
+		style = "danger",
+		onClick = function()
+			QY.DIALOG.ask({
+				title = "恢复默认",
+				body = "将玻璃透明度、动画速度、界面缩放恢复到默认值，确定继续？",
+				accent = "amber",
+				glyph = "↺",
+				confirmText = "恢复",
+				onConfirm = function()
+					QY.STATE.settings.bgTransparency = 0.85
+					QY.STATE.settings.animSpeed = 1
+					QY.STATE.settings.uiScale = 1
+					QY.UI.applyGlass(0.85)
+					QY.UI.applyUiScale(1)
+					glassSlider.setValue(0.85, true)
+					animSlider.setValue(1, true)
+					QY.NOTIFY.ok("已恢复", "界面参数已重置为默认")
+				end,
+			})
+		end,
+	})
+	resetUi.row.LayoutOrder = 4
+
+	local infoSection = QY.COMP.section(scroll, "运行状态", "实时")
+	local infoFps = QY.COMP.infoRow(infoSection, { label = "当前帧率", value = "60 FPS" })
+	infoFps.row.LayoutOrder = 1
+	local infoUp = QY.COMP.infoRow(infoSection, { label = "运行时长", value = "0s" })
+	infoUp.row.LayoutOrder = 2
+	local infoPage = QY.COMP.infoRow(infoSection, { label = "当前页面", value = "通用功能" })
+	infoPage.row.LayoutOrder = 3
+
+	QY.ANIM.add(function()
+		if not page.Parent then
+			return
+		end
+		infoFps.setValue(tostring(QY.STATE.stats.fps) .. " FPS")
+		infoUp.setValue(QY.UTIL.uptimeText(QY.STATE.stats.uptime))
+		infoPage.setValue((QY.PAGE.titles and QY.PAGE.titles[QY.STATE.stats.page]) or QY.STATE.stats.page)
+	end)
+
+	return page
+end
+
+--================================================================================
+-- [16-A] 页面：脚本功能
+--================================================================================
+
+--================================================================================
+-- [17-A] 页面：音乐播放
+--================================================================================
+
+function QY.PAGE.buildMusic()
+	local page, scroll, layout = QY.COMP.page("music", "音乐播放", "内置播放器 · 支持自定义 SoundId", "♫")
+
+	-- 正在播放卡片
+	local player = QY.UTIL.nw("CanvasGroup", {
+		Name = "PlayerCard",
+		Size = UDim2.new(1, 0, 0, 132),
+		BackgroundColor3 = Color3.fromRGB(18, 12, 34),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 42,
+	}, scroll)
+	player.LayoutOrder = 2
+	QY.UTIL.corner(player, 18)
+
+	local playerBg = QY.UTIL.nw("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 90, 200),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		ZIndex = 42,
+	}, player)
+	QY.UTIL.corner(playerBg, 18)
+	QY.UTIL.gradient(playerBg, {
+		Color3.fromRGB(255, 90, 210),
+		Color3.fromRGB(120, 80, 255),
+		Color3.fromRGB(20, 16, 40),
+	}, {
+		0.25,
+		0.45,
+		0.8,
+	}, 120)
+
+	local playerStroke = QY.UTIL.stroke(player, Color3.fromRGB(255, 140, 230), 0.5, 1)
+	QY.UTIL.gradient(playerStroke, {
+		Color3.fromRGB(255, 140, 230),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(140, 120, 255),
+	}, {
+		0.7,
+		0.15,
+		0.8,
+	}, 0)
+	QY.FX.aura(player, 0.86, 0.2, 150, Color3.fromRGB(255, 120, 220), 0.92, 43)
+
+	-- 唱片
+	local disc = QY.UTIL.nw("Frame", {
+		Name = "Disc",
+		Position = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(100, 100),
+		BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, player)
+	QY.UTIL.cornerFull(disc)
+	QY.UTIL.stroke(disc, Color3.fromRGB(255, 160, 230), 0.4, 1)
+
+	local discGrad = QY.UTIL.nw("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 120, 220),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, disc)
+	QY.UTIL.cornerFull(discGrad)
+	QY.UTIL.gradient(discGrad, {
+		Color3.fromRGB(255, 110, 210),
+		Color3.fromRGB(100, 220, 255),
+		Color3.fromRGB(255, 110, 210),
+	}, {
+		0.3,
+		0.1,
+		0.3,
+	}, 45)
+
+	for i = 1, 4 do
+		local ring = QY.UTIL.nw("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(28 + i * 16, 28 + i * 16),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 44,
+		}, disc)
+		QY.UTIL.cornerFull(ring)
+		QY.UTIL.stroke(ring, Color3.fromRGB(255, 255, 255), 0.92, 1)
+	end
+
+	local discCore = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundColor3 = Color3.fromRGB(16, 14, 28),
+		Text = "♫",
+		TextColor3 = Color3.fromRGB(255, 170, 235),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 14,
+		ZIndex = 45,
+	}, disc)
+	QY.UTIL.cornerFull(discCore)
+
+	QY.ANIM.add(function(dt)
+		if not disc.Parent then
+			return
+		end
+		if QY.MUSIC.playing then
+			disc.Rotation = (disc.Rotation + dt * 42) % 360
+			discGrad.BackgroundTransparency = 0.9
+		else
+			disc.Rotation = disc.Rotation + dt * 4
+		end
+	end)
+
+	local trackTitle = QY.UTIL.nw("TextLabel", {
+		Name = "TrackTitle",
+		Position = UDim2.fromOffset(128, 18),
+		Size = UDim2.new(1, -260, 0, 22),
+		BackgroundTransparency = 1,
+		Text = "未在播放",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 45,
+	}, player)
+
+	local trackSub = QY.UTIL.nw("TextLabel", {
+		Name = "TrackSub",
+		Position = UDim2.fromOffset(128, 42),
+		Size = UDim2.new(1, -260, 0, 14),
+		BackgroundTransparency = 1,
+		Text = "选择下方曲目开始播放",
+		TextColor3 = Color3.fromRGB(255, 190, 240),
+		TextTransparency = 0.2,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 45,
+	}, player)
+
+	local progressBg = QY.UTIL.nw("Frame", {
+		Position = UDim2.fromOffset(128, 68),
+		Size = UDim2.new(1, -152, 0, 5),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+		ZIndex = 44,
+	}, player)
+	QY.UTIL.cornerFull(progressBg)
+
+	local progressFill = QY.UTIL.nw("Frame", {
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		ZIndex = 45,
+	}, progressBg)
+	QY.UTIL.cornerFull(progressFill)
+	QY.UTIL.gradient(progressFill, {
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(255, 160, 235),
+	}, nil, 0)
+
+	local timeNow = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(128, 78),
+		Size = UDim2.fromOffset(48, 14),
+		BackgroundTransparency = 1,
+		Text = "0:00",
+		TextColor3 = Color3.fromRGB(255, 220, 245),
+		TextTransparency = 0.25,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 45,
+	}, player)
+
+	local timeTotal = QY.UTIL.nw("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -24, 0, 78),
+		Size = UDim2.fromOffset(48, 14),
+		BackgroundTransparency = 1,
+		Text = "0:00",
+		TextColor3 = Color3.fromRGB(255, 220, 245),
+		TextTransparency = 0.25,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 45,
+	}, player)
+
+	local function fmtTime(sec)
+		local s = math.floor(sec or 0)
+		return string.format("%d:%02d", math.floor(s / 60), s % 60)
+	end
+
+	local ctrlHolder = QY.UTIL.nw("Frame", {
+		Name = "Controls",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -18, 0, 14),
+		Size = UDim2.fromOffset(96, 30),
+		BackgroundTransparency = 1,
+		ZIndex = 45,
+	}, player)
+	QY.UTIL.list(ctrlHolder, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Right).VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local function makeCtrl(glyph)
+		local b = QY.UTIL.nw("TextButton", {
+			Name = "Ctrl",
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.82,
+			BorderSizePixel = 0,
+			Text = glyph,
+			TextColor3 = Color3.fromRGB(255, 240, 255),
+			Font = QY.THEME.FONT_HEAD,
+			TextSize = 12,
+			AutoButtonColor = false,
+			ZIndex = 46,
+		}, ctrlHolder)
+		QY.UTIL.cornerFull(b)
+		QY.UTIL.stroke(b, Color3.fromRGB(255, 180, 240), 0.6, 1)
+		QY.UTIL.buttonRipple(b, Color3.fromRGB(255, 200, 245))
+		return b
+	end
+
+	local prevBtn = makeCtrl("⏮")
+	local playBtn = makeCtrl("▶")
+	local nextBtn = makeCtrl("⏭")
+
+	playBtn.MouseButton1Click:Connect(function()
+		QY.MUSIC.toggle()
+		QY.AUDIO.click()
+	end)
+
+	local songIndex = 0
+
+	local function step(delta)
+		if #QY.MUSIC.SONGS == 0 then
+			return
+		end
+		songIndex = songIndex + delta
+		if songIndex < 1 then
+			songIndex = #QY.MUSIC.SONGS
+		elseif songIndex > #QY.MUSIC.SONGS then
+			songIndex = 1
+		end
+		local s = QY.MUSIC.SONGS[songIndex]
+		QY.MUSIC.play(s.id, s.name)
+	end
+
+	prevBtn.MouseButton1Click:Connect(function()
+		step(-1)
+	end)
+	nextBtn.MouseButton1Click:Connect(function()
+		step(1)
+	end)
+
+	QY.ANIM.add(function()
+		if not player.Parent then
+			return
+		end
+		if QY.MUSIC.playing then
+			trackTitle.Text = QY.MUSIC.name
+			trackSub.Text = "NOW PLAYING · " .. (QY.STATE.settings.musicLoop and "LOOP" or "SINGLE")
+			playBtn.Text = "❚❚"
+		else
+			if trackTitle.Text == "未在播放" then
+				trackSub.Text = "选择下方曲目开始播放"
+			end
+			playBtn.Text = "▶"
+		end
+		local dur = QY.MUSIC.duration
+		local pos = QY.MUSIC.position
+		local ratio = dur > 0 and QY.UTIL.clamp(pos / dur, 0, 1) or 0
+		progressFill.Size = UDim2.new(ratio, 0, 1, 0)
+		timeNow.Text = fmtTime(pos)
+		timeTotal.Text = fmtTime(dur)
+	end)
+
+	-- 音量
+	local volSection = QY.COMP.section(scroll, "播放设置", "音量 / 循环")
+
+	local volSlider = QY.COMP.slider(volSection, {
+		text = "音量",
+		min = 0,
+		max = 1,
+		step = 0.02,
+		digits = 2,
+		value = QY.STATE.settings.musicVolume or 1,
+		accent = "magenta",
+		onChanged = function(v)
+			QY.MUSIC.setVolume(v)
+		end,
+		onRelease = function()
+			QY.STORE.markDirty()
+		end,
+	})
+	volSlider.row.LayoutOrder = 1
+
+	local loopToggle = QY.COMP.toggle(volSection, {
+		text = "单曲循环",
+		desc = "播放结束后自动重播",
+		value = QY.STATE.settings.musicLoop or false,
+		glyph = "⟲",
+		accent = "magenta",
+		onChanged = function(state)
+			QY.MUSIC.setLoop(state)
+			QY.NOTIFY.info("播放设置", "单曲循环已" .. (state and "开启" or "关闭"))
+		end,
+	})
+	loopToggle.row.LayoutOrder = 2
+
+	local stopBtn = QY.COMP.button(volSection, {
+		text = "停止播放",
+		desc = "立即关闭当前音乐",
+		glyph = "■",
+		accent = "rose",
+		style = "danger",
+		onClick = function()
+			if QY.MUSIC.playing then
+				QY.MUSIC.stop(true)
+			else
+				QY.NOTIFY.info("提示", "当前没有正在播放的音乐")
+			end
+		end,
+	})
+	stopBtn.row.LayoutOrder = 3
+
+	-- 自定义
+	local customSection = QY.COMP.section(scroll, "自定义音频", "SoundId")
+
+	local idBox = QY.COMP.textboxRow(customSection, {
+		text = "音频 ID",
+		placeholder = "粘贴数字 ID 或 rbxassetid://",
+		value = "",
+		accent = "ice",
+		actionText = "播放",
+		onSubmit = function(text)
+			local id = tostring(text):gsub("%s", "")
+			if id == "" then
+				QY.NOTIFY.warn("播放失败", "请先填写音频 ID")
+				return
+			end
+			QY.MUSIC.play(id, "自定义音频")
+		end,
+	})
+	idBox.row.LayoutOrder = 1
+
+	-- 曲库
+	local listSection = QY.COMP.section(scroll, "曲库", tostring(#QY.MUSIC.SONGS) .. " 首")
+
+	for i, song in ipairs(QY.MUSIC.SONGS) do
+		local row = QY.COMP.row(listSection, 46)
+		row.LayoutOrder = i
+
+		local num = QY.UTIL.nw("TextLabel", {
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.fromOffset(24, 1),
+			BackgroundTransparency = 1,
+			Text = QY.UTIL.pad2(i),
+			TextColor3 = Color3.fromRGB(255, 170, 235),
+			TextTransparency = 0.25,
+			Font = QY.THEME.FONT_MONO,
+			TextSize = 10,
+			ZIndex = 44,
+		}, row)
+		num.Size = UDim2.new(0, 24, 1, 0)
+
+		local nameLabel = QY.UTIL.nw("TextLabel", {
+			Position = UDim2.fromOffset(42, 8),
+			Size = UDim2.new(1, -140, 0, 16),
+			BackgroundTransparency = 1,
+			Text = song.name,
+			TextColor3 = Color3.fromRGB(240, 246, 255),
+			Font = QY.THEME.FONT_BOLD,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 44,
+		}, row)
+
+		local idLabel = QY.UTIL.nw("TextLabel", {
+			Position = UDim2.fromOffset(42, 25),
+			Size = UDim2.new(1, -140, 0, 12),
+			BackgroundTransparency = 1,
+			Text = "ID " .. song.id,
+			TextColor3 = Color3.fromRGB(150, 185, 220),
+			TextTransparency = 0.25,
+			Font = QY.THEME.FONT_MONO,
+			TextSize = 9,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 44,
+		}, row)
+
+		local playRow = QY.UTIL.nw("TextButton", {
+			Name = "PlayRow",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.fromOffset(74, 26),
+			BackgroundColor3 = Color3.fromRGB(255, 110, 210),
+			BackgroundTransparency = 0.82,
+			BorderSizePixel = 0,
+			Text = "播放",
+			TextColor3 = Color3.fromRGB(255, 235, 250),
+			Font = QY.THEME.FONT_BOLD,
+			TextSize = 10,
+			AutoButtonColor = false,
+			ZIndex = 45,
+		}, row)
+		QY.UTIL.cornerFull(playRow)
+		QY.UTIL.stroke(playRow, Color3.fromRGB(255, 160, 235), 0.5, 1)
+		QY.UTIL.buttonRipple(playRow, Color3.fromRGB(255, 200, 245))
+
+		playRow.MouseButton1Click:Connect(function()
+			songIndex = i
+			QY.MUSIC.play(song.id, song.name)
+		end)
+	end
+
+	local tipRow = QY.COMP.row(scroll, 54)
+	tipRow.LayoutOrder = 20
+	local tipText = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "提示：部分音频会因版权限制无法播放，可换用其他 SoundId 重试。",
+		TextColor3 = Color3.fromRGB(255, 200, 230),
+		TextTransparency = 0.25,
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 10,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, tipRow)
+
+	return page
+end
+
+--================================================================================
+-- [18-A] 页面：关于 / 服务器
+--================================================================================
+
+function QY.PAGE.buildAbout()
+	local page, scroll, layout = QY.COMP.page("about", "关于 / 服务器", "账号信息 · 服务器工具 · 版本", "◎")
+
+	local hero = QY.COMP.heroCard(scroll, {
+		title = "qy 脚本 · " .. QY.CFG.VERSION,
+		desc = "Liquid Glass Pro / Rotation Edition · 构建 " .. QY.CFG.BUILD,
+		badge = "ABOUT",
+		accent = "lime",
+		accent2 = "cyan",
+		height = 92,
+	})
+	hero.LayoutOrder = 2
+
+	local profileSection = QY.COMP.section(scroll, "账号信息", "本机")
+
+	local profileCard = QY.UTIL.nw("Frame", {
+		Name = "ProfileCard",
+		Size = UDim2.new(1, 0, 0, 76),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.95,
+		BorderSizePixel = 0,
+		ZIndex = 42,
+	}, profileSection)
+	profileCard.LayoutOrder = 1
+	QY.UTIL.corner(profileCard, 14)
+
+	local bigAvatar = QY.UTIL.nw("Frame", {
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.fromOffset(52, 52),
+		BackgroundColor3 = Color3.fromRGB(20, 30, 50),
+		BorderSizePixel = 0,
+		ZIndex = 43,
+	}, profileCard)
+	QY.UTIL.cornerFull(bigAvatar)
+	local baStroke = QY.UTIL.stroke(bigAvatar, Color3.fromRGB(150, 255, 205), 0.3, 2)
+	QY.UTIL.gradient(baStroke, {
+		Color3.fromRGB(150, 255, 205),
+		Color3.fromRGB(150, 235, 255),
+	}, nil, 0)
+
+	local baImg = QY.UTIL.nw("ImageLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 44,
+	}, bigAvatar)
+	QY.UTIL.cornerFull(baImg)
+
+	task.spawn(function()
+		local ok, url = pcall(function()
+			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and url and baImg.Parent then
+			baImg.Image = url
+		end
+	end)
+
+	local nameLabel = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(76, 16),
+		Size = UDim2.new(1, -90, 0, 20),
+		BackgroundTransparency = 1,
+		Text = LocalPlayer.DisplayName,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 43,
+	}, profileCard)
+
+	local handleLabel = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(76, 36),
+		Size = UDim2.new(1, -90, 0, 14),
+		BackgroundTransparency = 1,
+		Text = "@" .. LocalPlayer.Name,
+		TextColor3 = Color3.fromRGB(160, 220, 200),
+		TextTransparency = 0.2,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 43,
+	}, profileCard)
+
+	local tagLabel = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(76, 52),
+		Size = UDim2.new(1, -90, 0, 12),
+		BackgroundTransparency = 1,
+		Text = "USER ID " .. tostring(LocalPlayer.UserId),
+		TextColor3 = Color3.fromRGB(140, 175, 210),
+		TextTransparency = 0.35,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 43,
+	}, profileCard)
+
+	local statRow = QY.UTIL.nw("Frame", {
+		Name = "StatRow",
+		Size = UDim2.new(1, 0, 0, 70),
+		BackgroundTransparency = 1,
+		ZIndex = 42,
+	}, profileSection)
+	statRow.LayoutOrder = 2
+
+	local fpsTile = QY.COMP.statTile(statRow, {
+		width = 92,
+		height = 66,
+		label = "FPS",
+		value = "60",
+		accent = "lime",
+	})
+	fpsTile.tile.Position = UDim2.fromOffset(0, 0)
+
+	local upTile = QY.COMP.statTile(statRow, {
+		width = 110,
+		height = 66,
+		label = "运行时长",
+		value = "0s",
+		accent = "cyan",
+	})
+	upTile.tile.Position = UDim2.fromOffset(100, 0)
+
+	local plTile = QY.COMP.statTile(statRow, {
+		width = 92,
+		height = 66,
+		label = "在线玩家",
+		value = "1",
+		accent = "violet",
+	})
+	plTile.tile.Position = UDim2.fromOffset(218, 0)
+
+	QY.ANIM.add(function()
+		if not page.Parent then
+			return
+		end
+		fpsTile.setValue(tostring(QY.STATE.stats.fps))
+		upTile.setValue(QY.UTIL.uptimeText(QY.STATE.stats.uptime))
+		plTile.setValue(tostring(#Players:GetPlayers()))
+	end)
+
+	local serverSection = QY.COMP.section(scroll, "服务器信息", "Session")
+
+	local jobId = game.JobId ~= "" and game.JobId or "本地测试会话"
+	local placeId = tostring(game.PlaceId)
+
+	local rowPlace = QY.COMP.infoRow(serverSection, { label = "PlaceId", value = placeId })
+	rowPlace.row.LayoutOrder = 1
+
+	local rowJob = QY.COMP.infoRow(serverSection, { label = "JobId", value = jobId })
+	rowJob.row.LayoutOrder = 2
+
+	local rowPlayers = QY.COMP.infoRow(serverSection, { label = "服务器人数", value = tostring(#Players:GetPlayers()) .. " 人" })
+	rowPlayers.row.LayoutOrder = 3
+
+	local rowMax = QY.COMP.infoRow(serverSection, { label = "人数上限", value = tostring(Players.MaxPlayers) .. " 人" })
+	rowMax.row.LayoutOrder = 4
+
+	local rowUptime = QY.COMP.infoRow(serverSection, { label = "本机运行", value = "0s" })
+	rowUptime.row.LayoutOrder = 5
+
+	QY.ANIM.add(function()
+		if not page.Parent then
+			return
+		end
+		rowPlayers.setValue(tostring(#Players:GetPlayers()) .. " 人")
+		rowUptime.setValue(QY.UTIL.uptimeText(QY.STATE.stats.uptime))
+	end)
+
+	local teleSection = QY.COMP.section(scroll, "服务器工具", "传送")
+
+	local rejoinBtn = QY.COMP.button(teleSection, {
+		text = "重新加入当前服务器",
+		desc = "保留当前 JobId 重新连接",
+		glyph = "⟲",
+		accent = "cyan",
+		onClick = function()
+			if game.JobId and game.JobId ~= "" then
+				local ok = pcall(function()
+					TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+				end)
+				if ok then
+					QY.NOTIFY.ok("正在重连", "即将重新加入当前服务器")
+				else
+					QY.NOTIFY.err("重连失败", "传送服务拒绝了请求")
+				end
+			else
+				QY.NOTIFY.warn("无法重连", "当前无法获取服务器 JobId")
+			end
+		end,
+	})
+	rejoinBtn.row.LayoutOrder = 1
+
+	local randomBtn = QY.COMP.button(teleSection, {
+		text = "随机跳服",
+		desc = "从公开服务器中随机挑选一个",
+		glyph = "⇄",
+		accent = "violet",
+		onClick = function()
+			local ok, res = pcall(function()
+				return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
+			end)
+			if ok and res and res.data and #res.data > 0 then
+				local pick = res.data[math.random(1, #res.data)]
+				local okTeleport = pcall(function()
+					TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, LocalPlayer)
+				end)
+				if okTeleport then
+					QY.NOTIFY.ok("正在跳服", "目标人数 " .. tostring(pick.playing))
+				else
+					QY.NOTIFY.err("跳服失败", "传送失败，请稍后重试")
+				end
+			else
+				QY.NOTIFY.err("跳服失败", "没有获取到可用服务器列表")
+			end
+		end,
+	})
+	randomBtn.row.LayoutOrder = 2
+
+	local lowBtn = QY.COMP.button(teleSection, {
+		text = "前往人少的服务器",
+		desc = "自动选择在线人数最少的频道",
+		glyph = "↓",
+		accent = "lime",
+		onClick = function()
+			local ok, res = pcall(function()
+				return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
+			end)
+			if ok and res and res.data and #res.data > 0 then
+				table.sort(res.data, function(a, b)
+					return (a.playing or 0) < (b.playing or 0)
+				end)
+				local best = res.data[1]
+				local okTeleport = pcall(function()
+					TeleportService:TeleportToPlaceInstance(game.PlaceId, best.id, LocalPlayer)
+				end)
+				if okTeleport then
+					QY.NOTIFY.ok("正在前往", "目标服务器人数 " .. tostring(best.playing))
+				else
+					QY.NOTIFY.err("传送失败", "请稍后重试")
+				end
+			else
+				QY.NOTIFY.err("查询失败", "无法获取服务器列表")
+			end
+		end,
+	})
+	lowBtn.row.LayoutOrder = 3
+
+	local copyBtn = QY.COMP.button(teleSection, {
+		text = "复制 JobId",
+		desc = "写入剪贴板，分享给好友",
+		glyph = "⧉",
+		accent = "ice",
+		onClick = function()
+			if game.JobId and game.JobId ~= "" then
+				local ok = QY.UTIL.copy(game.JobId)
+				if ok then
+					QY.NOTIFY.ok("复制成功", "JobId 已写入剪贴板")
+				else
+					QY.NOTIFY.err("复制失败", "当前环境不支持剪贴板")
+				end
+			else
+				QY.NOTIFY.warn("复制失败", "当前没有有效 JobId")
+			end
+		end,
+	})
+	copyBtn.row.LayoutOrder = 4
+
+	local joinBox = QY.COMP.textboxRow(teleSection, {
+		text = "JobId",
+		placeholder = "粘贴服务器 JobId 后点击加入",
+		value = "",
+		accent = "amber",
+		actionText = "加入",
+		onSubmit = function(text)
+			local target = tostring(text):gsub("%s", "")
+			if target == "" then
+				QY.NOTIFY.warn("加入失败", "请先填写 JobId")
+				return
+			end
+			local ok = pcall(function()
+				TeleportService:TeleportToPlaceInstance(game.PlaceId, target, LocalPlayer)
+			end)
+			if ok then
+				QY.NOTIFY.ok("正在传送", "目标 JobId " .. target)
+			else
+				QY.NOTIFY.err("加入失败", "无法传送到该服务器")
+			end
+		end,
+	})
+	joinBox.row.LayoutOrder = 5
+
+	local creditSection = QY.COMP.section(scroll, "关于本界面", "Credits")
+
+	local c1 = QY.COMP.infoRow(creditSection, { label = "界面作者", value = QY.CFG.AUTHOR })
+	c1.row.LayoutOrder = 1
+	local c2 = QY.COMP.infoRow(creditSection, { label = "版本", value = QY.CFG.VERSION })
+	c2.row.LayoutOrder = 2
+	local c3 = QY.COMP.infoRow(creditSection, { label = "构建日期", value = QY.CFG.BUILD })
+	c3.row.LayoutOrder = 3
+	local c4 = QY.COMP.infoRow(creditSection, { label = "设计语言", value = "Liquid Glass Pro" })
+	c4.row.LayoutOrder = 4
+
+	return page
+end
+--================================================================================
+-- [16-C-S] 纯 UI 版：功能内核占位（不加载任何功能逻辑）
+--================================================================================
+
+QY.FEAT = QY.FEAT or {}
+QY.FEAT.runtime = {}
+QY.FEAT.espLayer = nil
+QY.FEAT.espStore = {}
+QY.FEAT.bound = false
+QY.FEAT.flyState = nil
+
+function QY.FEAT.apply()
+	return true
+end
+
+function QY.FEAT.bind()
+end
+
+function QY.FEAT.tick()
+end
+
+function QY.FEAT.restoreAll()
+end
+
+function QY.FEAT.shutdown()
+end
+
+function QY.FEAT.espRefresh()
+end
+
+function QY.FEAT.espSet()
+end
+
+function QY.FEAT.highlightSet()
+end
+
+function QY.FEAT.playerOptions()
+	return { { value = "", label = "纯 UI 版未接入功能内核" } }
+end
+--================================================================================
+-- [16-D] 加载确认门（加载动画之前的确认窗口）
+--================================================================================
+
+QY.GATE = {}
+QY.GATE.root = nil
+QY.GATE.busy = false
+
+local GATE = QY.GATE
+
+function QY.GATE.destroy()
+	local root = GATE.root
+	GATE.root = nil
+	if root then
+		pcall(function()
+			root:Destroy()
+		end)
+	end
+end
+
+function QY.GATE.show(opts)
+	opts = opts or {}
+
+	local accent = QY.THEME.accent(QY.STATE.settings.accent or "cyan")
+	local accent2 = QY.THEME.accent("violet")
+
+	local dim = QY.UTIL.nw("TextButton", {
+		Name = "LoadGate",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(3, 6, 14),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 240,
+	}, QY.ROOT)
+	GATE.root = dim
+	GATE.busy = false
+
+	local function viewport()
+		local cam = workspace.CurrentCamera
+		if cam then
+			return cam.ViewportSize
+		end
+		return Vector2.new(1280, 720)
+	end
+
+	local vp = viewport()
+	local cardW = math.clamp(math.floor(vp.X * 0.44), 272, 366)
+	local cardH = math.clamp(math.floor(cardW * 0.74), 234, 286)
+
+	-- 背景旋转方环（旋转缓慢，做氛围）
+	local ringHolder = QY.UTIL.nw("Frame", {
+		Name = "RingHolder",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(cardW + 96, cardW + 96),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Rotation = 0,
+		ZIndex = 241,
+	}, dim)
+	local ring = QY.UTIL.nw("Frame", {
+		Name = "Ring",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 241,
+	}, ringHolder)
+	QY.UTIL.corner(ring, 42)
+	local ringStroke = QY.UTIL.stroke(ring, accent.main, 0.55, 1.4)
+
+	local ringInner = QY.UTIL.nw("Frame", {
+		Name = "RingInner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.78, 0.78),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 241,
+	}, ringHolder)
+	QY.UTIL.corner(ringInner, 34)
+	QY.UTIL.stroke(ringInner, accent2.main, 0.86, 1)
+
+	local ringPhase = 0
+	QY.ANIM.add(function(dt)
+		if not dim.Parent then
+			return
+		end
+		ringPhase = ringPhase + dt
+		ringHolder.Rotation = (ringPhase * 16) % 360
+		ringInner.Rotation = (-ringPhase * 26) % 360
+	end)
+
+	-- 卡片
+	local card = QY.UTIL.nw("Frame", {
+		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(cardW, cardH),
+		BackgroundColor3 = Color3.fromRGB(9, 13, 24),
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		ZIndex = 244,
+	}, dim)
+	QY.UTIL.corner(card, 22)
+	local cardStroke = QY.UTIL.stroke(card, accent.soft, 0.62, 1.2)
+
+	local cardScale = Instance.new("UIScale")
+	cardScale.Scale = 0.84
+	cardScale.Parent = card
+
+	local sheen = QY.UTIL.nw("Frame", {
+		Name = "Sheen",
+		Size = UDim2.new(1, 0, 0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.94,
+		BorderSizePixel = 0,
+		ZIndex = 245,
+	}, card)
+	QY.UTIL.corner(sheen, 22)
+	QY.UTIL.gradient(sheen, { Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 180, 255) }, 90, 0.06)
+
+	local badge = QY.UTIL.nw("TextLabel", {
+		Name = "Badge",
+		Position = UDim2.fromOffset(18, 14),
+		Size = UDim2.fromOffset(cardW - 36, 14),
+		BackgroundTransparency = 1,
+		Text = "◈  LOADER GATE  ·  加载确认",
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextColor3 = accent.soft,
+		TextTransparency = 0.18,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 246,
+	}, card)
+
+	local title = QY.UTIL.nw("TextLabel", {
+		Name = "Title",
+		Position = UDim2.fromOffset(18, 34),
+		Size = UDim2.fromOffset(cardW - 36, 32),
+		BackgroundTransparency = 1,
+		Text = "qy 脚本",
+		Font = QY.THEME.FONT_HEAD,
+		TextSize = 21,
+		TextColor3 = Color3.fromRGB(240, 250, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 246,
+	}, card)
+	QY.UTIL.gradient(title, { Color3.fromRGB(235, 245, 255), accent.main }, 0, 0)
+
+	local dot = QY.UTIL.nw("Frame", {
+		Name = "Dot",
+		Position = UDim2.new(1, -20, 0, 18),
+		Size = UDim2.fromOffset(8, 8),
+		BackgroundColor3 = accent.main,
+		BorderSizePixel = 0,
+		ZIndex = 247,
+	}, card)
+	QY.UTIL.cornerFull(dot)
+	local dotStroke = QY.UTIL.stroke(dot, accent.soft, 0.4, 1)
+	local dotPhase = 0
+	QY.ANIM.add(function(dt)
+		if not dot.Parent then
+			return
+		end
+		dotPhase = dotPhase + dt
+		local pulse = 0.5 + 0.5 * math.sin(dotPhase * 4)
+		dot.BackgroundTransparency = 0.15 + pulse * 0.45
+		dotStroke.Transparency = 0.3 + pulse * 0.4
+	end)
+
+	local question = QY.UTIL.nw("TextLabel", {
+		Name = "Question",
+		Position = UDim2.fromOffset(18, 72),
+		Size = UDim2.fromOffset(cardW - 36, 22),
+		BackgroundTransparency = 1,
+		Text = "是否确认加载「qy 脚本」？",
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(225, 240, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 246,
+	}, card)
+
+	local sub = QY.UTIL.nw("TextLabel", {
+		Name = "Sub",
+		Position = UDim2.fromOffset(18, 98),
+		Size = UDim2.fromOffset(cardW - 36, 38),
+		BackgroundTransparency = 1,
+		Text = "确认后开始播放加载动画并注入界面；取消则不会加载任何内容。",
+		Font = QY.THEME.FONT_SOFT,
+		TextSize = 10,
+		TextColor3 = Color3.fromRGB(152, 186, 220),
+		TextTransparency = 0.12,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 246,
+	}, card)
+
+	local warn = QY.UTIL.nw("TextLabel", {
+		Name = "Warn",
+		Position = UDim2.fromOffset(18, 140),
+		Size = UDim2.fromOffset(cardW - 36, 16),
+		BackgroundTransparency = 1,
+		Text = "⚠ 仅在合法、自己的环境中使用",
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextColor3 = Color3.fromRGB(255, 196, 120),
+		TextTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 246,
+	}, card)
+
+	local btnRow = QY.UTIL.nw("Frame", {
+		Name = "Buttons",
+		Position = UDim2.new(0, 18, 1, -58),
+		Size = UDim2.new(1, -36, 0, 42),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 246,
+	}, card)
+
+	local cancel = QY.UTIL.nw("TextButton", {
+		Name = "Cancel",
+		Size = UDim2.new(0.42, -6, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.94,
+		BorderSizePixel = 0,
+		Text = "取消",
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(226, 238, 252),
+		AutoButtonColor = false,
+		ZIndex = 247,
+	}, btnRow)
+	QY.UTIL.corner(cancel, 12)
+	QY.UTIL.stroke(cancel, Color3.fromRGB(255, 255, 255), 0.78, 1)
+
+	local accept = QY.UTIL.nw("TextButton", {
+		Name = "Accept",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0.58, -6, 1, 0),
+		BackgroundColor3 = accent.main,
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		Text = "确认加载",
+		Font = QY.THEME.FONT_BOLD,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(6, 14, 24),
+		AutoButtonColor = false,
+		ZIndex = 247,
+	}, btnRow)
+	QY.UTIL.corner(accept, 12)
+	local acceptStroke = QY.UTIL.stroke(accept, accent.soft, 0.42, 1.2)
+	QY.UTIL.gradient(accept, { accent.main, accent2.main }, 20, 0)
+
+	local footer = QY.UTIL.nw("TextLabel", {
+		Name = "Footer",
+		Position = UDim2.new(0, 18, 1, -16),
+		Size = UDim2.new(1, -36, 0, 12),
+		BackgroundTransparency = 1,
+		Text = "Enter 确认  ·  Esc 取消",
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextColor3 = Color3.fromRGB(120, 156, 190),
+		TextTransparency = 0.25,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 246,
+	}, card)
+
+	-- 入场
+	QY.UTIL.tw(dim, 0.34, { BackgroundTransparency = 0.42 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	QY.UTIL.tw(cardScale, 0.42, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+	local finished = false
+	local keyConn = nil
+
+	local function cleanupKeys()
+		if keyConn then
+			pcall(function()
+				keyConn:Disconnect()
+			end)
+			keyConn = nil
+		end
+	end
+
+	local function finish(confirmed)
+		if finished then
+			return
+		end
+		finished = true
+		GATE.busy = true
+		cleanupKeys()
+
+		QY.AUDIO.click()
+		QY.UTIL.haptic("Medium")
+
+		if confirmed then
+			QY.UTIL.tw(cardScale, 0.24, { Scale = 0.92 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			QY.UTIL.tw(card, 0.26, {
+				BackgroundColor3 = accent.main,
+				BackgroundTransparency = 0.4,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			QY.UTIL.tw(card, 0.34, {
+				Rotation = 18,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		else
+			QY.UTIL.tw(cardScale, 0.26, { Scale = 0.7 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			QY.UTIL.tw(card, 0.3, {
+				Rotation = -12,
 				BackgroundTransparency = 1,
-				Text = glyphOf(tcfg.Icon),
-				TextColor3 = tcfg.Color or accent.main,
-				Font = Enum.Font.GothamBold, TextSize = 11,
-				AutomaticSize = Enum.AutomaticSize.X,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end
+
+		QY.UTIL.tw(dim, 0.34, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		for _, child in ipairs(card:GetDescendants()) do
+			if child:IsA("TextLabel") or child:IsA("TextButton") then
+				QY.UTIL.tw(child, 0.22, { TextTransparency = 1 })
+			elseif child:IsA("Frame") then
+				pcall(function()
+					QY.UTIL.tw(child, 0.22, { BackgroundTransparency = 1 })
+				end)
+			end
+		end
+		if cardStroke then
+			pcall(function()
+				QY.UTIL.tw(cardStroke, 0.22, { Transparency = 1 })
+			end)
+		end
+		if ringStroke then
+			pcall(function()
+				QY.UTIL.tw(ringStroke, 0.22, { Transparency = 1 })
+			end)
+		end
+
+		task.wait(0.4)
+		QY.GATE.destroy()
+
+		if confirmed then
+			if opts.onConfirm then
+				opts.onConfirm()
+			end
+		else
+			if opts.onCancel then
+				opts.onCancel()
+			end
+		end
+	end
+
+	cancel.MouseButton1Click:Connect(function()
+		task.spawn(finish, false)
+	end)
+	accept.MouseButton1Click:Connect(function()
+		task.spawn(finish, true)
+	end)
+
+	cancel.MouseEnter:Connect(function()
+		QY.UTIL.tw(cancel, 0.16, { BackgroundTransparency = 0.9 })
+	end)
+	cancel.MouseLeave:Connect(function()
+		QY.UTIL.tw(cancel, 0.16, { BackgroundTransparency = 0.94 })
+	end)
+	accept.MouseEnter:Connect(function()
+		QY.UTIL.tw(accept, 0.16, { BackgroundTransparency = 0.02 })
+		QY.UTIL.tw(acceptStroke, 0.16, { Transparency = 0.2 })
+	end)
+	accept.MouseLeave:Connect(function()
+		QY.UTIL.tw(accept, 0.16, { BackgroundTransparency = 0.12 })
+		QY.UTIL.tw(acceptStroke, 0.16, { Transparency = 0.42 })
+	end)
+
+	keyConn = UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
+			task.spawn(finish, true)
+		elseif input.KeyCode == Enum.KeyCode.Escape then
+			task.spawn(finish, false)
+		end
+	end)
+
+	return GATE.root
+end
+--================================================================================
+-- [19-A] 页面：设置 / 主题
+--================================================================================
+
+function QY.PAGE.buildSettings()
+	local page, scroll, layout = QY.COMP.page("settings", "设置 / 主题", "配色 · 缩放 · 存档 · 快捷键", "⚙")
+
+	local hero = QY.COMP.heroCard(scroll, {
+		title = "外观与行为设置",
+		desc = "七套主题配色 · 强调色自定义 · 所有修改即时生效",
+		badge = "THEME",
+		accent = "amber",
+		accent2 = "magenta",
+		height = 92,
+	})
+	hero.LayoutOrder = 2
+
+	-- 主题预设
+	local themeSection = QY.COMP.section(scroll, "主题预设", tostring(#QY.THEME.PRESETS) .. " 套")
+
+	local themeRows = {}
+	local function refreshThemeRows(current)
+		for key, item in pairs(themeRows) do
+			local isOn = (key == current)
+			QY.UTIL.tw(item.row, 0.24, {
+				BackgroundColor3 = isOn and QY.THEME.accent(item.preset.a).main or Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = isOn and 0.9 or 0.955,
 			})
-			local lbl = new("TextLabel", pill, {
-				Size = UDim2.fromOffset(0, 12),
-				BackgroundTransparency = 1,
-				Text = tostring(tcfg.Title or ""),
-				TextColor3 = tcfg.Color or TEXT,
-				Font = Enum.Font.GothamBold, TextSize = 10,
-				AutomaticSize = Enum.AutomaticSize.X,
+			QY.UTIL.tw(item.check, 0.24, { TextTransparency = isOn and 0 or 1 })
+			QY.UTIL.tw(item.stroke, 0.24, { Transparency = isOn and 0.35 or 0.88, Color = isOn and QY.THEME.accent(item.preset.a).main or Color3.fromRGB(255, 255, 255) })
+		end
+	end
+
+	local function makeThemeRow(parent, preset, order)
+		local row = QY.COMP.row(parent, 48)
+		row.LayoutOrder = order
+
+		local a = QY.THEME.accent(preset.a)
+		local b = QY.THEME.accent(preset.b)
+
+		local strip = QY.UTIL.nw("Frame", {
+			Name = "Strip",
+			Position = UDim2.fromOffset(12, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Size = UDim2.fromOffset(46, 22),
+			BackgroundColor3 = a.main,
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			ZIndex = 44,
+		}, row)
+		strip.AnchorPoint = Vector2.new(0, 0.5)
+		strip.Position = UDim2.new(0, 12, 0.5, 0)
+		QY.UTIL.cornerFull(strip)
+		QY.UTIL.gradient(strip, { a.main, b.main }, nil, 20)
+		QY.UTIL.stroke(strip, a.soft, 0.4, 1)
+
+		local nameLabel = QY.UTIL.nw("TextLabel", {
+			Position = UDim2.fromOffset(68, 8),
+			Size = UDim2.new(1, -170, 0, 16),
+			BackgroundTransparency = 1,
+			Text = preset.name,
+			TextColor3 = Color3.fromRGB(240, 248, 255),
+			Font = QY.THEME.FONT_BOLD,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 44,
+		}, row)
+
+		local keyLabel = QY.UTIL.nw("TextLabel", {
+			Position = UDim2.fromOffset(68, 25),
+			Size = UDim2.new(1, -170, 0, 12),
+			BackgroundTransparency = 1,
+			Text = preset.key .. "  ·  " .. preset.a .. " + " .. preset.b,
+			TextColor3 = Color3.fromRGB(150, 185, 220),
+			TextTransparency = 0.3,
+			Font = QY.THEME.FONT_MONO,
+			TextSize = 9,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 44,
+		}, row)
+
+		local check = QY.UTIL.nw("TextLabel", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(20, 20),
+			BackgroundTransparency = 1,
+			Text = "✓",
+			TextColor3 = a.soft,
+			TextTransparency = (QY.STATE.settings.theme == preset.key) and 0 or 1,
+			Font = QY.THEME.FONT_HEAD,
+			TextSize = 13,
+			ZIndex = 44,
+		}, row)
+
+		local hit = QY.UTIL.nw("TextButton", {
+			Name = "Hit",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 46,
+		}, row)
+
+		local strokeInst = row:FindFirstChildOfClass("UIStroke")
+
+		hit.MouseButton1Click:Connect(function()
+			QY.UI.applyThemePreset(preset.key)
+			refreshThemeRows(preset.key)
+			QY.AUDIO.click()
+			QY.NOTIFY.ok("主题已切换", preset.name .. " · " .. preset.key)
+		end)
+
+		QY.UTIL.hoverGlow(row, a.main, 0.955)
+
+		themeRows[preset.key] = {
+			row = row,
+			check = check,
+			preset = preset,
+			stroke = strokeInst,
+		}
+
+		return row
+	end
+
+	local tOrder = 1
+	for _, preset in ipairs(QY.THEME.PRESETS) do
+		makeThemeRow(themeSection, preset, tOrder)
+		tOrder = tOrder + 1
+	end
+	refreshThemeRows(QY.STATE.settings.theme)
+
+	-- 强调色
+	local accentSection = QY.COMP.section(scroll, "强调色", "自定义")
+
+	local swatchApi = QY.COMP.swatches(accentSection, {
+		text = "强调色",
+		value = QY.STATE.settings.accent,
+		onChanged = function(key)
+			QY.UI.applyAccent(key)
+			QY.NOTIFY.info("强调色已更新", "当前 · " .. key)
+		end,
+	})
+	swatchApi.row.LayoutOrder = 1
+
+	local glassSwatch = QY.COMP.button(accentSection, {
+		text = "随机一套配色",
+		desc = "随机挑一个强调色",
+		glyph = "⟳",
+		accent = "magenta",
+		onClick = function()
+			local keys = { "cyan", "violet", "magenta", "lime", "amber", "ice", "rose" }
+			local key = keys[math.random(1, #keys)]
+			swatchApi.apply(key)
+			QY.UI.applyAccent(key)
+			QY.NOTIFY.ok("随机配色", "已切换到 " .. key)
+		end,
+	})
+	glassSwatch.row.LayoutOrder = 2
+
+	-- 缩放
+	local scaleSection = QY.COMP.section(scroll, "界面缩放", "适配设备")
+
+	local scaleSlider = QY.COMP.slider(scaleSection, {
+		text = "整体缩放",
+		min = 0.6,
+		max = 1.4,
+		step = 0.02,
+		digits = 2,
+		suffix = "x",
+		value = QY.STATE.settings.uiScale,
+		accent = "amber",
+		onChanged = function(v)
+			QY.STATE.settings.uiScale = v
+			QY.WIN.applyScale()
+		end,
+		onRelease = function()
+			QY.STORE.markDirty()
+		end,
+	})
+	scaleSlider.row.LayoutOrder = 1
+
+	local notifySlider = QY.COMP.slider(scaleSection, {
+		text = "通知停留时长",
+		min = 1.5,
+		max = 6,
+		step = 0.1,
+		digits = 1,
+		suffix = "s",
+		value = QY.CFG.NOTIFY_LIFE,
+		accent = "ice",
+		onChanged = function(v)
+			QY.CFG.NOTIFY_LIFE = v
+		end,
+		onRelease = function()
+			QY.UTIL.spawn(function()
+				QY.NOTIFY.info("通知时长", "后续提示将停留 " .. QY.UTIL.fixed(QY.CFG.NOTIFY_LIFE, 1) .. " 秒")
+			end)
+		end,
+	})
+	notifySlider.row.LayoutOrder = 2
+
+	-- 行为开关
+	local behaviorSection = QY.COMP.section(scroll, "行为", "配置")
+
+	local autoSaveToggle = QY.COMP.toggle(behaviorSection, {
+		text = "自动保存配置",
+		desc = "修改后立即写入本地存档",
+		value = QY.STATE.settings.autoSave,
+		glyph = "⛁",
+		accent = "lime",
+		onChanged = function(state)
+			QY.STATE.settings.autoSave = state
+			QY.STATE.toggles.autoSave = state
+			if QY.UI.toggleRefs.autoSave then
+				QY.UI.toggleRefs.autoSave.set(state)
+			end
+			QY.STORE.markDirty()
+			if state then
+				QY.STORE.save(true)
+			end
+		end,
+	})
+	autoSaveToggle.row.LayoutOrder = 1
+
+	local smoothToggle = QY.COMP.toggle(behaviorSection, {
+		text = "流畅动画",
+		desc = "关闭后降低动效开销",
+		value = QY.STATE.settings.smoothAnim,
+		glyph = "≈",
+		accent = "cyan",
+		onChanged = function(state)
+			QY.STATE.settings.smoothAnim = state
+			QY.STATE.toggles.smoothAnim = state
+			if QY.UI.toggleRefs.smoothAnim then
+				QY.UI.toggleRefs.smoothAnim.set(state)
+			end
+			QY.STORE.markDirty()
+		end,
+	})
+	smoothToggle.row.LayoutOrder = 2
+
+	local fpsToggle = QY.COMP.toggle(behaviorSection, {
+		text = "显示性能 HUD",
+		desc = "屏幕右上角帧率与时钟",
+		value = QY.STATE.settings.showFps,
+		glyph = "◷",
+		accent = "violet",
+		onChanged = function(state)
+			QY.STATE.settings.showFps = state
+			QY.HUD.setVisible(state)
+			QY.STORE.markDirty()
+		end,
+	})
+	fpsToggle.row.LayoutOrder = 3
+
+	local clockToggle = QY.COMP.toggle(behaviorSection, {
+		text = "显示时钟",
+		desc = "HUD 上显示本地时间",
+		value = QY.STATE.settings.showClock,
+		glyph = "◔",
+		accent = "ice",
+		onChanged = function(state)
+			QY.STATE.settings.showClock = state
+			QY.STORE.markDirty()
+		end,
+	})
+	clockToggle.row.LayoutOrder = 4
+
+	-- 快捷键
+	local keySection = QY.COMP.section(scroll, "快捷键", "面板")
+
+	local keyPanel = QY.COMP.keybind(keySection, {
+		text = "面板开关",
+		key = "F2",
+		onChanged = function(key)
+			QY.NOTIFY.warn("快捷键", "当前版本固定为 F2 / F3，显示值仅供参考")
+		end,
+	})
+	keyPanel.row.LayoutOrder = 1
+
+	local keyIsland = QY.COMP.keybind(keySection, {
+		text = "灵动岛显隐",
+		key = "F3",
+		onChanged = function(key)
+			QY.NOTIFY.warn("快捷键", "当前版本固定为 F2 / F3，显示值仅供参考")
+		end,
+	})
+	keyIsland.row.LayoutOrder = 2
+
+	-- 存档
+	local storageSection = QY.COMP.section(scroll, "存档", "本地文件")
+
+	local pathRow = QY.COMP.infoRow(storageSection, { label = "存档路径", value = QY.CFG.SAVE_PATH })
+	pathRow.row.LayoutOrder = 1
+
+	local stateRow = QY.COMP.infoRow(storageSection, { label = "存档状态", value = "检测中…" })
+	stateRow.row.LayoutOrder = 2
+
+	local envRow = QY.COMP.infoRow(storageSection, { label = "文件接口", value = QY.STORE.available() and "可用" or "不可用" })
+	envRow.row.LayoutOrder = 3
+
+	QY.ANIM.add(function()
+		if not page.Parent then
+			return
+		end
+		if QY.STORE.available() then
+			stateRow.setValue(QY.STORE.hasFile and "已读取本地配置" or "暂无存档文件")
+		else
+			stateRow.setValue("仅内存保存")
+		end
+	end)
+
+	local saveBtn = QY.COMP.button(storageSection, {
+		text = "立即保存配置",
+		desc = "把当前所有状态写入本地",
+		glyph = "⛁",
+		accent = "lime",
+		style = "primary",
+		onClick = function()
+			local ok = QY.STORE.save(true)
+			if ok then
+				QY.NOTIFY.ok("保存成功", "配置已写入 " .. QY.CFG.SAVE_FILE)
+			else
+				QY.NOTIFY.warn("保存不可用", "当前执行器不支持文件写入")
+			end
+		end,
+	})
+	saveBtn.row.LayoutOrder = 4
+
+	local resetBtn = QY.COMP.button(storageSection, {
+		text = "重置为默认开关",
+		desc = "所有开关恢复出厂状态",
+		glyph = "↺",
+		accent = "amber",
+		onClick = function()
+			QY.DIALOG.ask({
+				title = "重置开关",
+				body = "所有功能开关会恢复到默认状态，是否继续？",
+				accent = "amber",
+				glyph = "↺",
+				confirmText = "重置",
+				onConfirm = function()
+					QY.STORE.resetDefaults()
+					QY.UI.refreshAllToggles()
+					QY.STORE.markDirty()
+					QY.NOTIFY.ok("已重置", "功能开关已恢复默认")
+				end,
 			})
-			local obj = {}
-			function obj:SetTitle(s) lbl.Text = tostring(s or "") end
-			function obj:SetColor(c) pcall(function() lbl.TextColor3 = c; icon.TextColor3 = c end) end
-			obj.Frame = pill
+		end,
+	})
+	resetBtn.row.LayoutOrder = 5
+
+	local wipeBtn = QY.COMP.button(storageSection, {
+		text = "删除本地存档",
+		desc = "彻底清除配置文件",
+		glyph = "⌫",
+		accent = "rose",
+		style = "danger",
+		onClick = function()
+			QY.DIALOG.ask({
+				title = "删除存档",
+				body = "此操作会删除本地配置文件，且不可撤销。确定继续？",
+				accent = "rose",
+				glyph = "⌫",
+				confirmText = "删除",
+				onCancel = function()
+					QY.NOTIFY.info("已取消", "存档未被修改")
+				end,
+				onConfirm = function()
+					local ok = QY.STORE.wipe()
+					QY.STORE.hasFile = false
+					if ok then
+						QY.NOTIFY.ok("已删除", "本地存档文件已清除")
+					else
+						QY.NOTIFY.warn("删除失败", "当前环境不支持文件操作")
+					end
+				end,
+			})
+		end,
+	})
+	wipeBtn.row.LayoutOrder = 6
+
+	local footRow = QY.COMP.row(scroll, 56)
+	footRow.LayoutOrder = 30
+	local footText = QY.UTIL.nw("TextLabel", {
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "qy hub · Liquid Glass Pro · 纯 UI 演示文件，不修改任何游戏数据",
+		TextColor3 = Color3.fromRGB(160, 195, 230),
+		TextTransparency = 0.35,
+		Font = QY.THEME.FONT_MONO,
+		TextSize = 9,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 44,
+	}, footRow)
+
+	return page
+end
+
+--================================================================================
+-- [20] 启动序列
+--================================================================================
+
+
+--================================================================================
+-- Aiove HUB × QY UI 5.0 真实组件适配层（WindUI 兼容 API）
+-- 该文件由 build_qy_real.py 注入到 QY 5.0 核心之后的 do ... end 块里
+--================================================================================
+function M.buildQyUI()
+	local ICON_GLYPH = {
+		["zap"] = "⚡", ["sliders"] = "⚙", ["sliders-horizontal"] = "⚙", ["settings"] = "⚙", ["gear"] = "⚙",
+		["info"] = "i", ["circle-info"] = "i", ["user"] = "◉", ["users"] = "◉", ["user-circle"] = "◉",
+		["eye"] = "◉", ["eye-off"] = "◌", ["crosshair"] = "✛", ["target"] = "✛", ["aim"] = "✛",
+		["shield"] = "⊘", ["shield-alert"] = "⊘", ["shield-check"] = "◎", ["shield-off"] = "⊘",
+		["power"] = "⏻", ["ban"] = "⛔", ["x"] = "✕", ["check"] = "✓", ["close"] = "✕",
+		["search"] = "⌕", ["map-pin"] = "⚲", ["map"] = "⚲", ["globe"] = "◍", ["globe-lock"] = "◍",
+		["compass"] = "➤", ["move"] = "✥", ["move-horizontal"] = "✥", ["move-3d"] = "⇅",
+		["arrow-up"] = "↑", ["arrow-down"] = "↓", ["arrow-left"] = "←", ["arrow-right"] = "→",
+		["arrow-up-down"] = "↕", ["chevron-up"] = "⌃", ["chevron-down"] = "⌄",
+		["chevron-right"] = "›", ["chevron-left"] = "‹", ["rotate-ccw"] = "↺", ["refresh-cw"] = "↻",
+		["rotate-cw"] = "↻", ["rotate-3d"] = "↻", ["repeat"] = "↻", ["shuffle"] = "⇄",
+		["plus"] = "＋", ["minus"] = "－", ["trash-2"] = "🗑", ["trash"] = "🗑", ["trash"] = "🗑",
+		["download"] = "⬇", ["upload"] = "⬆", ["copy"] = "⧉", ["clipboard"] = "⧉", ["save"] = "💾",
+		["play"] = "▶", ["pause"] = "⏸", ["stop"] = "⏹", ["square"] = "■", ["square-stop"] = "⏹",
+		["clock"] = "◷", ["timer"] = "◷", ["calendar"] = "▦", ["calendar-clock"] = "◷",
+		["bell"] = "🔔", ["bell-ring"] = "🔔", ["volume-2"] = "🔊", ["volume"] = "🔊",
+		["volume-x"] = "🔇", ["music"] = "♪", ["music-2"] = "♪", ["mic"] = "🎤",
+		["message-square"] = "💬", ["message"] = "💬", ["message-circle"] = "💬",
+		["send"] = "➤", ["send-horizontal"] = "➤", ["mail"] = "✉", ["inbox"] = "✉",
+		["list"] = "☰", ["list-ordered"] = "☰", ["menu"] = "☰", ["grid-2x2"] = "▦",
+		["layout"] = "▦", ["folder"] = "📁", ["folder-open"] = "📂", ["file"] = "📄",
+		["file-text"] = "📄", ["package"] = "📦", ["box"] = "⬛", ["cube"] = "⬛",
+		["box"] = "⬛", ["boxes"] = "⬛", ["triangle"] = "▲", ["triangle-alert"] = "⚠",
+		["alert-triangle"] = "⚠", ["triange-alert"] = "⚠", ["alert-circle"] = "⚠",
+		["circle-alert"] = "⚠", ["octagon-alert"] = "⚠", ["triangle-alert-outline"] = "⚠",
+		["warning"] = "⚠", ["heart"] = "♥", ["heart"] = "♥", ["heart-pulse"] = "♥",
+		["activity"] = "☄", ["pulse"] = "☄", ["wave"] = "∿", ["wave"] = "∿",
+		["trending-up"] = "⇗", ["trending-down"] = "⇘", ["chart"] = "▤",
+		["bar-chart"] = "▤", ["line-chart"] = "▤", ["gauge"] = "◎", ["speed"] = "◎",
+		["speedometer"] = "◎", ["timer-off"] = "◷", ["wand-2"] = "✨", ["wand"] = "✨",
+		["sparkles"] = "✨", ["star"] = "★", ["star"] = "★", ["sparkle"] = "✦",
+		["flame"] = "🔥", ["fire"] = "🔥", ["flame"] = "🔥", ["hot"] = "🔥",
+		["sword"] = "⚔", ["swords"] = "⚔", ["knife"] = "⚔", ["daggers"] = "⚔", ["axe"] = "⚔",
+		["skull"] = "☠", ["skull-crossbones"] = "☠", ["ghost"] = "👻",
+		["bomb"] = "💣", ["explosion"] = "💥", ["zap-off"] = "⚡", ["flash"] = "⚡",
+		["crown"] = "♛", ["crown"] = "♛", ["gem"] = "◆", ["diamond"] = "◆", ["diamond"] = "◆",
+		["sparkle2"] = "✦", ["medal"] = "✦", ["trophy"] = "🏆", ["award"] = "🏆",
+		["lock"] = "🔒", ["lock"] = "🔒", ["unlock"] = "🔓", ["lock-open"] = "🔓",
+		["key"] = "🔑", ["keyround"] = "🔑", ["link"] = "🔗", ["link-2"] = "🔗",
+		["wifi"] = "📶", ["wifi"] = "📶", ["wifi-off"] = "📴",
+		["signal"] = "▂▄▆", ["radio"] = "◉", ["antenna"] = "◉", ["satellite"] = "◉",
+		["monitor"] = "▭", ["monitor"] = "▭", ["smartphone"] = "▯", ["phone"] = "▯",
+		["smartphone"] = "▯", ["cpu"] = "▣", ["chip"] = "▣", ["memory"] = "▣",
+		["database"] = "▤", ["server"] = "▤", ["hard-drive"] = "▤", ["drive"] = "▤",
+		["network"] = "☍", ["cloud"] = "☁", ["cloud"] = "☁", ["cloud-download"] = "☁",
+		["wifi-2"] = "📶", ["router"] = "◉", ["git-branch"] = "⌥",
+		["terminal"] = ">_", ["terminal"] = ">_", ["code"] = ">_", ["code-2"] = ">_",
+		["bug"] = "◘", ["bug"] = "◘", ["bug-off"] = "◘", ["bug-play"] = "◘",
+		["footprints"] = "☙", ["footprint"] = "☙", ["footprints"] = "☙",
+		["person-standing"] = "🕺", ["accessibility"] = "♿", ["armchair"] = "🪑",
+		["bed"] = "🛏", ["sofa"] = "🛋", ["car"] = "🚗", ["car"] = "🚗",
+		["truck"] = "🚚", ["plane"] = "✈", ["rocket"] = "🚀", ["ship"] = "⛵",
+		["bike"] = "🚲", ["snowflake"] = "❄", ["snowflake"] = "❄",
+		["wind"] = "🌬", ["tornado"] = "🌪", ["waves"] = "🌊", ["droplets"] = "💧",
+		["thermometer"] = "🌡", ["sun"] = "☀", ["moon"] = "☾", ["moon"] = "☾",
+		["sun-moon"] = "☯", ["power-off"] = "⏻", ["power"] = "⏻",
+		["log-out"] = "⇤", ["log-in"] = "⇥", ["exit"] = "⇤", ["logout"] = "⇤",
+		["house"] = "🏠", ["home"] = "🏠", ["home"] = "🏠", ["store"] = "🏪",
+		["shopping-cart"] = "🛒", ["cart"] = "🛒", ["shopping-bag"] = "🛍",
+		["dollar-sign"] = "＄", ["coins"] = "◉", ["coins"] = "◉", ["wallet"] = "▭",
+		["credit-card"] = "▭", ["banknote"] = "▭", ["calculator"] = "▦",
+		["pencil"] = "✎", ["pencil"] = "✎", ["edit"] = "✎", ["scissors"] = "✂",
+		["eraser"] = "⌫", ["brush"] = "🖌", ["palette"] = "🎨", ["palette"] = "🎨",
+		["droplet"] = "💧", ["droplet"] = "💧", ["paintbrush"] = "🖌",
+		["image"] = "🖼", ["image"] = "🖼", ["images"] = "🖼", ["camera"] = "📷",
+		["video"] = "🎞", ["film"] = "🎞", ["tv"] = "📺", ["radio-tower"] = "📡",
+		["thumbs-up"] = "👍", ["thumbs-down"] = "👎", ["hand"] = "✋", ["hand"] = "✋",
+		["pointer"] = "☞", ["mouse"] = "🖱", ["mouse-pointer"] = "☞",
+		["keyboard"] = "⌨", ["gamepad-2"] = "🎮", ["gamepad"] = "🎮",
+		["joystick"] = "🕹", ["move-up"] = "⇧", ["move-down"] = "⇩",
+		["arrow-big-up"] = "⬆", ["arrow-big-down"] = "⬇", ["arrow-big-left"] = "⬅",
+		["arrow-big-right"] = "➡", ["corner-down-left"] = "↳", ["corner-up-left"] = "↰",
+		["undo-2"] = "↺", ["undo"] = "↺", ["redo"] = "↻",
+		["circle"] = "●", ["circle-dot"] = "◉", ["disc"] = "●", ["dot"] = "●",
+		["check-circle"] = "✔", ["x-circle"] = "✘", ["plus-circle"] = "⊕",
+		["minus-circle"] = "⊖", ["help"] = "?", ["help-circle"] = "?",
+		["circle-help"] = "?", ["question"] = "?",
+		["lightbulb"] = "💡", ["bulb"] = "💡", ["form"] = "▤", ["notebook"] = "📒",
+		["book"] = "📖", ["book"] = "📖", ["book-open"] = "📖", ["flag"] = "⚑",
+		["flag"] = "⚑", ["milestone"] = "⚑", ["anchor"] = "⚓",
+		["activity-2"] = "☄", ["blocks"] = "▦", ["component"] = "◇",
+		["puzzle"] = "🧩", ["puzzle"] = "🧩", ["dices"] = "⚄",
+		["ruler"] = "📏", ["weight"] = "⚖", ["infinity"] = "∞", ["infinity"] = "∞",
+		["brain"] = "🧠", ["brain"] = "🧠", ["eye-off-2"] = "◌",
+		["scan"] = "⌗", ["scan-eye"] = "⌗", ["focus"] = "◎", ["focus"] = "◎",
+		["radar"] = "◎", ["radar"] = "◎", ["crosshair-2"] = "✛",
+		["locate"] = "◎", ["locate-fixed"] = "◎", ["navigation"] = "➤",
+		["navigation-2"] = "➤", ["compass-2"] = "➤",
+		["list-restart"] = "↻", ["server-off"] = "▤", ["server-cog"] = "▤",
+		["sliders-vertical"] = "⚙", ["toggle-left"] = "◐", ["toggle-right"] = "◑",
+		["git-commit"] = "◉", ["git-merge"] = "⑂", ["can"] = "▭",
+		["trash-x"] = "🗑", ["layers"] = "▤", ["layers"] = "▤",
+		["layout"] = "▦", ["layout-grid"] = "▦", ["grid"] = "▦",
+		["panel"] = "▭", ["square-terminal"] = ">_",
+		["mouse-pointer-click"] = "☞", ["circle-arrow-up"] = "⇧",
+		["screen-share"] = "⧉", ["share-2"] = "↗",
+		["users-2"] = "👥", ["group"] = "👥", ["friends"] = "👥",
+		["swords-2"] = "⚔", ["sword"] = "⚔", ["sniper"] = "✛",
+		["sniper-rifle"] = "✛", ["rifle"] = "✛", ["gun"] = "🔫",
+		["kick"] = "🦵", ["hand-grab"] = "✋", ["grab"] = "✋",
+		["target-2"] = "✛", ["aim-ed"] = "✛", ["turret"] = "✛",
+	}
+	local function glyphOf(name)
+		local k = tostring(name or "")
+		return ICON_GLYPH[k] or "•"
+	end
+
+	local THEMES = {
+		Dark = {
+			Text = Color3.fromRGB(240, 248, 255),
+			Placeholder = Color3.fromRGB(150, 175, 205),
+			Button = Color3.fromRGB(235, 245, 255),
+			TabTitle = Color3.fromRGB(255, 255, 255),
+			Accent = Color3.fromRGB(110, 243, 255),
+			Outline = Color3.fromRGB(0, 230, 110),
+			Background = Color3.fromRGB(16, 20, 30),
+			Secondary = Color3.fromRGB(38, 44, 60),
+			Dialog = Color3.fromRGB(24, 30, 44),
+			Popup = Color3.fromRGB(18, 24, 36),
+			Error = Color3.fromRGB(255, 90, 90),
+			Success = Color3.fromRGB(90, 255, 150),
+			Warning = Color3.fromRGB(255, 200, 90),
+			TextDim = Color3.fromRGB(160, 180, 205),
+			HUD = Color3.fromRGB(255, 255, 255),
+			ButtonPrimary = Color3.fromRGB(0, 200, 110),
+		},
+	}
+	THEMES.Light = THEMES.Dark
+
+	-- ----------------------------------------------------------------------------
+	-- 与 Aiove 脚本约定的若干外部挂钩
+	-- ----------------------------------------------------------------------------
+	M.__qyAdapter = true
+	QY.CFG.PURE_UI = true
+	QY.STORE.markDirty = function() end
+	QY.BOOT.shutdown = function()
+		if M.fullShutdown then
+			local ok, err = pcall(M.fullShutdown)
+			if not ok then warn("[Aiove] fullShutdown: " .. tostring(err)) end
+		end
+	end
+
+	local ui = { __qy = true }
+	ui.GetThemes = function() return THEMES end
+	ui.SetTheme = function(self, name) return true end
+	ui.ScreenGui = nil
+
+	local activeWin = nil
+
+	function ui:Notify(cfg)
+		cfg = cfg or {}
+		local title = tostring(cfg.Title or "")
+		local body = tostring(cfg.Content or "")
+		local life = tonumber(cfg.Duration) or 2.5
+		if life < 1.2 then life = 1.2 end
+		if life > 6 then life = 6 end
+		pcall(function()
+			QY.NOTIFY.push(title, body, nil, life, glyphOf(cfg.Icon or "sparkle"))
+		end)
+	end
+
+	-- ----------------------------------------------------------------------------
+	-- CreateWindow
+	-- ----------------------------------------------------------------------------
+	function ui:CreateWindow(cfg)
+		cfg = cfg or {}
+		if activeWin then pcall(function() activeWin:Destroy() end) activeWin = nil end
+
+		-- 清理上次（可能已销毁的）QY 单例状态
+		pcall(function()
+			if QY.ISLAND.root then QY.ISLAND.root.Visible = false end
+		end)
+		QY.WIN.isOpen = false
+		QY.WIN.root = nil
+		QY.WIN.glass = nil
+		QY.WIN.scale = nil
+		QY.WIN.header = nil
+		QY.WIN.sidebar = nil
+		QY.WIN.pageHolder = nil
+		QY.WIN.sideList = nil
+		QY.WIN.activePill = nil
+		QY.WIN.minBtn = nil
+		QY.WIN.closeBtn = nil
+		QY.WIN.glassTex = nil
+		QY.WIN.glassTint = nil
+		QY.WIN.borderStroke = nil
+		QY.ISLAND.root = nil
+		QY.ISLAND.scale = nil
+		QY.TRANS.busy = false
+		QY.PAGE.frames = {}
+		QY.PAGE.order = {}
+		QY.PAGE.titles = {}
+		QY.STATE.stats = QY.STATE.stats or {}
+		QY.STATE.stats.windowOpen = false
+		QY.STATE.stats.page = nil
+		QY.CFG.MENU = {}
+
+		QY.CFG.TITLE = "Aiove"
+		QY.CFG.SUBTITLE = "HUB"
+		QY.CFG.ISLAND_TEXT = tostring(cfg.Title or "Aiove HUB")
+		QY.CFG.VERSION = tostring((M.VERSION or "2.0") .. " Pro")
+		QY.ROOT_BUILD()
+		ui.ScreenGui = QY.ROOT
+		QY.ANIM.start()
+		pcall(function() QY.NOTIFY.init() end)
+		pcall(function() QY.DIALOG.init() end)
+		QY.WIN.build()
+
+		local root = QY.WIN.root
+		root.Visible = false
+		if QY.WIN.sideList then QY.WIN.sideList.Visible = false end
+		if QY.WIN.activePill then QY.WIN.activePill.Visible = false end
+		if QY.WIN.closeBtn then pcall(function() QY.WIN.closeBtn.Visible = false end) end
+		if QY.WIN.minBtn then pcall(function() QY.WIN.minBtn.Visible = false end) end
+
+		-- 脚本设置窗口尺寸
+		if cfg.Size then
+			pcall(function() root.Size = cfg.Size end)
+		end
+
+		-- 顶部边框（脚本 applyBorderColor 使用）
+		pcall(function()
+			local st = root:FindFirstChild("MainBorder")
+			if not st then
+				st = Instance.new("UIStroke")
+				st.Name = "MainBorder"
+				st.Color = Color3.fromRGB(0, 230, 110)
+				st.Thickness = 2
+				st.Transparency = 0.3
+				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				st.Enabled = false
+				st.Parent = root
+				local gr = Instance.new("UIGradient")
+				gr.Name = "BorderGradient"
+				gr.Color = ColorSequence.new(Color3.fromRGB(0, 230, 110))
+				gr.Parent = st
+			end
+		end)
+
+		-- 自建侧栏标签列表（放在 QY 侧栏里）
+		local sidebar = QY.WIN.sidebar
+		local sscroll = QY.UTIL.nw("ScrollingFrame", {
+			Name = "AioveTabs",
+			Position = UDim2.new(0, 10, 0, 74),
+			Size = UDim2.new(1, -20, 1, -96),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 3,
+			ScrollBarImageColor3 = Color3.fromRGB(150, 220, 255),
+			ScrollBarImageTransparency = 0.4,
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+			ZIndex = 43,
+		}, sidebar)
+		local sideLayout = QY.UTIL.list(sscroll, 6, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
+		sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+		-- 顶部时间/公告 chip 容器
+		local tagHolder = QY.UTIL.nw("Frame", {
+			Name = "AioveTags",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 20),
+			Size = UDim2.fromOffset(0, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 46,
+		}, QY.WIN.header)
+		local tagLay = QY.UTIL.list(tagHolder, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left)
+		tagLay.SortOrder = Enum.SortOrder.LayoutOrder
+
+		-- ------------------------------------------------------------------------
+		local tabs, byKey, menu = {}, {}, {}
+		local curKey = nil
+		local closeCbs, destroyCbs = {}, {}
+		local tabCount = 0
+		local destroyed = false
+
+		local function applyMenu(key)
+			curKey = key
+			for k, it in pairs(menu) do
+				local on = (k == key)
+				pcall(function()
+					it.btn.BackgroundTransparency = on and 0.88 or 1
+					it.glyph.TextColor3 = on and Color3.fromRGB(225, 250, 255) or Color3.fromRGB(150, 180, 215)
+					it.glyph.TextTransparency = on and 0 or 0.25
+					it.label.TextColor3 = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(170, 195, 225)
+					it.label.TextTransparency = on and 0 or 0.2
+					it.bar.BackgroundTransparency = on and 0.05 or 1
+				end)
+			end
+			for _, t in ipairs(tabs) do
+				t.Selected = (t.__key == key)
+			end
+		end
+		QY.WIN.setActive = function(key) applyMenu(key) end
+
+		-- ------------------------------------------------------------------------
+		-- 控件工厂
+		-- ------------------------------------------------------------------------
+		local function makeToggle(parent, cfg)
+			cfg = cfg or {}
+			local val = cfg.Default
+			if val == nil then val = cfg.Value end
+			local api = QY.COMP.toggle(parent, {
+				text = tostring(cfg.Title or ""),
+				desc = cfg.Desc and tostring(cfg.Desc) or nil,
+				value = val == true,
+				glyph = glyphOf(cfg.Icon),
+				onChanged = function(v)
+					if cfg.Callback then pcall(cfg.Callback, v) end
+				end,
+			})
+			local obj = { Instance = api.row, __api = api }
+			function obj:Set(v, fire)
+				local b = v and true or false
+				pcall(function() api.apply(b, true) end)
+				if fire ~= false and cfg.Callback then pcall(cfg.Callback, b) end
+			end
+			function obj:Get() return api.get() end
+			function obj:SetDesc(s)
+				pcall(function()
+					local d = api.row:FindFirstChild("Desc")
+					if d then d.Text = tostring(s or "") end
+				end)
+			end
+			function obj:SetVisible(v) pcall(function() api.row.Visible = v and true or false end) end
 			return obj
 		end
 
-		function win:Divider()
-			local d = new("Frame", glass, {
-				Position = UDim2.new(0, 12, 0, headerH),
-				Size = UDim2.new(1, -24, 0, 1),
-				BackgroundColor3 = WHITE, BackgroundTransparency = 0.86, BorderSizePixel = 0,
+		local function makeSlider(parent, cfg)
+			cfg = cfg or {}
+			local vc = cfg.Value
+			local minV, maxV, def
+			if type(vc) == "table" then
+				minV = tonumber(vc.Min or vc[1])
+				maxV = tonumber(vc.Max or vc[2])
+				def = tonumber(vc.Default or vc[3])
+			end
+			if not minV or not maxV then
+				minV = tonumber(vc) or 0
+				maxV = tonumber(cfg.Max) or 1
+				def = tonumber(cfg.Default) or minV
+			end
+			def = def or minV
+			local api = QY.COMP.slider(parent, {
+				text = tostring(cfg.Title or ""),
+				min = minV,
+				max = maxV,
+				step = tonumber(cfg.Step) or 0,
+				value = math.clamp(def, minV, maxV),
+				onChanged = function(v)
+					if cfg.Callback then pcall(cfg.Callback, v) end
+				end,
 			})
-			return { Frame = d }
+			local obj = { Instance = api.row, __api = api }
+			function obj:Set(v, fire)
+				local nv = tonumber(v) or minV
+				nv = math.clamp(nv, minV, maxV)
+				pcall(function() api.setValue(nv, true) end)
+				if fire ~= false and cfg.Callback then pcall(cfg.Callback, nv) end
+			end
+			function obj:Get() return api.getValue() end
+			function obj:SetDesc(s) end
+			function obj:SetVisible(v) pcall(function() api.row.Visible = v and true or false end) end
+			return obj
 		end
 
-		-- 关闭 / 打开
-		local closeCbs, destroyCbs = {}, {}
-		local isOpen = true
-		function win:Open()
-			isOpen = true
-			root.Visible = true
-			openBtn.Visible = false
+		local function makeDropdown(parent, cfg)
+			cfg = cfg or {}
+			local values = cfg.Values or {}
+			local opts = {}
+			for i, v in ipairs(values) do
+				opts[i] = { value = v, label = tostring(v) }
+			end
+			local api = QY.COMP.dropdown(parent, {
+				text = tostring(cfg.Title or ""),
+				options = opts,
+				value = cfg.Value,
+				onChanged = function(v)
+					if cfg.Callback then pcall(cfg.Callback, v) end
+				end,
+			})
+			local obj = { Instance = api.row, __api = api }
+			function obj:Set(v, fire)
+				pcall(function() api.setValue(v, true) end)
+				if fire ~= false and cfg.Callback then pcall(cfg.Callback, v) end
+			end
+			function obj:Get() return api.getValue() end
+			function obj:SetDesc(s) end
+			function obj:SetVisible(v) pcall(function() api.row.Visible = v and true or false end) end
+			return obj
+		end
+
+		local function makeButton(parent, cfg)
+			cfg = cfg or {}
+			local api = QY.COMP.button(parent, {
+				text = tostring(cfg.Title or ""),
+				desc = cfg.Desc and tostring(cfg.Desc) or nil,
+				glyph = glyphOf(cfg.Icon),
+				onClick = function()
+					if cfg.Callback then pcall(cfg.Callback) end
+				end,
+			})
+			local obj = { Instance = api.row or api.btn, __api = api }
+			function obj:SetText(t) pcall(function() api.setText(tostring(t)) end) end
+			function obj:SetDesc(t) pcall(function() api.setDesc(tostring(t)) end) end
+			function obj:SetVisible(v) pcall(function() if api.row then api.row.Visible = v and true or false end end) end
+			return obj
+		end
+
+		local function makeInput(parent, cfg)
+			cfg = cfg or {}
+			local api = QY.COMP.textboxRow(parent, {
+				text = tostring(cfg.Title or ""),
+				value = tostring(cfg.Value or ""),
+				placeholder = tostring(cfg.Placeholder or ""),
+				onSubmit = function(t)
+					if cfg.Callback then pcall(cfg.Callback, t) end
+				end,
+			})
+			local obj = { Instance = api.row, __api = api }
+			function obj:Set(v, fire)
+				pcall(function() api.setText(tostring(v)) end)
+				if fire ~= false and cfg.Callback then pcall(cfg.Callback, tostring(v)) end
+			end
+			function obj:SetText(v) pcall(function() api.setText(tostring(v)) end) end
+			function obj:Get() return api.getText() end
+			function obj:SetDesc(s) end
+			function obj:SetPlaceholder(s) pcall(function() api.box.PlaceholderText = tostring(s) end) end
+			function obj:SetVisible(v) pcall(function() api.row.Visible = v and true or false end) end
+			return obj
+		end
+
+		local function makeParagraph(parent, cfg)
+			cfg = cfg or {}
+			local row = QY.UTIL.nw("Frame", {
+				Name = "Paragraph",
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 42,
+			}, parent)
+			QY.UTIL.padding(row, 6, 6, 6, 6)
+			local lay = QY.UTIL.list(row, 3, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
+			lay.SortOrder = Enum.SortOrder.LayoutOrder
+			if cfg.Title and tostring(cfg.Title) ~= "" then
+				local ttl = QY.UTIL.nw("TextLabel", {
+					Size = UDim2.new(1, 0, 0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					Text = tostring(cfg.Title),
+					TextColor3 = Color3.fromRGB(235, 245, 255),
+					Font = QY.THEME.FONT_BOLD,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextWrapped = true,
+					TextSize = 13,
+					ZIndex = 43,
+				}, row)
+				ttl.LayoutOrder = 1
+			end
+			local desc = QY.UTIL.nw("TextLabel", {
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Text = tostring(cfg.Desc or ""),
+				TextColor3 = Color3.fromRGB(160, 185, 220),
+				Font = QY.THEME.FONT_SOFT,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				TextWrapped = true,
+				TextSize = 12,
+				ZIndex = 43,
+			}, row)
+			desc.LayoutOrder = 2
+			local obj = { Instance = row, __desc = desc }
+			function obj:SetDesc(s) desc.Text = tostring(s or "") end
+			function obj:SetText(s) desc.Text = tostring(s or "") end
+			function obj:SetVisible(v) pcall(function() row.Visible = v and true or false end) end
+			return obj
+		end
+
+		-- 统一控件挂载表（tab / section 共用）
+		local function buildWidgets(parent)
+			return {
+				Toggle = function(self, c) return makeToggle(parent, c) end,
+				Slider = function(self, c) return makeSlider(parent, c) end,
+				Dropdown = function(self, c) return makeDropdown(parent, c) end,
+				Button = function(self, c) return makeButton(parent, c) end,
+				Paragraph = function(self, c) return makeParagraph(parent, c) end,
+				Input = function(self, c) return makeInput(parent, c) end,
+				Divider = function(self) return QY.COMP.divider(parent) end,
+			}
+		end
+
+		local function makeSection(parent, cfg)
+			cfg = cfg or {}
+			local title = tostring(cfg.Title or "分组")
+			local body, section = QY.COMP.section(parent, title, nil)
+			local sec = buildWidgets(body)
+			sec.__body = body
+			sec.__section = section
+			sec.Instance = section
+			local function setOpen(open)
+				open = open and true or false
+				sec.Opened = open
+				body.Visible = open
+				if open then
+					section.AutomaticSize = Enum.AutomaticSize.Y
+					section.Size = UDim2.new(1, 0, 0, 0)
+				else
+					section.AutomaticSize = Enum.AutomaticSize.None
+					section.Size = UDim2.new(1, 0, 0, 32)
+				end
+				if sec.__arrow then sec.__arrow.Text = open and "⌄" or "›" end
+			end
+			local labelRow = section:FindFirstChild("LabelRow")
+			if labelRow then
+				local arrow = QY.UTIL.nw("TextLabel", {
+					Name = "Arrow",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(20, 20),
+					BackgroundTransparency = 1,
+					Text = "⌄",
+					TextColor3 = Color3.fromRGB(170, 205, 235),
+					Font = QY.THEME.FONT_HEAD,
+					TextSize = 14,
+					ZIndex = 44,
+				}, labelRow)
+				sec.__arrow = arrow
+				local headBtn = QY.UTIL.nw("TextButton", {
+					Name = "HeadHit",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					Text = "",
+					AutoButtonColor = false,
+					ZIndex = 45,
+				}, labelRow)
+				headBtn.MouseButton1Click:Connect(function()
+					setOpen(not sec.Opened)
+					pcall(function() QY.AUDIO.click() end)
+				end)
+			end
+			setOpen(cfg.Opened ~= false)
+			function sec:SetOpened(open) setOpen(open) end
+			return sec
+		end
+
+		-- ------------------------------------------------------------------------
+		-- 窗口对象
+		-- ------------------------------------------------------------------------
+		local win = {
+			__type = "Window",
+			IsOpenButtonEnabled = true,
+			Parent = root.Parent,
+		}
+		local mainNode = root
+
+		-- 岛（灵动胶囊）设置
+		local islandTitle = tostring(cfg.Title or "Aiove HUB")
+		local islandBuilt = false
+		local function ensureIsland()
 			pcall(function()
-				local Tw = TweenService
-				Tw:Create(root, TweenInfo.new(0.16), {BackgroundTransparency = 1}):Play()
+				QY.ISLAND.build()
+				if QY.ISLAND.title then QY.ISLAND.title.Text = islandTitle end
+				islandBuilt = true
 			end)
 		end
-		function win:Close()
-			isOpen = false
-			root.Visible = false
-			if win.IsOpenButtonEnabled then
-				openBtn.Visible = true
+		local openObj = {}
+		function openObj:Visible(v)
+			if v then
+				ensureIsland()
+				pcall(function() QY.ISLAND.show(false) end)
+			else
+				pcall(function() QY.ISLAND.hide(false) end)
 			end
-			for _, cb in ipairs(closeCbs) do pcall(cb) end
 		end
-		minBtn.MouseButton1Click:Connect(function() win:Close() end)
-		closeBtn.MouseButton1Click:Connect(function()
+		win.OpenButtonMain = openObj
+
+		-- 关闭流程：QY.TRANS.close 包装（min 按钮 & 脚本 Close 都走）
+		local rawTRANSclose = QY.TRANS.close
+		QY.TRANS.close = function()
+			for _, f in ipairs(closeCbs) do pcall(f) end
+			pcall(rawTRANSclose)
+		end
+
+		function win:Open()
+			if destroyed then return end
+			QY.TRANS.open()
+		end
+
+		function win:Close()
+			if destroyed then return end
+			QY.TRANS.close()
+		end
+
+		function win:SelectTab(idx)
+			if destroyed then return end
+			local t = nil
+			if type(idx) == "number" then
+				t = tabs[idx]
+			elseif type(idx) == "string" then
+				for i = 1, tabCount do
+					if tabs[i] and (tabs[i].Title == idx or tostring(tabs[i].Title) == tostring(idx)) then
+						t = tabs[i]
+						break
+					end
+				end
+			end
+			if t then
+				QY.PAGE.show(t.__key)
+				applyMenu(t.__key)
+			end
+		end
+
+		function win:Divider() return nil end
+
+		function win:Dialog(dcfg)
+			dcfg = dcfg or {}
+			local btns = dcfg.Buttons or {}
+			local primary, secondary = nil, nil
+			for _, b in ipairs(btns) do
+				if tostring(b.Variant or ""):lower() == "primary" then
+					primary = b
+				elseif not secondary then
+					secondary = b
+				end
+			end
+			primary = primary or btns[1]
+			secondary = secondary or btns[2]
 			pcall(function()
-				win:Dialog({
-					Title = "关闭脚本",
-					Content = "确定要关闭脚本吗？\n关闭后所有功能都会停止。",
-					Icon = "power",
-					Buttons = {
-						{ Title = "取消", Variant = "Secondary", Callback = function() end },
-						{ Title = "确定关闭", Variant = "Primary", Callback = function()
-							pcall(function() if M.fullShutdown then M.fullShutdown() end end)
-							pcall(function() win:Destroy() end)
-						end },
-					},
+				QY.DIALOG.ask({
+					title = tostring(dcfg.Title or "提示"),
+					body = tostring(dcfg.Content or ""),
+					confirmText = tostring((primary and primary.Title) or "确定"),
+					cancelText = tostring((secondary and secondary.Title) or "取消"),
+					onConfirm = function()
+						if primary and primary.Callback then pcall(primary.Callback) end
+					end,
+					onCancel = function()
+						if secondary and secondary.Callback then pcall(secondary.Callback) end
+					end,
 				})
 			end)
-		end)
-		win.__isOpen = function() return isOpen end
-
-		function win:OnClose(cb) if type(cb) == "function" then table.insert(closeCbs, cb) end end
-		function win:OnDestroy(cb) if type(cb) == "function" then table.insert(destroyCbs, cb) end end
-
-		function win:Destroy()
-			for _, cb in ipairs(destroyCbs) do pcall(cb) end
-			win.Parent = nil
-			api_destroyed = true
-			pcall(function() sg:Destroy() end)
-			if API.ScreenGui == sg then
-				API.ScreenGui = nil
-			end
 		end
 
-		function win:IsResizable(v) end
+		function win:Tag(tcfg)
+			tcfg = tcfg or {}
+			local chip = QY.UTIL.nw("Frame", {
+				Name = "Tag",
+				Size = UDim2.new(0, 0, 0, 24),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = tcfg.Color or Color3.fromRGB(90, 190, 255),
+				BackgroundTransparency = 0.78,
+				BorderSizePixel = 0,
+				ZIndex = 46,
+			}, tagHolder)
+			QY.UTIL.cornerFull(chip)
+			QY.UTIL.padding(chip, 0, 10, 0, 10)
+			local lbl = QY.UTIL.nw("TextLabel", {
+				Size = UDim2.new(0, 0, 1, 0),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				Text = tostring(tcfg.Title or ""),
+				TextColor3 = tcfg.Color or Color3.fromRGB(200, 235, 255),
+				Font = QY.THEME.FONT_BOLD,
+				TextSize = 11,
+				ZIndex = 47,
+			}, chip)
+			local obj = { Instance = chip, __label = lbl }
+			function obj:SetTitle(t) lbl.Text = tostring(t or "") end
+			function obj:SetColor(c) pcall(function() chip.BackgroundColor3 = c end) end
+			return obj
+		end
+
+		function win:OnClose(fn)
+			if type(fn) == "function" then table.insert(closeCbs, fn) end
+		end
+		function win:OnDestroy(fn)
+			if type(fn) == "function" then table.insert(destroyCbs, fn) end
+		end
+
 		function win:SetSize(sz)
 			pcall(function()
-				if typeof(sz) == "UDim2" then
-					root.Size = sz
-					glass.Size = UDim2.fromScale(1, 1)
-					if sz.X.Offset > 0 then _baseW = sz.X.Offset end
-					if sz.Y.Offset > 0 then _baseH = sz.Y.Offset end
-					_fit()
-				end
+				if typeof(sz) == "UDim2" then root.Size = sz end
 			end)
+		end
+		function win:IsResizable()
+			return true
 		end
 		function win:SetBackgroundImage(uri)
 			pcall(function()
-				if uri == nil or uri == "" then
-					bgImage.Image = ""
-					bgImage.Visible = false
-				else
-					bgImage.Image = tostring(uri)
-					bgImage.Visible = true
+				if QY.WIN.glass then
+					local gt = QY.WIN.glass:FindFirstChild("GlassTex")
+					if gt then
+						gt.Image = tostring(uri or "")
+					end
 				end
 			end)
 		end
 		function win:SetBackgroundImageTransparency(v)
 			pcall(function()
-				bgImage.ImageTransparency = math.clamp(tonumber(v) or 0.5, 0, 1)
+				if QY.WIN.glass then
+					local gt = QY.WIN.glass:FindFirstChild("GlassTex")
+					if gt then gt.ImageTransparency = math.clamp(tonumber(v) or 0, 0, 1) end
+				end
 			end)
 		end
 		function win:SetBackgroundTransparency(v)
 			pcall(function()
-				glass.BackgroundTransparency = math.clamp(tonumber(v) or 0, 0, 1)
+				if QY.WIN.glass then
+					QY.WIN.glass.BackgroundTransparency = math.clamp(tonumber(v) or 0, 0, 1)
+				end
 			end)
 		end
 		function win:SetPanelBackground(v)
 			pcall(function()
-				if v == false then
-					glass.BackgroundTransparency = 1
-					if glassStroke then glassStroke.Transparency = 1 end
-				else
-					glass.BackgroundTransparency = 0.05
-					if glassStroke then glassStroke.Transparency = 0.86 end
-				end
+				local gb = QY.WIN.glass and QY.WIN.glass:FindFirstChild("GlassBase")
+				if gb then gb.Visible = v and true or false end
 			end)
 		end
-
 		function win:EditOpenButton(ocfg)
 			ocfg = ocfg or {}
-			pcall(function()
-				if ocfg.Title then openBtn.Text = tostring(ocfg.Title) end
-				if ocfg.Color then
-					openStroke.Color = ocfg.Color
-					openBtn.BackgroundColor3 = ocfg.Color
-				end
-				if ocfg.Icon then openBtn.Text = glyphOf(ocfg.Icon) .. " " .. openBtn.Text end
-			end)
+			if ocfg.Title then islandTitle = tostring(ocfg.Title) end
+			ensureIsland()
 		end
 		function win:DisableTopbarButtons() end
 
-		-- 对话框
-		function win:Dialog(dcfg)
-			dcfg = dcfg or {}
+		function win:Destroy()
+			if destroyed then return end
+			destroyed = true
 			pcall(function()
-				local overlay = new("Frame", sg, {
-					Name = "DialogOverlay",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-					BackgroundTransparency = 0.45,
-					BorderSizePixel = 0,
-					ZIndex = 700,
-				})
-				local card = new("Frame", overlay, {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromOffset(math.clamp(#(dcfg.Content or "") > 80 and 420 or 360, 280, 460), 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					BackgroundColor3 = Color3.fromRGB(16, 22, 40),
-					BackgroundTransparency = 0.03,
-					BorderSizePixel = 0,
-					ZIndex = 701,
-				})
-				corner(card, 16)
-				stroke(card, accent.main, 0.55, 1)
-				local l = list(card, 8)
-				pad(card, 18, 16, 18, 16)
-				new("TextLabel", card, {
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					BackgroundTransparency = 1,
-					Text = tostring(dcfg.Title or "提示"),
-					TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 14,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextWrapped = true,
-					ZIndex = 702,
-				})
-				new("TextLabel", card, {
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					BackgroundTransparency = 1,
-					Text = tostring(dcfg.Content or ""),
-					TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 12,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextYAlignment = Enum.TextYAlignment.Top,
-					TextWrapped = true,
-					ZIndex = 702,
-				})
-				local btnRow = new("Frame", card, {
-					Size = UDim2.new(1, 0, 0, 36),
-					BackgroundTransparency = 1,
-					ZIndex = 702,
-				})
-				local bl = Instance.new("UIListLayout")
-				bl.FillDirection = Enum.FillDirection.Horizontal
-				bl.HorizontalAlignment = Enum.HorizontalAlignment.Right
-				bl.Padding = UDim.new(0, 8)
-				bl.Parent = btnRow
-				local function close()
-					pcall(function() overlay:Destroy() end)
-				end
-				for _, bcfg in ipairs(dcfg.Buttons or {}) do
-					local isPrimary = (bcfg.Variant == "Primary") or (bcfg.Variant == nil and false)
-					local b = new("TextButton", btnRow, {
-						Size = UDim2.fromOffset(112, 32),
-						BackgroundColor3 = isPrimary and accent.main or WHITE,
-						BackgroundTransparency = isPrimary and 0.1 or 0.9,
-						BorderSizePixel = 0,
-						Text = tostring(bcfg.Title or "确定"),
-						TextColor3 = isPrimary and Color3.fromRGB(8, 14, 24) or TEXT,
-						Font = Enum.Font.GothamBold, TextSize = 12,
-						AutoButtonColor = false,
-						ZIndex = 703,
-					})
-					corner(b, 10)
-					b.MouseButton1Click:Connect(function()
-						close()
-						if type(bcfg.Callback) == "function" then task.spawn(function() pcall(bcfg.Callback) end) end
-					end)
-				end
+				for _, f in ipairs(destroyCbs) do pcall(f) end
 			end)
+			pcall(function() QY.ISLAND.hide(false) end)
+			pcall(function() if QY.ROOT then QY.ROOT:Destroy() end end)
+			QY.WIN.isOpen = false
+			QY.WIN.root = nil
+			QY.WIN.glass = nil
+			QY.WIN.scale = nil
+			QY.WIN.header = nil
+			QY.WIN.sidebar = nil
+			QY.WIN.pageHolder = nil
+			QY.WIN.sideList = nil
+			QY.WIN.activePill = nil
+			QY.WIN.glassTex = nil
+			QY.WIN.glassTint = nil
+			QY.WIN.minBtn = nil
+			QY.WIN.closeBtn = nil
+			QY.WIN.borderStroke = nil
+			QY.ISLAND.root = nil
+			QY.ISLAND.scale = nil
+			QY.TRANS.busy = false
+			QY.PAGE.frames = {}
+			QY.PAGE.order = {}
+			QY.PAGE.titles = {}
+			QY.ROOT = nil
+			ui.ScreenGui = nil
+			win.Parent = nil
+			activeWin = nil
+			if M.mainWindow == win then M.mainWindow = nil end
 		end
 
-		function win:SetTheme(name) API:SetTheme(name) end
+		-- ------------------------------------------------------------------------
+		-- Tab
+		-- ------------------------------------------------------------------------
+		function win:Tab(tcfg)
+			tcfg = tcfg or {}
+			if destroyed then return nil end
+			tabCount = tabCount + 1
+			local idx = tabCount
+			local key = "p" .. tostring(idx)
+			local title = tostring(tcfg.Title or ("页面" .. tostring(idx)))
+			local glyph = glyphOf(tcfg.Icon)
+			local page, scroll, layout = QY.COMP.page(key, title, "", glyph)
 
+			local btn = QY.UTIL.nw("TextButton", {
+				Name = "Menu_" .. key,
+				Size = UDim2.new(1, 0, 0, 44),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 43,
+			}, sscroll)
+			btn.LayoutOrder = idx
+			QY.UTIL.corner(btn, 12)
+
+			local gl = QY.UTIL.nw("TextLabel", {
+				Name = "Glyph",
+				Position = UDim2.fromOffset(12, 0),
+				Size = UDim2.fromOffset(24, 44),
+				BackgroundTransparency = 1,
+				Text = glyph,
+				TextColor3 = Color3.fromRGB(150, 180, 215),
+				Font = QY.THEME.FONT_HEAD,
+				TextSize = 14,
+				TextTransparency = 0.25,
+				ZIndex = 44,
+			}, btn)
+			local lb = QY.UTIL.nw("TextLabel", {
+				Name = "Label",
+				Position = UDim2.fromOffset(40, 0),
+				Size = UDim2.new(1, -48, 1, 0),
+				BackgroundTransparency = 1,
+				Text = title,
+				TextColor3 = Color3.fromRGB(175, 200, 230),
+				TextTransparency = 0.2,
+				Font = QY.THEME.FONT_BOLD,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 44,
+			}, btn)
+			local bar = QY.UTIL.nw("Frame", {
+				Name = "AccentBar",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -2, 0.5, 0),
+				Size = UDim2.fromOffset(3, 18),
+				BackgroundColor3 = QY.THEME.accent(QY.STATE.settings.accent or "cyan").main,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 44,
+			}, btn)
+			QY.UTIL.cornerFull(bar)
+
+			menu[key] = { btn = btn, glyph = gl, label = lb, bar = bar }
+
+			btn.MouseButton1Click:Connect(function()
+				if destroyed then return end
+				QY.PAGE.show(key)
+				applyMenu(key)
+				pcall(function() QY.AUDIO.click() end)
+			end)
+			btn.MouseEnter:Connect(function()
+				pcall(function() QY.UTIL.tw(btn, 0.16, { BackgroundTransparency = 0.93 }) end)
+			end)
+			btn.MouseLeave:Connect(function()
+				pcall(function()
+					if curKey ~= key then QY.UTIL.tw(btn, 0.2, { BackgroundTransparency = 1 }) end
+				end)
+			end)
+
+			local tab = {
+				__key = key,
+				__page = page,
+				__scroll = scroll,
+				Selected = false,
+				Title = title,
+				Icon = glyph,
+				Locked = tcfg.Locked == true,
+			}
+			tab.UIElements = { Main = btn }
+			-- 挂控件
+			local W = buildWidgets(scroll)
+			for k, fn in pairs(W) do tab[k] = fn end
+			tab.Section = function(self, c) return makeSection(self.__scroll, c) end
+
+			tabs[idx] = tab
+			byKey[key] = tab
+
+			if tabCount == 1 then
+				QY.STATE.stats.page = key
+				QY.PAGE.show(key)
+				applyMenu(key)
+			end
+			return tab
+		end
+
+		-- ------------------------------------------------------------------------
+		win.UIElements = {
+			Main = mainNode,
+			SideBar = sscroll,
+			SideBarContainer = sidebar,
+		}
+		activeWin = win
+
+		-- 打开窗口（QY 打开动画）
+		pcall(function() QY.WIN.open() end)
 		return win
 	end
-	return API
+
+	return ui
 end
 
+end
         function M.CompatLoadWindUI()
 	if M.useQyUI ~= false and type(M.buildQyUI) == "function" then
 		local okq, qyui = pcall(M.buildQyUI)
