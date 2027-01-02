@@ -324,6 +324,9 @@ end
 			btn.Parent = card
 			Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 15)
 			M.Splash.gui, M.Splash.bar, M.Splash.pct, M.Splash.sub = g, bar, pct, sub
+			M.Splash.shownAt = os.clock()
+			M.Splash._hideScheduled = false
+			M.Splash.done = false
 			local closeBtn = Instance.new("TextButton")
 			closeBtn.Size = UDim2.fromOffset(26, 26)
 			closeBtn.Position = UDim2.new(1, -30, 0, 8)
@@ -397,9 +400,26 @@ end
 			end
 		end)
 	end
-	function M.splashHide()
-		M.Splash.done = true
+	function M.splashHide(force)
 		local g = M.Splash.gui
+		if not g then
+			M.Splash.done = true
+			return
+		end
+		local age = os.clock() - (M.Splash.shownAt or 0)
+		if not force and not M.shutdown and age < 2.6 then
+			if M.Splash._hideScheduled then return end
+			M.Splash._hideScheduled = true
+			task.delay(2.6 - age, function()
+				M.Splash._hideScheduled = false
+				local gg = M.Splash.gui
+				M.Splash.gui = nil
+				M.Splash.done = true
+				pcall(function() if gg then gg:Destroy() end end)
+			end)
+			return
+		end
+		M.Splash.done = true
 		M.Splash.gui = nil
 		pcall(function() if g then g:Destroy() end end)
 	end
@@ -11375,8 +11395,6 @@ function M.buildQyUI()
 		root.Visible = false
 		if QY.WIN.sideList then QY.WIN.sideList.Visible = false end
 		if QY.WIN.activePill then QY.WIN.activePill.Visible = false end
-		if QY.WIN.closeBtn then pcall(function() QY.WIN.closeBtn.Visible = false end) end
-		if QY.WIN.minBtn then pcall(function() QY.WIN.minBtn.Visible = false end) end
 
 		-- 脚本设置窗口尺寸
 		if cfg.Size then
@@ -11422,18 +11440,110 @@ function M.buildQyUI()
 		local sideLayout = QY.UTIL.list(sscroll, 6, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left)
 		sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
+		-- 侧栏顶部账号卡（复制原左下角账号卡：头像 + 显示名 + @用户名）
+		pcall(function()
+			local lp = M.LocalPlayer or game:GetService("Players").LocalPlayer
+			local uname = lp and tostring(lp.DisplayName or lp.Name) or "Player"
+			local uid = lp and tostring(lp.UserId) or "0"
+			local accCard = QY.UTIL.nw("Frame", {
+				Name = "AioveAccountTop",
+				Position = UDim2.new(0, 10, 0, 12),
+				Size = UDim2.new(1, -20, 0, 52),
+				BackgroundColor3 = Color3.fromRGB(18, 24, 38),
+				BackgroundTransparency = 0.3,
+				BorderSizePixel = 0,
+				ZIndex = 43,
+			}, sidebar)
+			QY.UTIL.corner(accCard, 14)
+			QY.UTIL.stroke(accCard, Color3.fromRGB(150, 220, 255), 0.75, 1)
+			local av = QY.UTIL.nw("ImageLabel", {
+				Name = "Avatar",
+				Position = UDim2.fromOffset(8, 8),
+				Size = UDim2.fromOffset(36, 36),
+				BackgroundColor3 = Color3.fromRGB(30, 36, 50),
+				BorderSizePixel = 0,
+				Image = "rbxthumb://type=AvatarHeadShot&id=" .. uid .. "&w=150&h=150&format=Png",
+				ZIndex = 44,
+			}, accCard)
+			QY.UTIL.cornerFull(av)
+			QY.UTIL.nw("TextLabel", {
+				Name = "Name",
+				Position = UDim2.fromOffset(52, 7),
+				Size = UDim2.new(1, -60, 0, 18),
+				BackgroundTransparency = 1,
+				Text = uname,
+				TextColor3 = Color3.fromRGB(238, 245, 255),
+				Font = QY.THEME.FONT_BOLD,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 44,
+			}, accCard)
+			QY.UTIL.nw("TextLabel", {
+				Name = "Handle",
+				Position = UDim2.fromOffset(52, 27),
+				Size = UDim2.new(1, -60, 0, 15),
+				BackgroundTransparency = 1,
+				Text = "@" .. tostring(lp and lp.Name or ""),
+				TextColor3 = Color3.fromRGB(140, 200, 240),
+				Font = QY.THEME.FONT_BODY,
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 44,
+			}, accCard)
+		end)
+		-- 侧栏底部：qy · online / uptime 换成 Aiove HUB
+		pcall(function()
+			local sf = sidebar and sidebar:FindFirstChild("SideFoot")
+			if not sf then return end
+			local labels = {}
+			for _, d in ipairs(sf:GetChildren()) do
+				if d:IsA("TextLabel") then labels[#labels + 1] = d end
+			end
+			table.sort(labels, function(a, b)
+				return (a.Position.Y.Offset or 0) < (b.Position.Y.Offset or 0)
+			end)
+			local main = labels[1]
+			if main then
+				main.Text = "Aiove HUB"
+				main.TextSize = 12
+				main.TextXAlignment = Enum.TextXAlignment.Center
+				main.TextColor3 = Color3.fromRGB(235, 245, 255)
+				main.Position = UDim2.new(0, 8, 0.5, -8)
+				main.Size = UDim2.new(1, -16, 0, 16)
+			end
+			for i = 2, #labels do labels[i].Visible = false end
+		end)
+
 		-- 顶部时间/公告 chip 容器
 		local tagHolder = QY.UTIL.nw("Frame", {
 			Name = "AioveTags",
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 20),
-			Size = UDim2.fromOffset(0, 0),
+			Position = UDim2.new(0.5, 0, 0, 18),
+			Size = UDim2.fromOffset(0, 28),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
 			ZIndex = 46,
 		}, QY.WIN.header)
 		local tagLay = QY.UTIL.list(tagHolder, 6, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Left)
 		tagLay.SortOrder = Enum.SortOrder.LayoutOrder
+		tagLay.VerticalAlignment = Enum.VerticalAlignment.Center
+		-- FPS / 时间 两个 chip 从右上角移到 header 中间（标签行末尾），右上角留给关闭/最小化
+		pcall(function()
+			if QY.WIN.fpsChip then
+				QY.WIN.fpsChip.LayoutOrder = 60
+				QY.WIN.fpsChip.Parent = tagHolder
+			end
+			if QY.WIN.clockChip then
+				QY.WIN.clockChip.LayoutOrder = 61
+				QY.WIN.clockChip.Parent = tagHolder
+			end
+			local tools = QY.WIN.header and QY.WIN.header:FindFirstChild("Tools")
+			if tools then
+				tools.Size = UDim2.fromOffset(76, 34)
+			end
+		end)
 
 		-- ------------------------------------------------------------------------
 		local tabs, byKey, menu = {}, {}, {}
@@ -11648,6 +11758,7 @@ function M.buildQyUI()
 		end
 
 		-- 统一控件挂载表（tab / section 共用）
+		local makeSection
 		local function buildWidgets(parent)
 			return {
 				Toggle = function(self, c) return makeToggle(parent, c) end,
@@ -11657,10 +11768,11 @@ function M.buildQyUI()
 				Paragraph = function(self, c) return makeParagraph(parent, c) end,
 				Input = function(self, c) return makeInput(parent, c) end,
 				Divider = function(self) return QY.COMP.divider(parent) end,
+				Section = function(self, c) return makeSection(parent, c) end,
 			}
 		end
 
-		local function makeSection(parent, cfg)
+		makeSection = function(parent, cfg)
 			cfg = cfg or {}
 			local title = tostring(cfg.Title or "分组")
 			local body, section = QY.COMP.section(parent, title, nil)
@@ -11679,7 +11791,7 @@ function M.buildQyUI()
 					section.AutomaticSize = Enum.AutomaticSize.None
 					section.Size = UDim2.new(1, 0, 0, 32)
 				end
-				if sec.__arrow then sec.__arrow.Text = open and "⌄" or "›" end
+				if sec.__arrow then sec.__arrow.Text = open and "v" or ">" end
 			end
 			local labelRow = section:FindFirstChild("LabelRow")
 			if labelRow then
@@ -11689,7 +11801,7 @@ function M.buildQyUI()
 					Position = UDim2.new(1, -6, 0.5, 0),
 					Size = UDim2.fromOffset(20, 20),
 					BackgroundTransparency = 1,
-					Text = "⌄",
+					Text = "v",
 					TextColor3 = Color3.fromRGB(170, 205, 235),
 					Font = QY.THEME.FONT_HEAD,
 					TextSize = 14,
@@ -11722,6 +11834,10 @@ function M.buildQyUI()
 			IsOpenButtonEnabled = true,
 			Parent = root.Parent,
 		}
+		QY.BOOT.shutdown = function()
+			pcall(function() if M.fullShutdown then M.fullShutdown() end end)
+			pcall(function() win:Destroy() end)
+		end
 		local mainNode = root
 
 		-- 岛（灵动胶囊）设置
