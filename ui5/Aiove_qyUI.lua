@@ -3365,7 +3365,17 @@ function M.buildQyUI()
 	end
 
 	function API:SetTheme(name)
+		local oldText, oldDim = TEXT, DIM
 		pcall(applyTheme, name)
+		pcall(function()
+			if not activeGui then return end
+			for _, d in ipairs(activeGui:GetDescendants()) do
+				if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+					if d.TextColor3 == oldText then d.TextColor3 = TEXT end
+				end
+				if d:IsA("TextLabel") and d.TextColor3 == oldDim then d.TextColor3 = DIM end
+			end
+		end)
 	end
 
 	local notifyGui, notifyHolder
@@ -3495,7 +3505,7 @@ function M.buildQyUI()
 		})
 		corner(glass, 22)
 		gradient(glass, Color3.fromRGB(20, 30, 56), Color3.fromRGB(10, 14, 28), 120)
-		local glassStroke = stroke(glass, WHITE, 0.86, 1)
+		local glassStroke = nil
 		win.Glass = glass
 		win.GlassStroke = glassStroke
 
@@ -3536,22 +3546,29 @@ function M.buildQyUI()
 		})
 		win.TitleLabel = title
 
-		-- 顶栏拖动
+		-- 顶栏拖动（以窗口中心为锚点，避免一拖就跳到屏幕左上）
 		pcall(function()
 			local dragging = false
-			local startPos, startMouse
+			local startCenter, startMouse
 			header.InputBegan:Connect(function(inp)
 				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 					dragging = true
 					startMouse = inp.Position
-					startPos = root.AbsolutePosition
+					startCenter = root.AbsolutePosition + root.AbsoluteSize / 2
 				end
 			end)
 			UserInputService.InputChanged:Connect(function(inp)
 				if not dragging then return end
 				if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
 					local d = inp.Position - startMouse
-					root.Position = UDim2.fromOffset(startPos.X + d.X, startPos.Y + d.Y)
+					local sc = 1
+					if root.Size.X.Offset > 0 and root.AbsoluteSize.X > 0 then
+						sc = root.AbsoluteSize.X / root.Size.X.Offset
+					end
+					if sc < 0.05 then sc = 1 end
+					local nx = startCenter.X + d.X
+					local ny = startCenter.Y + d.Y
+					root.Position = UDim2.fromOffset(nx / sc, ny / sc)
 				end
 			end)
 			UserInputService.InputEnded:Connect(function(inp)
@@ -3674,7 +3691,7 @@ function M.buildQyUI()
 			Visible = false,
 		})
 		win.UIElements = {
-			Main = mainHolder,
+			Main = glass,
 			SideBar = nil,
 			SideBarContainer = sidebar,
 		}
@@ -3925,10 +3942,10 @@ function M.buildQyUI()
 			pcall(function()
 				if v == false then
 					glass.BackgroundTransparency = 1
-					glassStroke.Transparency = 1
+					if glassStroke then glassStroke.Transparency = 1 end
 				else
 					glass.BackgroundTransparency = 0.05
-					glassStroke.Transparency = 0.86
+					if glassStroke then glassStroke.Transparency = 0.86 end
 				end
 			end)
 		end
