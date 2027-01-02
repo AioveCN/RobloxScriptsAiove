@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.5"
+M.VERSION = "2.5.6"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13462,74 +13462,206 @@ end
 	centerOffY = 0,
 }
 M.AimRuntime = { lastPlayer = nil, lastSwitchAt = 0 }
-M.SilentAim = { enabled = false, part = "Head", hooked = false, hits = 0, lastTarget = nil }
+M.SilentAim = { enabled = false, part = "Head", hooked = false, hits = 0, lastTarget = nil, fov = 300, predict = true, rayHook = true, mouse = nil, cam = nil, cachedPos = nil, cachedAt = 0 }
+function M.SilentAim.refreshRefs()
+	local cam = M.Workspace and M.Workspace.CurrentCamera
+	M.SilentAim.cam = cam
+	if M.LocalPlayer then
+		local okm, mouse = pcall(function() return M.LocalPlayer:GetMouse() end)
+		if okm and mouse then M.SilentAim.mouse = mouse end
+	end
+end
+function M.SilentAim.partOf(char, name)
+	if not char then return nil end
+	if name and name ~= "" then
+		local okp, p = pcall(function() return char:FindFirstChild(name) end)
+		if okp and p and p:IsA("BasePart") then return p end
+		if name == "UpperTorso" then
+			local t = char:FindFirstChild("Torso")
+			if t and t:IsA("BasePart") then return t end
+		elseif name == "Torso" then
+			local t = char:FindFirstChild("UpperTorso")
+			if t and t:IsA("BasePart") then return t end
+		end
+	end
+	local head = char:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then return head end
+	return char:FindFirstChild("HumanoidRootPart")
+end
+function M.SilentAim.findTarget()
+	local camera = M.Workspace and M.Workspace.CurrentCamera
+	if not camera then return nil end
+	local center
+	pcall(function() center = M.aimScreenCenter(camera) end)
+	center = center or Vector2.new(camera.ViewportSize.X * 0.5, camera.ViewportSize.Y * 0.5)
+	local fovLimit = tonumber(M.SilentAim.fov) or 300
+	local maxDist = tonumber(M.AimConfig.maxDistance) or 800
+	local partName = M.SilentAim.part or "Head"
+	local best, bestScore = nil, nil
+	for _, player in ipairs(M.Players:GetPlayers()) do
+		if player ~= M.LocalPlayer and M.IsAlive(player) then
+			local skip = false
+			if M.AimConfig.teamCheck and M.LocalPlayer.Team and player.Team == M.LocalPlayer.Team then skip = true end
+			if not skip and M.AimConfig.friendCheck then
+				local okF, friend = pcall(function() return M.LocalPlayer:IsFriendsWith(player.UserId) end)
+				if okF and friend then skip = true end
+			end
+			if not skip then
+				local char, hum, root = M.GetCharacter(player)
+				if char and hum and root then
+					local okPart, part = pcall(M.SilentAim.partOf, char, partName)
+					if okPart and part and part.Parent then
+						local dist = (root.Position - camera.CFrame.Position).Magnitude
+						local dead = M.AimConfig.ignoreDead and hum.Health <= 0
+						if dist <= maxDist and not dead then
+							local okVis = true
+							if M.AimConfig.wallCheck then
+								local okW, vis = pcall(M.aimVisible, part)
+								okVis = okW and vis
+							end
+							if okVis then
+								local screen, onScreen = camera:WorldToViewportPoint(part.Position)
+								if onScreen and screen.Z > 0 then
+									local fov = (Vector2.new(screen.X, screen.Y) - center).Magnitude
+									if fov <= fovLimit then
+										local score = fov + dist * 0.002
+										if not bestScore or score < bestScore then
+											bestScore = score
+											best = { player = player, part = part, screen = screen, fov = fov }
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
 function M.SilentAim.getTargetPos()
-	local target = M.getBestAimTarget and M.getBestAimTarget()
-	if not target then return nil end
-	local part = target.part
-	if not part or not part.Parent then return nil end
-	M.SilentAim.lastTarget = target
-	return part.Position
+	local SA = M.SilentAim
+	local now = os.clock()
+	if SA.cachedPos and (now - (SA.cachedAt or 0)) < 0.03 then
+		return SA.cachedPos
+	end
+	SA.cachedAt = now
+	local target = M.SilentAim.findTarget()
+	if not target then
+		SA.cachedPos = nil
+		SA.lastTarget = nil
+		return nil
+	end
+	local pos = target.part.Position
+	if SA.predict ~= false then
+		local okV, vel = pcall(function() return target.part.AssemblyLinearVelocity end)
+		if okV and typeof(vel) == "Vector3" then
+			local scale = (tonumber(SA.predictionScale) or tonumber(M.AimConfig.predictionScale) or 15) / 10
+			local cam = M.Workspace.CurrentCamera
+			local dist = cam and (pos - cam.CFrame.Position).Magnitude or 100
+			local lead = math.clamp(dist / 1200, 0.02, 0.2) * scale
+			pos = pos + vel * lead
+		end
+	end
+	SA.cachedPos = pos
+	SA.lastTarget = target
+	return pos
 end
 function M.SilentAim.install()
 	if M.SilentAim.hooked then return true end
-	local okAll = false
-	pcall(function()
-		local player = M.LocalPlayer
-		local mouse = player:GetMouse()
-		if not mouse then return end
-		local mt = getrawmetatable and getrawmetatable(game)
-		if not mt then return end
-		local oldIndex = mt.__index
-		if not oldIndex then return end
-		setreadonly(mt, false)
-		mt.__index = newcclosure(function(self, key)
-			if self == mouse and M.SilentAim.enabled then
-				local pos = M.SilentAim.getTargetPos()
-				if pos then
-					if key == "Hit" then
-						M.SilentAim.hits = (M.SilentAim.hits or 0) + 1
-						return CFrame.new(pos)
-					elseif key == "Target" then
-						local t = M.SilentAim.lastTarget
-						return t and t.part or nil
-					elseif key == "UnitRay" then
-						local origin = M.Workspace.CurrentCamera.CFrame.Position
-						return Ray.new(origin, (pos - origin).Unit * 1000)
-					end
-				end
-			end
-			return oldIndex(self, key)
-		end)
-		setreadonly(mt, true)
-		okAll = true
-	end)
-	pcall(function()
-		local cam = M.Workspace.CurrentCamera
-		if not cam then return end
-		local mt = getrawmetatable and getrawmetatable(cam)
-		if not mt then return end
-		local oldIndex = mt.__index
-		if not oldIndex then return end
-		setreadonly(mt, false)
-		mt.__index = newcclosure(function(self, key)
-			if self == cam and M.SilentAim.enabled and key == "ScreenPointToRay" then
-				return function(_, x, y)
-					local pos = M.SilentAim.getTargetPos()
+	local mt = getrawmetatable and getrawmetatable(game)
+	if not mt or not mt.__index then return false end
+	local oldIndex = mt.__index
+	local oldNamecall = mt.__namecall
+	local unpackFn = unpack or table.unpack
+	M.SilentAim.refreshRefs()
+	pcall(setreadonly, mt, false)
+	mt.__index = newcclosure(function(self, key)
+		local SA = M.SilentAim
+		if SA.enabled and (self == SA.mouse or self == SA.cam) then
+			if self == SA.mouse then
+				if key == "Hit" or key == "Target" or key == "UnitRay" then
+					local pos = SA.getTargetPos()
 					if pos then
-						local origin = cam.CFrame.Position
-						return Ray.new(origin, (pos - origin).Unit * 1000)
+						if key == "Hit" then
+							SA.hits = (SA.hits or 0) + 1
+							return CFrame.new(pos)
+						elseif key == "Target" then
+							local t = SA.lastTarget
+							return t and t.part or nil
+						else
+							local cam = SA.cam or M.Workspace.CurrentCamera
+							local origin = cam and cam.CFrame.Position or self.Origin
+							local dir = pos - origin
+							if dir.Magnitude < 0.001 then
+								dir = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+							end
+							return Ray.new(origin, dir.Unit * 1000)
+						end
 					end
-					return oldIndex(self, key)(cam, x, y)
+				end
+			else
+				if key == "ScreenPointToRay" or key == "ViewportPointToRay" then
+					local realFn = oldIndex(self, key)
+					return function(camSelf, a, b)
+						if M.SilentAim.enabled then
+							local pos = M.SilentAim.getTargetPos()
+							if pos then
+								local cam = camSelf or self
+								local origin = cam.CFrame.Position
+								local dir = pos - origin
+								if dir.Magnitude > 0.001 then
+									return Ray.new(origin, dir.Unit * 1000)
+								end
+							end
+						end
+						return realFn(camSelf or self, a, b)
+					end
 				end
 			end
-			return oldIndex(self, key)
-		end)
-		setreadonly(mt, true)
-		okAll = true
+		end
+		return oldIndex(self, key)
 	end)
-	M.SilentAim.hooked = okAll
-	return okAll
+	if oldNamecall then
+		mt.__namecall = newcclosure(function(self, ...)
+			local SA = M.SilentAim
+			if SA.enabled and SA.rayHook then
+				local okName, method = pcall(getnamecallmethod)
+				if okName and (method == "Raycast" or method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") then
+					local pos = SA.getTargetPos()
+					if pos then
+						local args = { ... }
+						local origin, dir = args[1], args[2]
+						if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
+							local cam = SA.cam or M.Workspace.CurrentCamera
+							local ok = false
+							if cam then
+								if (origin - cam.CFrame.Position).Magnitude < 25 then
+									ok = true
+								elseif dir.Magnitude > 0.001 and dir.Unit:Dot(cam.CFrame.LookVector) > 0.92 then
+									ok = true
+								end
+							end
+							if ok then
+								local want = pos - origin
+								if want.Magnitude > 0.01 then
+									local mag = dir.Magnitude
+									if mag < 0.01 then mag = 1000 end
+									args[2] = want.Unit * mag
+									return oldNamecall(self, unpackFn(args))
+								end
+							end
+						end
+					end
+				end
+			end
+			return oldNamecall(self, ...)
+		end)
+	end
+	pcall(setreadonly, mt, true)
+	M.SilentAim.hooked = true
+	return true
 end
 function M.SilentAim.setEnabled(on)
 	if on and (M.settings and M.settings.blockHooks ~= false) then
@@ -13548,7 +13680,7 @@ function M.SilentAim.setEnabled(on)
 		pcall(function()
 			M.WindUI:Notify({
 				Title = "静默自瞄",
-				Content = ok and "已注入（鼠标命中点被重定向）" or "当前执行器不支持 hook，静默模式不可用，请用普通自瞄",
+				Content = ok and ("已注入（鼠标命中点 + 相机射线 + 射线拦截，范围 " .. tostring(M.SilentAim.fov or 300) .. "）") or "当前执行器不支持 hook，静默模式不可用，请用普通自瞄",
 				Duration = 5,
 			})
 		end)
@@ -13746,6 +13878,7 @@ end
 	return best
 end
 M.RunService.RenderStepped:Connect(function(dt)
+	if M.SilentAim then pcall(M.SilentAim.refreshRefs) end
 	if not M.AimConfig.enabled and not M.AimConfig.showFov and not M.AimConfig.showCrosshair and not M.AimConfig.showTracer then
 		if M.AimFOV.Visible then M.AimFOV.Visible = false end
 		if M.AimTracer.Visible then M.AimTracer.Visible = false end
@@ -19512,6 +19645,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 09:12", Title = "静默自瞄加强", Desc = "静默自瞄改用独立搜索（独立范围 300 像素、按屏幕中心最近）、加移动预判、加 ViewportPointToRay 与 Raycast/FindPartOnRay 射线拦截；新增 静默范围/静默预判/拦截全程射线 三个开关", Image = "crosshair", ImageSize = 24 },
+
     { Time = "01-02 08:45", Title = "关闭脚本彻底收尾 + UI自检", Desc = "关闭脚本时停音乐、销毁 QY 根界面与在线人数悬浮窗、保存配置；新增 UI 自检日志排查文字不显示", Image = "check", ImageSize = 24 },
 
     { Time = "01-02 08:26", Title = "修复按钮没标题与退出保存", Desc = "自定义按钮控件保证标题/注释必显示；公告标题可更新；退出脚本自动保存当前配置", Image = "layout", ImageSize = 24 },
@@ -23134,6 +23269,25 @@ end
 			Desc = "把鼠标命中点直接改到目标身上，镜头不动；部分执行器不支持 hook 会自动提示",
 			Default = false,
 			Callback = function(v) pcall(M.SilentAim.setEnabled, v) end
+		})
+		CombatQuick:Slider({
+			Title = "静默范围（像素）",
+			Desc = "屏幕中心这个像素内的人都会被静默锁定（静默自瞄自己的范围，与自瞄 FOV 无关）",
+			Value = {Min = 50, Max = 1200, Default = tonumber(M.SilentAim.fov) or 300},
+			Step = 10,
+			Callback = function(v) M.SilentAim.fov = v end
+		})
+		CombatQuick:Toggle({
+			Title = "静默预判",
+			Desc = "按目标移动速度加提前量（打移动目标更准）",
+			Default = M.SilentAim.predict ~= false,
+			Callback = function(v) M.SilentAim.predict = v and true or false end
+		})
+		CombatQuick:Toggle({
+			Title = "拦截全程射线",
+			Desc = "把游戏自己的 Raycast / FindPartOnRay 一起改道到目标（服务器也收到朝目标的判定）",
+			Default = M.SilentAim.rayHook ~= false,
+			Callback = function(v) M.SilentAim.rayHook = v and true or false end
 		})
 		CombatQuick:Toggle({Title = "近战锁朝向", Desc = "刀战/决斗必开：把人转向目标，不只是转镜头", Default = false, Callback = function(v) M.AimConfig.faceTarget = v and true or false end})
 		CombatQuick:Dropdown({Title = "瞄准部位", Values = {"头","胸","左手","右手","左腿","右腿"}, Value = M.AimConfig.targetPart, Callback = function(v) M.AimConfig.targetPart = v end})
