@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.2"
+M.VERSION = "2.5.3"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12536,6 +12536,7 @@ end
             bgKind = true, titleRainbow = true, showSplash = true, notifyDur = true,
             hudHidden = true, startupDing = true, welcomeVoice = true,
             skipWindUI = true, fastBoot = true, alwaysCompat = true, autoMap = true, askMode = true,
+            totalUses = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -19357,6 +19358,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 08:14", Title = "使用次数累计修复", Desc = "累计启动脚本次数现在会正确累加并保存", Image = "activity", ImageSize = 24 },
+
     { Time = "01-02 05:30", Title = "关闭脚本必生效", Desc = "引导页「关闭脚本」现在先拆界面再停功能（teardownUI 提到最前）并把无敌关闭；补 1.5s 延迟建面、自动地图、自动更新等定时任务的 shutdown 守卫，避免关闭后续流程又冒出界面", Image = "power", ImageSize = 24 },
 
     { Time = "01-02 05:12", Title = "无敌改真免伤", Desc = "无敌（上帝模式）改用真免伤：角色部件 CanQuery/CanTouch=false 让射线类子弹打不中，加 hookmetamethod 拦截本地 TakeDamage 与 Health 降低写入；关闭时恢复部件属性", Image = "shield", ImageSize = 24 },
