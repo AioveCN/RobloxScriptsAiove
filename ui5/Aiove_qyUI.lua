@@ -2583,7 +2583,7 @@ end
 do
 --[[
 ================================================================================
-    qy HUB  ·  Liquid Glass Pro  ·  Rotation Edition
+    Aiove HUB  ·  Liquid Glass Pro  ·  Rotation Edition
     Version   : 2.0 Pro
     Author    : qy
     Type      : 纯 UI（客户端脚本 / 注入器执行）
@@ -3631,7 +3631,7 @@ function QY.ANIM.start()
 					end
 					QY.ANIM.errorCount = QY.ANIM.errorCount + 1
 					if QY.ANIM.errorCount <= 6 then
-						warn("[qy hub] ticker error: " .. tostring(err))
+						warn("[Aiove HUB] ticker error: " .. tostring(err))
 					end
 				end
 			end
@@ -4635,7 +4635,7 @@ function QY.LOADER.build()
 		Name = "CoreText",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Text = "qy",
+		Text = "A",
 		Font = QY.THEME.FONT_HEAD,
 		TextSize = 12,
 		TextColor3 = Color3.fromRGB(6, 12, 24),
@@ -4973,7 +4973,7 @@ function QY.LOADER.run(onDone)
 		end)
 
 		task.wait(0.18)
-		loader.addLog("boot", "initializing qy hub core")
+		loader.addLog("boot", "initializing Aiove HUB core")
 
 		local start = tick()
 		for _, step in ipairs(QY.LOADER.STEPS) do
@@ -5017,7 +5017,7 @@ function QY.LOADER.run(onDone)
 		if onDone then
 			local ok, err = pcall(onDone)
 			if not ok then
-				warn("[qy hub] loader callback error: " .. tostring(err))
+				warn("[Aiove HUB] loader callback error: " .. tostring(err))
 			end
 		end
 
@@ -6879,7 +6879,7 @@ function QY.WIN.build()
 		Name = "Fallback",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Text = "qy",
+		Text = "A",
 		TextColor3 = Color3.fromRGB(180, 235, 255),
 		Font = QY.THEME.FONT_HEAD,
 		TextSize = 13,
@@ -7225,7 +7225,7 @@ function QY.WIN.build()
 		Position = UDim2.fromOffset(10, 6),
 		Size = UDim2.new(1, -20, 0, 14),
 		BackgroundTransparency = 1,
-		Text = "qy  ·  online",
+		Text = "Aiove HUB",
 		TextColor3 = Color3.fromRGB(180, 235, 255),
 		Font = QY.THEME.FONT_MONO,
 		TextSize = 10,
@@ -9427,7 +9427,7 @@ function QY.PAGE.buildGeneral()
 	local page, scroll, layout = QY.COMP.page("general", "通用功能", "界面行为 · 视觉反馈 · 快捷操作", "◈")
 
 	local hero = QY.COMP.heroCard(scroll, {
-		title = "qy 控制中心",
+		title = "Aiove 控制中心",
 		desc = "Liquid Glass Pro 面板 · 所有开关即时生效并自动存档",
 		badge = "CORE",
 		accent = "cyan",
@@ -9514,7 +9514,7 @@ function QY.PAGE.buildGeneral()
 		glyph = "✦",
 		accent = "ice",
 		onClick = function()
-			QY.NOTIFY.push("系统提示", "这是一条来自 qy hub 的玻璃通知", "ice", 3.2, "◈")
+			QY.NOTIFY.push("系统提示", "这是一条来自 Aiove HUB 的玻璃通知", "ice", 3.2, "◈")
 		end,
 	})
 	testNotify.row.LayoutOrder = 1
@@ -10044,7 +10044,7 @@ function QY.PAGE.buildAbout()
 	local page, scroll, layout = QY.COMP.page("about", "关于 / 服务器", "账号信息 · 服务器工具 · 版本", "◎")
 
 	local hero = QY.COMP.heroCard(scroll, {
-		title = "qy 脚本 · " .. QY.CFG.VERSION,
+		title = "Aiove HUB · " .. QY.CFG.VERSION,
 		desc = "Liquid Glass Pro / Rotation Edition · 构建 " .. QY.CFG.BUILD,
 		badge = "ABOUT",
 		accent = "lime",
@@ -10525,7 +10525,7 @@ function QY.GATE.show(opts)
 		Position = UDim2.fromOffset(18, 34),
 		Size = UDim2.fromOffset(cardW - 36, 32),
 		BackgroundTransparency = 1,
-		Text = "qy 脚本",
+		Text = "Aiove HUB",
 		Font = QY.THEME.FONT_HEAD,
 		TextSize = 21,
 		TextColor3 = Color3.fromRGB(240, 250, 255),
@@ -10560,7 +10560,7 @@ function QY.GATE.show(opts)
 		Position = UDim2.fromOffset(18, 72),
 		Size = UDim2.fromOffset(cardW - 36, 22),
 		BackgroundTransparency = 1,
-		Text = "是否确认加载「qy 脚本」？",
+		Text = "是否确认加载「Aiove HUB」？",
 		Font = QY.THEME.FONT_BOLD,
 		TextSize = 13,
 		TextColor3 = Color3.fromRGB(225, 240, 255),
@@ -11159,7 +11159,7 @@ function QY.PAGE.buildSettings()
 		Position = UDim2.fromOffset(14, 0),
 		Size = UDim2.new(1, -28, 1, 0),
 		BackgroundTransparency = 1,
-		Text = "qy hub · Liquid Glass Pro · 纯 UI 演示文件，不修改任何游戏数据",
+		Text = "Aiove HUB · Liquid Glass Pro · 纯 UI 演示文件，不修改任何游戏数据",
 		TextColor3 = Color3.fromRGB(160, 195, 230),
 		TextTransparency = 0.35,
 		Font = QY.THEME.FONT_MONO,
@@ -11317,6 +11317,11 @@ function M.buildQyUI()
 	-- ----------------------------------------------------------------------------
 	M.__qyAdapter = true
 	QY.CFG.PURE_UI = true
+	QY.CFG.TITLE = "Aiove"
+	QY.CFG.SUBTITLE = "HUB"
+	QY.CFG.ISLAND_TEXT = "Aiove HUB"
+	QY.CFG.VERSION = tostring((M.VERSION or "2.0") .. " Pro")
+	QY.CFG.MENU = {}
 	QY.STORE.markDirty = function() end
 	QY.BOOT.shutdown = function()
 		if M.fullShutdown then
@@ -11351,6 +11356,9 @@ function M.buildQyUI()
 		cfg = cfg or {}
 		if activeWin then pcall(function() activeWin:Destroy() end) activeWin = nil end
 
+		-- 引导流程已建好根时复用，不重建
+		local bootedRoot = (QY.ROOT ~= nil and QY.ROOT.Parent ~= nil)
+		if not bootedRoot then
 		-- 清理上次（可能已销毁的）QY 单例状态
 		pcall(function()
 			if QY.ISLAND.root then QY.ISLAND.root.Visible = false end
@@ -11379,17 +11387,25 @@ function M.buildQyUI()
 		QY.STATE.stats.windowOpen = false
 		QY.STATE.stats.page = nil
 		QY.CFG.MENU = {}
+		end
 
 		QY.CFG.TITLE = "Aiove"
 		QY.CFG.SUBTITLE = "HUB"
 		QY.CFG.ISLAND_TEXT = tostring(cfg.Title or "Aiove HUB")
 		QY.CFG.VERSION = tostring((M.VERSION or "2.0") .. " Pro")
-		QY.ROOT_BUILD()
-		ui.ScreenGui = QY.ROOT
-		QY.ANIM.start()
-		pcall(function() QY.NOTIFY.init() end)
-		pcall(function() QY.DIALOG.init() end)
+		if not bootedRoot then
+			QY.ROOT_BUILD()
+			ui.ScreenGui = QY.ROOT
+			QY.ANIM.start()
+			pcall(function() QY.NOTIFY.init() end)
+			pcall(function() QY.DIALOG.init() end)
+		else
+			ui.ScreenGui = QY.ROOT
+		end
 		QY.WIN.build()
+		pcall(function() QY.ISLAND.build() end)
+		pcall(function() QY.HUD.build() end)
+		pcall(function() if QY.ISLAND.root then QY.ISLAND.root.Visible = false end end)
 
 		local root = QY.WIN.root
 		root.Visible = false
@@ -12160,9 +12176,124 @@ function M.buildQyUI()
 		}
 		activeWin = win
 
-		-- 打开窗口（QY 打开动画）
-		pcall(function() QY.WIN.open() end)
+		-- 引导动画（灵动岛 → 旋转过场 → 展开窗口）
+		if M.__qyFlow and M.__qyFlow.ok and type(ui.Reveal) == "function" then
+			pcall(function() ui:Reveal() end)
+		else
+			pcall(function() QY.WIN.open() end)
+		end
 		return win
+	end
+
+	-- ============================================================================
+	-- 完整 QY 引导流程：准备 → 是否确认加载 → 加载动画 →（建窗后）灵动岛/展开
+	-- ============================================================================
+	local FLOW = { ok = false, built = false, revealed = false }
+	M.__qyFlow = FLOW
+
+	function ui:Reveal()
+		if FLOW.revealed then return end
+		FLOW.revealed = true
+		task.spawn(function()
+			pcall(function()
+				QY.ISLAND.show(true)
+				task.wait(0.55)
+				if QY.ISLAND.pulse then pcall(QY.ISLAND.pulse) end
+				task.wait(0.35)
+				QY.TRANS.open()
+				task.wait(1.1)
+				pcall(function()
+					QY.NOTIFY.push("Aiove HUB · 已就绪", "灵动岛点击可随时展开，F2 可快速收起", "cyan", 3.6, glyphOf("sparkle"))
+				end)
+				task.wait(0.9)
+				pcall(function()
+					QY.NOTIFY.push("提示", "设置页可以切换七套主题配色", "violet", 3.2, glyphOf("sparkle"))
+				end)
+				QY.STATE.booted = true
+			end)
+		end)
+	end
+
+	local function qyBootBuildCore()
+		if FLOW.built then return end
+		FLOW.built = true
+		pcall(function() QY.ISLAND.build() end)
+		pcall(function() QY.HUD.build() end)
+		pcall(function() QY.DIALOG.init() end)
+		pcall(function() QY.NOTIFY.init() end)
+		pcall(function() if QY.ISLAND.root then QY.ISLAND.root.Visible = false end end)
+	end
+
+	local function qyBootFlow()
+		-- 隐藏脚本自带引导页（由 QY 确认门 + 加载动画替代）
+		pcall(function()
+			if M.Splash and M.Splash.gui then
+				if M.splashHide then M.splashHide(true) else M.Splash.gui.Visible = false end
+			end
+		end)
+
+		-- 1) 准备
+		if not (QY.ROOT and QY.ROOT.Parent) then
+			QY.ROOT_BUILD()
+		end
+		ui.ScreenGui = QY.ROOT
+		pcall(function() if QY.STORE and QY.STORE.load then QY.STORE.load() end end)
+		pcall(function() QY.ANIM.start() end)
+
+		-- 2) 是否确认加载
+		local answer = nil
+		pcall(function()
+			QY.GATE.show({
+				onConfirm = function() answer = "ok" end,
+				onCancel = function() answer = "cancel" end,
+			})
+		end)
+		if QY.GATE.root then
+			for _ = 1, 9000 do
+				if answer ~= nil then break end
+				if not (QY.GATE.root and QY.GATE.root.Parent) then break end
+				task.wait(0.05)
+			end
+		else
+			answer = "ok"
+		end
+		if answer == "cancel" then
+			M.__qyAbort = true
+			pcall(function() if QY.ROOT then QY.ROOT:Destroy() end end)
+			pcall(function() QY.ANIM.stop() end)
+			pcall(function() if M.fullShutdown then M.fullShutdown() end end)
+			return false
+		end
+
+		-- 3) 加载动画（QY LOADER）
+		local done = false
+		pcall(function()
+			QY.LOADER.build()
+			QY.UTIL.spawn(function()
+				task.wait(0.2)
+				qyBootBuildCore()
+			end)
+			QY.LOADER.run(function()
+				qyBootBuildCore()
+				done = true
+			end)
+		end)
+		if not done then
+			for _ = 1, 6000 do
+				if done then break end
+				task.wait(0.05)
+			end
+		end
+		qyBootBuildCore()
+		return true
+	end
+
+	if not M.__qyBooted then
+		M.__qyBooted = true
+		FLOW.ok = qyBootFlow()
+		if not FLOW.ok then
+			return nil
+		end
 	end
 
 	return ui
@@ -12176,6 +12307,9 @@ end
 			M.__qyUI = qyui
 			M.__qyUIErr = nil
 			return qyui
+		end
+		if M.__qyAbort then
+			return nil, "已取消加载"
 		end
 		M.__qyUIErr = tostring(qyui)
 	end
