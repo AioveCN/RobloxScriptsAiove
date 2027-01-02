@@ -787,15 +787,15 @@ end
 		local jsd = "gh/" .. o .. "/" .. n .. "@" .. b .. "/" .. rel
 		local t = tostring(os.time())
 		local list = {
+			{ "jsd-testingcf", "https://testingcf.jsdelivr.net/" .. jsd },
 			{ "gh-proxy", "https://gh-proxy.com/" .. raw },
+			{ "jsd-gcore", "https://gcore.jsdelivr.net/" .. jsd },
 			{ "ghproxy-net", "https://ghproxy.net/" .. raw },
 			{ "ghfast", "https://ghfast.top/" .. raw },
 			{ "moeyy", "https://github.moeyy.xyz/" .. raw },
 			{ "llkk", "https://gh.llkk.cc/" .. raw },
 			{ "merlin", "https://gh-proxy.org/" .. raw },
 			{ "mirror-ghproxy", "https://mirror.ghproxy.com/" .. raw },
-			{ "jsd-testingcf", "https://testingcf.jsdelivr.net/" .. jsd },
-			{ "jsd-gcore", "https://gcore.jsdelivr.net/" .. jsd },
 			{ "jsd-cdn", "https://cdn.jsdelivr.net/" .. jsd },
 			{ "jsd-fastly", "https://fastly.jsdelivr.net/" .. jsd },
 			{ "raw", raw .. "?t=" .. t },
