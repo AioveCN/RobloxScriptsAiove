@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.5.8"
+M.VERSION = "2.5.9"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11525,7 +11525,6 @@ function M.buildQyUI()
 		makeGroupLabel("移动 · 战斗", 80)
 		makeGroupLabel("脚本 · 防护", 160)
 		makeGroupLabel("维护", 220)
-		makeGroupLabel("QY 原版", 290)
 
 		-- 侧栏顶部账号卡（复制原左下角账号卡：头像 + 显示名 + @用户名）
 		pcall(function()
@@ -11747,9 +11746,9 @@ function M.buildQyUI()
 			end)
 			return btn
 		end
-		makeQyRow("general", "界面与动画", "◈", 300)
-		makeQyRow("music", "音乐播放", "♫", 310)
-		makeQyRow("about", "服务器操作", "◎", 320)
+		makeQyRow("general", "通用功能", "◈", 1)
+		makeQyRow("music", "音乐播放", "♫", 2)
+		makeQyRow("about", "关于服务器", "◎", 3)
 
 		-- ------------------------------------------------------------------------
 		-- 控件工厂
@@ -19822,6 +19821,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 10:20", Title = "恢复QY原版三行", Desc = "QY 原版三行（通用功能/音乐播放/关于服务器）保持原样在侧栏最上面，不移动不改名", Image = "layout", ImageSize = 24 },
+
     { Time = "01-02 10:17", Title = "可交互点透视 + 侧栏分类整理", Desc = "新增可交互点透视（ProximityPrompt/ClickDetector，显示按键+长按/动作文字，可调范围）；侧栏按 信息/通用/移动·战斗/脚本·防护/维护/QY原版 分组排序；移除启动语音 TTS 兜底（不再改 VoiceChatService，避免整个 Roblox 没声音）", Image = "eye", ImageSize = 24 },
 
     { Time = "01-02 09:34", Title = "修复文字不显示 + 全亮夜视防闪烁", Desc = "修好按钮标题尺寸 bug（此前标题被算成 20 倍高度、文字飘到屏幕外看不到）；全亮夜视加 Lighting 写拦截与更快重刷，黑暗场景不再黑白闪烁", Image = "eye", ImageSize = 24 },
