@@ -2706,19 +2706,19 @@ function M.buildQyUI()
 		cfg = cfg or {}
 		local obj = {}
 		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 52 or 42)
+		local row = rowBase(parent, hasDesc and 60 or 48)
 		local hit = new("TextButton", row, {
 			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
 			AutoButtonColor = false,
 		})
 		local title = new("TextLabel", row, {
 			Position = UDim2.fromOffset(14, hasDesc and 7 or 0),
-			Size = UDim2.new(1, -84, 0, hasDesc and 18 or 42),
+			Size = UDim2.new(1, -84, 0, hasDesc and 20 or 48),
 			BackgroundTransparency = 1,
 			Text = tostring(cfg.Title or ""),
 			TextColor3 = TEXT,
 			Font = Enum.Font.GothamBold,
-			TextSize = 13,
+			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
@@ -2726,13 +2726,13 @@ function M.buildQyUI()
 		local desc
 		if hasDesc then
 			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(14, 26),
-				Size = UDim2.new(1, -84, 0, 16),
+				Position = UDim2.fromOffset(14, 29),
+				Size = UDim2.new(1, -84, 0, 18),
 				BackgroundTransparency = 1,
 				Text = tostring(cfg.Desc),
 				TextColor3 = DIM,
 				Font = Enum.Font.Gotham,
-				TextSize = 10,
+				TextSize = 12,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
@@ -2806,7 +2806,7 @@ function M.buildQyUI()
 		local step = tonumber(cfg.Step) or 0
 		obj.Value = { Min = minV, Max = maxV, Default = defV }
 		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 70 or 58)
+		local row = rowBase(parent, hasDesc and 78 or 66)
 		local title = new("TextLabel", row, {
 			Position = UDim2.fromOffset(14, 8),
 			Size = UDim2.new(0.6, 0, 0, 16),
@@ -2814,7 +2814,7 @@ function M.buildQyUI()
 			Text = tostring(cfg.Title or ""),
 			TextColor3 = TEXT,
 			Font = Enum.Font.GothamBold,
-			TextSize = 13,
+			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
@@ -2936,7 +2936,7 @@ function M.buildQyUI()
 		if cur == nil then cur = values[1] end
 		cur = tostring(cur or "")
 		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
-		local row = rowBase(parent, hasDesc and 64 or 52)
+		local row = rowBase(parent, hasDesc and 72 or 60)
 		local hit = new("TextButton", row, {
 			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "",
 			AutoButtonColor = false,
@@ -2948,7 +2948,7 @@ function M.buildQyUI()
 			Text = tostring(cfg.Title or ""),
 			TextColor3 = TEXT,
 			Font = Enum.Font.GothamBold,
-			TextSize = 13,
+			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
@@ -2956,11 +2956,11 @@ function M.buildQyUI()
 		local desc
 		if hasDesc then
 			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(14, 26),
-				Size = UDim2.new(1, -140, 0, 16),
+				Position = UDim2.fromOffset(14, 29),
+				Size = UDim2.new(1, -150, 0, 18),
 				BackgroundTransparency = 1,
 				Text = tostring(cfg.Desc),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 10,
+				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 12,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
@@ -3084,7 +3084,7 @@ function M.buildQyUI()
 		local obj = {}
 		local hasDesc = cfg.Desc ~= nil and tostring(cfg.Desc) ~= ""
 		local row = new("TextButton", parent, {
-			Size = UDim2.new(1, 0, 0, hasDesc and 54 or 42),
+			Size = UDim2.new(1, 0, 0, hasDesc and 60 or 46),
 			BackgroundColor3 = WHITE, BackgroundTransparency = 0.94,
 			BorderSizePixel = 0, Text = "", AutoButtonColor = false,
 		})
@@ -3101,7 +3101,7 @@ function M.buildQyUI()
 			Size = UDim2.new(1, -52, 0, hasDesc and 18 or 42),
 			BackgroundTransparency = 1,
 			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 13,
+			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
@@ -3109,11 +3109,11 @@ function M.buildQyUI()
 		local desc
 		if hasDesc then
 			desc = new("TextLabel", row, {
-				Position = UDim2.fromOffset(36, 26),
-				Size = UDim2.new(1, -52, 0, 16),
+				Position = UDim2.fromOffset(36, 29),
+				Size = UDim2.new(1, -52, 0, 18),
 				BackgroundTransparency = 1,
 				Text = tostring(cfg.Desc),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 10,
+				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 12,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
@@ -3151,7 +3151,7 @@ function M.buildQyUI()
 			Text = tostring(cfg.Title or ""),
 			TextColor3 = TEXT,
 			Font = Enum.Font.GothamBold,
-			TextSize = 13,
+			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
 		})
@@ -3162,7 +3162,7 @@ function M.buildQyUI()
 			Text = tostring(cfg.Desc or ""),
 			TextColor3 = DIM,
 			Font = Enum.Font.Gotham,
-			TextSize = 11,
+			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			TextWrapped = true,
@@ -3277,10 +3277,10 @@ function M.buildQyUI()
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 		})
-		local l = list(wrap, 5)
+		local l = list(wrap, 8)
 		local head = new("TextButton", wrap, {
 			Name = "Head",
-			Size = UDim2.new(1, 0, 0, 34),
+			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = WHITE,
 			BackgroundTransparency = 0.93,
 			BorderSizePixel = 0,
@@ -3288,24 +3288,24 @@ function M.buildQyUI()
 		})
 		corner(head, 10)
 		local bar = new("Frame", head, {
-			Position = UDim2.fromOffset(11, 9),
-			Size = UDim2.fromOffset(3, 16),
+			Position = UDim2.fromOffset(11, 10),
+			Size = UDim2.fromOffset(3, 20),
 			BackgroundColor3 = accent.main, BorderSizePixel = 0,
 		})
 		corner(bar, 2)
 		local glyph = new("TextLabel", head, {
 			Position = UDim2.fromOffset(22, 0),
-			Size = UDim2.fromOffset(18, 34),
+			Size = UDim2.fromOffset(18, 40),
 			BackgroundTransparency = 1,
 			Text = glyphOf(cfg.Icon),
 			TextColor3 = accent.soft, Font = Enum.Font.GothamBold, TextSize = 12,
 		})
 		local ttl = new("TextLabel", head, {
-			Position = UDim2.fromOffset(42, 0),
-			Size = UDim2.new(1, -72, 1, 0),
+			Position = UDim2.fromOffset(44, 0),
+			Size = UDim2.new(1, -74, 1, 0),
 			BackgroundTransparency = 1,
 			Text = tostring(cfg.Title or ""),
-			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 13,
+			TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
@@ -3324,13 +3324,15 @@ function M.buildQyUI()
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 		})
-		list(body, 6)
-		pad(body, 2, 0, 2, 4)
+		list(body, 7)
+		pad(body, 2, 0, 2, 6)
 		local opened = (cfg.Opened ~= false)
+		sec.Opened = opened
 		body.Visible = opened
 		arrow.Text = opened and "v" or ">"
 		head.MouseButton1Click:Connect(function()
 			opened = not opened
+			sec.Opened = opened
 			body.Visible = opened
 			arrow.Text = opened and "v" or ">"
 		end)
@@ -3405,7 +3407,7 @@ function M.buildQyUI()
 		cfg = cfg or {}
 		pcall(function()
 			ensureNotify()
-			local dur = tonumber(cfg.Duration) or 3
+			local dur = math.clamp(tonumber(cfg.Duration) or 2.2, 1.2, 2.6)
 			local card = new("Frame", notifyHolder, {
 				Size = UDim2.fromOffset(280, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
@@ -3419,17 +3421,20 @@ function M.buildQyUI()
 			local l = list(card, 3)
 			pad(card, 14, 10, 14, 10)
 			local bar = new("Frame", card, {
-				Size = UDim2.new(1, 0, 0, 2),
+				Size = UDim2.new(1, 0, 0, 3),
 				BackgroundColor3 = accent.main,
 				BorderSizePixel = 0,
 			})
 			corner(bar, 2)
+			pcall(function()
+				TweenService:Create(bar, TweenInfo.new(dur, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
+			end)
 			local t = new("TextLabel", card, {
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				Text = tostring(cfg.Title or "Aiove"),
-				TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 13,
+				TextColor3 = TEXT, Font = Enum.Font.GothamBold, TextSize = 15,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextWrapped = true,
 			})
@@ -3438,7 +3443,7 @@ function M.buildQyUI()
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				Text = tostring(cfg.Content or ""),
-				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 11,
+				TextColor3 = DIM, Font = Enum.Font.Gotham, TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				TextWrapped = true,
@@ -3540,7 +3545,7 @@ function M.buildQyUI()
 			Text = tostring(cfg.Title or "Aiove HUB"),
 			TextColor3 = TEXT,
 			Font = Enum.Font.GothamBlack,
-			TextSize = 15,
+			TextSize = 17,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Center,
 		})
@@ -3732,9 +3737,37 @@ function M.buildQyUI()
 			openBtn.Visible = v and true or false
 		end
 		openObj.Instance = openBtn
-		openBtn.MouseButton1Click:Connect(function()
-			if win.IsOpenButtonEnabled then win:Open() end
-		end)
+		do
+			local dragging, startCenter, startMouse, moved = false, nil, nil, false
+			openBtn.InputBegan:Connect(function(inp)
+				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+					dragging = true
+					moved = false
+					startMouse = inp.Position
+					startCenter = openBtn.AbsolutePosition + openBtn.AbsoluteSize / 2
+				end
+			end)
+			UserInputService.InputChanged:Connect(function(inp)
+				if not dragging then return end
+				if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+					local d = inp.Position - startMouse
+					if math.abs(d.X) + math.abs(d.Y) > 6 then moved = true end
+					if moved then
+						pcall(function()
+							openBtn.Position = UDim2.fromOffset(startCenter.X + d.X, startCenter.Y + d.Y)
+						end)
+					end
+				end
+			end)
+			UserInputService.InputEnded:Connect(function(inp)
+				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+					if dragging and not moved then
+						if win.IsOpenButtonEnabled then win:Open() end
+					end
+					dragging = false
+				end
+			end)
+		end
 		win.OpenButtonMain = openObj
 		win._openBtn = openBtn
 
@@ -3754,6 +3787,7 @@ function M.buildQyUI()
 					t.__label.TextColor3 = on and Color3.fromRGB(12, 20, 34) or DIM
 					t.__glyph.TextColor3 = on and Color3.fromRGB(12, 20, 34) or DIM
 					t.__page.Visible = on
+					t.Selected = on
 				end)
 			end
 			win.__curTab = idx
@@ -3778,13 +3812,13 @@ function M.buildQyUI()
 				Visible = false,
 				ClipsDescendants = true,
 			})
-			list(page, 8)
+			list(page, 10)
 			pad(page, 4, 4, 14, 48)
 
 			local n = #tabs + 1
 			local item = new("TextButton", sideList, {
 				Name = "Tab_" .. titleText,
-				Size = UDim2.new(1, 0, 0, 34),
+				Size = UDim2.new(1, 0, 0, 40),
 				BackgroundColor3 = WHITE,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
@@ -3795,10 +3829,10 @@ function M.buildQyUI()
 			corner(item, 10)
 			local glyph = new("TextLabel", item, {
 				Position = UDim2.fromOffset(9, 0),
-				Size = UDim2.fromOffset(18, 34),
+				Size = UDim2.fromOffset(18, 40),
 				BackgroundTransparency = 1,
 				Text = glyphOf(tcfg.Icon),
-				TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 12,
+				TextColor3 = DIM, Font = Enum.Font.GothamBold, TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Center,
 			})
 			local lbl = new("TextLabel", item, {
@@ -3808,7 +3842,7 @@ function M.buildQyUI()
 				Text = titleText,
 				TextColor3 = DIM,
 				Font = Enum.Font.GothamMedium,
-				TextSize = 12,
+				TextSize = 14,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
@@ -3816,7 +3850,7 @@ function M.buildQyUI()
 				selectTab(n)
 			end)
 
-			local tab = { __type = "Tab", __page = page, __item = item, __label = lbl, __glyph = glyph, Title = titleText }
+			local tab = { __type = "Tab", __page = page, __item = item, __label = lbl, __glyph = glyph, Title = titleText, Selected = false }
 			tab.UIElements = { Main = item }
 			tab.Section = function(self, c) return makeSection(page, c) end
 			tab.Toggle = function(self, c) return makeToggle(page, c) end
@@ -3903,7 +3937,22 @@ function M.buildQyUI()
 			for _, cb in ipairs(closeCbs) do pcall(cb) end
 		end
 		minBtn.MouseButton1Click:Connect(function() win:Close() end)
-		closeBtn.MouseButton1Click:Connect(function() win:Close() end)
+		closeBtn.MouseButton1Click:Connect(function()
+			pcall(function()
+				win:Dialog({
+					Title = "关闭脚本",
+					Content = "确定要关闭脚本吗？\n关闭后所有功能都会停止。",
+					Icon = "power",
+					Buttons = {
+						{ Title = "取消", Variant = "Secondary", Callback = function() end },
+						{ Title = "确定关闭", Variant = "Primary", Callback = function()
+							pcall(function() if M.fullShutdown then M.fullShutdown() end end)
+							pcall(function() win:Destroy() end)
+						end },
+					},
+				})
+			end)
+		end)
 		win.__isOpen = function() return isOpen end
 
 		function win:OnClose(cb) if type(cb) == "function" then table.insert(closeCbs, cb) end end
