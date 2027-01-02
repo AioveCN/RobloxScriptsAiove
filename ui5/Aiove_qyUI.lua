@@ -11595,6 +11595,99 @@ function M.buildQyUI()
 		QY.WIN.setActive = function(key) applyMenu(key) end
 
 		-- ------------------------------------------------------------------------
+		-- QY 原版页面：侧栏最上面三行（通用功能 / 音乐播放 / 关于服务器）
+		-- ------------------------------------------------------------------------
+		local qyBuilt = {}
+		local qyBuildFns = {
+			general = function() QY.PAGE.buildGeneral() end,
+			music = function() QY.PAGE.buildMusic() end,
+			about = function() QY.PAGE.buildAbout() end,
+		}
+		local function ensureQyPage(key)
+			if qyBuilt[key] then return end
+			qyBuilt[key] = true
+			local ok, err = pcall(qyBuildFns[key])
+			if not ok then
+				qyBuilt[key] = false
+				if M.logErr then pcall(M.logErr, "QY原页", tostring(err), 3) end
+			end
+		end
+		local function makeQyRow(key, title, glyph, order)
+			local btn = QY.UTIL.nw("TextButton", {
+				Name = "Menu_" .. key,
+				Size = UDim2.new(1, 0, 0, 44),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 43,
+			}, sscroll)
+			btn.LayoutOrder = order
+			QY.UTIL.corner(btn, 12)
+
+			local gl = QY.UTIL.nw("TextLabel", {
+				Name = "Glyph",
+				Position = UDim2.fromOffset(12, 0),
+				Size = UDim2.fromOffset(24, 44),
+				BackgroundTransparency = 1,
+				Text = glyph,
+				TextColor3 = Color3.fromRGB(150, 180, 215),
+				Font = QY.THEME.FONT_HEAD,
+				TextSize = 14,
+				TextTransparency = 0.25,
+				ZIndex = 44,
+			}, btn)
+			local lb = QY.UTIL.nw("TextLabel", {
+				Name = "Label",
+				Position = UDim2.fromOffset(40, 0),
+				Size = UDim2.new(1, -48, 1, 0),
+				BackgroundTransparency = 1,
+				Text = title,
+				TextColor3 = Color3.fromRGB(175, 200, 230),
+				TextTransparency = 0.2,
+				Font = QY.THEME.FONT_BOLD,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 44,
+			}, btn)
+			local bar = QY.UTIL.nw("Frame", {
+				Name = "AccentBar",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -2, 0.5, 0),
+				Size = UDim2.fromOffset(3, 18),
+				BackgroundColor3 = QY.THEME.accent(QY.STATE.settings.accent or "cyan").main,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 44,
+			}, btn)
+			QY.UTIL.cornerFull(bar)
+
+			menu[key] = { btn = btn, glyph = gl, label = lb, bar = bar }
+
+			btn.MouseButton1Click:Connect(function()
+				if destroyed then return end
+				ensureQyPage(key)
+				QY.PAGE.show(key)
+				applyMenu(key)
+				pcall(function() QY.AUDIO.click() end)
+			end)
+			btn.MouseEnter:Connect(function()
+				pcall(function() QY.UTIL.tw(btn, 0.16, { BackgroundTransparency = 0.93 }) end)
+			end)
+			btn.MouseLeave:Connect(function()
+				pcall(function()
+					if curKey ~= key then QY.UTIL.tw(btn, 0.2, { BackgroundTransparency = 1 }) end
+				end)
+			end)
+			return btn
+		end
+		makeQyRow("general", "通用功能", "◈", 1)
+		makeQyRow("music", "音乐播放", "♫", 2)
+		makeQyRow("about", "关于服务器", "◎", 3)
+
+		-- ------------------------------------------------------------------------
 		-- 控件工厂
 		-- ------------------------------------------------------------------------
 		local function makeToggle(parent, cfg)
@@ -12097,7 +12190,7 @@ function M.buildQyUI()
 				AutoButtonColor = false,
 				ZIndex = 43,
 			}, sscroll)
-			btn.LayoutOrder = idx
+			btn.LayoutOrder = 100 + idx
 			QY.UTIL.corner(btn, 12)
 
 			local gl = QY.UTIL.nw("TextLabel", {
