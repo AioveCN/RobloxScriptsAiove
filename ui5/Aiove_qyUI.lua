@@ -3676,7 +3676,6 @@ function M.buildQyUI()
 			SideBar = nil,
 			SideBarContainer = sidebar,
 		}
-		sg.Aiove = { Main = mainHolder, Window = root }
 
 		-- 打开按钮（胶囊）
 		local openBtn = new("TextButton", sg, {
