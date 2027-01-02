@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.6.3"
+M.VERSION = "2.6.4"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20470,6 +20470,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 14:02", Title = "统一加载代码（单行 gh-proxy）", Desc = "移除额外多线路加载器，只保留单行加载代码；脚本内部所有网络请求仍走 14 条镜像多源（加速器兼容不变）", Image = "link", ImageSize = 24 },
+
     { Time = "01-02 12:39", Title = "多源网络兼容（加速器环境）", Desc = "版本检查/自动更新/BG/外部脚本/模块加载全部走 14 条镜像线路并记住可用源，新增多线路加载器", Image = "wifi", ImageSize = 24 },
 
     { Time = "01-02 12:29", Title = "老外防封套件", Desc = "移植 Adonis Bypass / Anti CoreGui / Anti Void / Anti AFK / Shutdown 拦截", Image = "shield", ImageSize = 24 },
