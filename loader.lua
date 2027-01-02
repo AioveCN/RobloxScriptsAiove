@@ -4,15 +4,15 @@
 -- ============================================================
 local RAW = "https://raw.githubusercontent.com/AioveCN/RobloxScriptsAiove/main/Aiove.lua"
 local SOURCES = {
+	"https://testingcf.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
 	"https://gh-proxy.com/" .. RAW,
+	"https://gcore.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
 	"https://ghproxy.net/" .. RAW,
 	"https://ghfast.top/" .. RAW,
 	"https://github.moeyy.xyz/" .. RAW,
 	"https://gh.llkk.cc/" .. RAW,
 	"https://gh-proxy.org/" .. RAW,
 	"https://mirror.ghproxy.com/" .. RAW,
-	"https://testingcf.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
-	"https://gcore.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
 	"https://cdn.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
 	"https://fastly.jsdelivr.net/gh/AioveCN/RobloxScriptsAiove@main/Aiove.lua",
 	"https://raw.gitmirror.com/AioveCN/RobloxScriptsAiove/main/Aiove.lua",
