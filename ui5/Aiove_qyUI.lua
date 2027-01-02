@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.6.1"
+M.VERSION = "2.6.2"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1431,6 +1431,216 @@ function M.KickGuard.Start()
 		return
 	end
 	M.KickGuard.Install()
+end
+-- ===== 老外防封套件（移植自手机「里面全是源码 (1)」里的 Adonis Bypass / Anti CoreGui / Anti Void / Anti AFK / Anti Troll）=====
+M.DeepGuard = M.DeepGuard or {
+	adonis = false, core = false, void = false, afk = false, shutdownGuard = false,
+	hooks = {}, afkConn = nil, afkToken = nil, adonisRemote = nil, blocked = 0,
+}
+local function _dgC(fn)
+	if type(newcclosure) == "function" then
+		local ok, c = pcall(newcclosure, fn)
+		if ok and type(c) == "function" then return c end
+	end
+	return fn
+end
+local function _dgCaller()
+	if type(checkcaller) == "function" then return checkcaller() end
+	return false
+end
+local DG_BLOCK_CMDS = { kick = true, ban = true, banplayer = true, kickplayer = true, removeplayer = true, removeplayerfromgame = true, crash = true, shutdown = true, jail = true, freeze = true, punish = true }
+function M.DeepGuard.isAdonisKick(args)
+	for i = 1, #args do
+		local a = args[i]
+		if type(a) == "string" and DG_BLOCK_CMDS[string.lower(a)] then return true end
+	end
+	return false
+end
+function M.DeepGuard.findAdonisRemote()
+	if M.DeepGuard.adonisRemote then return M.DeepGuard.adonisRemote end
+	local RS = M.ReplicatedStorage
+	for _, nm in ipairs({ "Adonis", "AdonisClient", "Adonis_Server", "Adonis_Remote" }) do
+		local f = RS and RS:FindFirstChild(nm)
+		if f then M.DeepGuard.adonisRemote = f; return f end
+	end
+	if type(getnilinstances) == "function" then
+		for _, inst in ipairs(getnilinstances()) do
+			local got
+			pcall(function()
+				if inst.Name == "" then
+					local sp = inst:FindFirstChild("Special")
+					if sp and type(sp.Value) == "string" then
+						got = RS:FindFirstChild(sp.Value)
+					end
+				end
+			end)
+			if got then M.DeepGuard.adonisRemote = got; return got end
+		end
+	end
+	return nil
+end
+function M.DeepGuard.installAdonis()
+	if M.DeepGuard.hooks.adonis then return true end
+	local remote = M.DeepGuard.findAdonisRemote()
+	if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
+		local ok = pcall(function()
+			local old
+			old = hookmetamethod(game, "__namecall", _dgC(function(self, ...)
+				if M.DeepGuard.adonis then
+					local okm, m = pcall(getnamecallmethod)
+					if okm and (m == "FireServer" or m == "InvokeServer") and remote and self == remote then
+						local args = { ... }
+						if M.DeepGuard.isAdonisKick(args) then
+							M.DeepGuard.blocked = M.DeepGuard.blocked + 1
+							return nil
+						end
+					end
+				end
+				return old(self, ...)
+			end))
+		end)
+		if ok then M.DeepGuard.hooks.adonis = true end
+	end
+	if remote and type(hookfunction) == "function" and not M.DeepGuard.hooks.adonisFire then
+		pcall(function()
+			local oldFire = remote.FireServer
+			hookfunction(oldFire, _dgC(function(self, ...)
+				if M.DeepGuard.adonis then
+					local args = { ... }
+					if M.DeepGuard.isAdonisKick(args) then
+						M.DeepGuard.blocked = M.DeepGuard.blocked + 1
+						return nil
+					end
+				end
+				return oldFire(self, ...)
+			end))
+			M.DeepGuard.hooks.adonisFire = true
+		end)
+	end
+	return M.DeepGuard.hooks.adonis == true
+end
+function M.DeepGuard.installCore()
+	if M.DeepGuard.hooks.core then return true end
+	local DG_ERR = "The current thread cannot access 'CoreGui' (lacking capability Plugin)"
+	local ok = pcall(function()
+		if type(hookfunction) == "function" then
+			local oldGet = game.GetService
+			hookfunction(oldGet, _dgC(function(self, ...)
+				if M.DeepGuard.core and not _dgCaller() then
+					local args = { ... }
+					if args[1] == "CoreGui" then error(DG_ERR, 2) end
+				end
+				return oldGet(self, ...)
+			end))
+		end
+		if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
+			local oldnc
+			oldnc = hookmetamethod(game, "__namecall", _dgC(function(self, ...)
+				if M.DeepGuard.core and not _dgCaller() and self == game then
+					local okm, m = pcall(getnamecallmethod)
+					if okm and m == "GetService" then
+						local args = { ... }
+						if args[1] == "CoreGui" then error(DG_ERR, 2) end
+					end
+				end
+				return oldnc(self, ...)
+			end))
+		end
+		if type(hookmetamethod) == "function" then
+			local oldix
+			oldix = hookmetamethod(game, "__index", _dgC(function(self, key)
+				if M.DeepGuard.core and not _dgCaller() and self == game and key == "CoreGui" then
+					error(DG_ERR, 2)
+				end
+				return oldix(self, key)
+			end))
+		end
+	end)
+	M.DeepGuard.hooks.core = ok
+	return ok
+end
+function M.DeepGuard.setVoid(on)
+	M.DeepGuard.void = on and true or false
+	if M.DeepGuard.void then
+		pcall(function() M.Workspace.FallenPartsDestroyHeight = -1e9 end)
+		if not M.DeepGuard.hooks.voidHook and type(hookmetamethod) == "function" then
+			local ok = pcall(function()
+				local old
+				old = hookmetamethod(game, "__newindex", _dgC(function(self, key, val)
+					if M.DeepGuard.void and not _dgCaller() and self == M.Workspace and key == "FallenPartsDestroyHeight" then
+						return old(self, key, -1e9)
+					end
+					return old(self, key, val)
+				end))
+			end)
+			if ok then M.DeepGuard.hooks.voidHook = true end
+		end
+	else
+		pcall(function() M.Workspace.FallenPartsDestroyHeight = -500 end)
+	end
+end
+function M.DeepGuard.setAFK(on)
+	M.DeepGuard.afk = on and true or false
+	if not on then
+		if M.DeepGuard.afkToken then M.DeepGuard.afkToken.dead = true; M.DeepGuard.afkToken = nil end
+		return
+	end
+	if type(getconnections) == "function" and M.LocalPlayer then
+		pcall(function()
+			for _, c in ipairs(getconnections(M.LocalPlayer.Idled)) do
+				pcall(function() if c.Disable then c:Disable() end end)
+			end
+		end)
+	end
+	if not M.DeepGuard.afkConn and M.LocalPlayer then
+		pcall(function()
+			M.DeepGuard.afkConn = M.LocalPlayer.Idled:Connect(function()
+				if not M.DeepGuard.afk then return end
+				pcall(function()
+					local vu = game:GetService("VirtualUser")
+					vu:CaptureController()
+					vu:ClickButton2(Vector2.new())
+				end)
+			end)
+		end)
+	end
+	if M.DeepGuard.afkToken then return end
+	local token = {}
+	M.DeepGuard.afkToken = token
+	task.spawn(function()
+		while not token.dead do
+			task.wait(20)
+			if token.dead or not M.DeepGuard.afk then break end
+			pcall(function()
+				local vu = game:GetService("VirtualUser")
+				if vu then vu:CaptureController(); vu:ClickButton2(Vector2.new()) end
+			end)
+		end
+		if M.DeepGuard.afkToken == token then M.DeepGuard.afkToken = nil end
+	end)
+end
+function M.DeepGuard.setShutdownGuard(on)
+	M.DeepGuard.shutdownGuard = on and true or false
+	if on and not M.DeepGuard.hooks.shutdown and type(hookfunction) == "function" then
+		local ok = pcall(function()
+			local oldShutdown = game.Shutdown
+			hookfunction(oldShutdown, _dgC(function(self, ...)
+				if M.DeepGuard.shutdownGuard and not _dgCaller() then
+					M.DeepGuard.blocked = M.DeepGuard.blocked + 1
+					return nil
+				end
+				return oldShutdown(self, ...)
+			end))
+		end)
+		M.DeepGuard.hooks.shutdown = ok
+	end
+end
+function M.DeepGuard.sync()
+	if M.DeepGuard.adonis then pcall(M.DeepGuard.installAdonis) end
+	if M.DeepGuard.core then pcall(M.DeepGuard.installCore) end
+	if M.DeepGuard.void then pcall(M.DeepGuard.setVoid, true) end
+	if M.DeepGuard.afk then pcall(M.DeepGuard.setAFK, true) end
+	if M.DeepGuard.shutdownGuard then pcall(M.DeepGuard.setShutdownGuard, true) end
 end
 M.DataGuard = { enabled = true, conn = nil, lastRun = 0, cleaned = 0 }
 local DG_PATTERN = { "anticheat", "anti_cheat", "anti-cheat", "cheat", "detect", "flag", "report", "hackcheck", "acflag", "acdata", "ac_data" }
@@ -12888,6 +13098,7 @@ end
             itemSearch = true, itemSearchOn = true,
             promptEsp = true, promptEspRange = true, promptClick = true,
             saeSafe = true, saeCap = true, acScanWatch = true,
+            deepAdonis = true, deepCore = true, deepVoid = true, deepAFK = true, deepShutdown = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -20136,6 +20347,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 12:29", Title = "老外防封套件", Desc = "移植 Adonis Bypass / Anti CoreGui / Anti Void / Anti AFK / Shutdown 拦截", Image = "shield", ImageSize = 24 },
+
     { Time = "01-02 12:17", Title = "防回拉强化 + 反作弊扫描器", Desc = "防回拉改为分步回写不再放弃，新增本服反作弊扫描与一键绕过", Image = "shield", ImageSize = 24 },
 
     { Time = "01-02 10:38", Title = "偷蛋安全模式", Desc = "Steal An Egg 自动禁写位置，新增「偷蛋步进」模式，被拉回自动停", Image = "shield", ImageSize = 24 },
@@ -24409,6 +24622,63 @@ end
 				M.saveProfile()
 			end
 		})
+		local AdvSection = BypassTab:Section({ Title = "老外防封套件（来自本地源码）", Icon = "shield", Opened = false })
+		AdvSection:Paragraph({
+			Title = "移植自「里面全是源码 (1)」里的老外源码",
+			Desc = "Adonis Bypass：拦 Adonis 远程里的 kick/ban/jail 指令；Anti CoreGui Detection：让游戏脚本读不到 CoreGui；Anti Void：把 FallenPartsDestroyHeight 压到 -1e9 防虚空杀；Anti AFK：禁用 Idled + 自动点一下；Anti Troll：挡住别的脚本 Shutdown 游戏。"
+		})
+		AdvSection:Toggle({
+			Title = "绕过 Adonis 踢出指令",
+			Desc = "拦 FireServer 里带 kick / ban / jail 的 Adonis 指令",
+			Default = M.settings.deepAdonis == true,
+			Callback = function(v)
+				M.settings.deepAdonis = v and true or false
+				M.DeepGuard.adonis = v and true or false
+				if v then M.DeepGuard.installAdonis() end
+				M.saveProfile()
+			end
+		})
+		AdvSection:Toggle({
+			Title = "屏蔽 CoreGui 探测（反检测）",
+			Desc = "游戏脚本调 GetService('CoreGui') / game.CoreGui 直接报错，读不到界面",
+			Default = M.settings.deepCore == true,
+			Callback = function(v)
+				M.settings.deepCore = v and true or false
+				M.DeepGuard.core = v and true or false
+				if v then M.DeepGuard.installCore() end
+				M.saveProfile()
+			end
+		})
+		AdvSection:Toggle({
+			Title = "防止掉入虚空（Anti Void）",
+			Desc = "把 FallenPartsDestroyHeight 压到 -1e9，并拦截游戏把它改回去",
+			Default = M.settings.deepVoid == true,
+			Callback = function(v)
+				M.settings.deepVoid = v and true or false
+				M.DeepGuard.setVoid(v)
+				M.saveProfile()
+			end
+		})
+		AdvSection:Toggle({
+			Title = "防挂机（Anti AFK）",
+			Desc = "禁用 Idled 连接 + 每 20 秒模拟点击，避免 20 分钟被踢",
+			Default = M.settings.deepAFK == true,
+			Callback = function(v)
+				M.settings.deepAFK = v and true or false
+				M.DeepGuard.setAFK(v)
+				M.saveProfile()
+			end
+		})
+		AdvSection:Toggle({
+			Title = "防恶意关闭游戏（Shutdown 拦截）",
+			Desc = "别处脚本调用 game:Shutdown 时直接挡掉",
+			Default = M.settings.deepShutdown == true,
+			Callback = function(v)
+				M.settings.deepShutdown = v and true or false
+				M.DeepGuard.setShutdownGuard(v)
+				M.saveProfile()
+			end
+		})
 		task.wait()
 		local DemonTab = M.mainWindow:Tab({
 			Title = "恶魔😈",
@@ -26670,6 +26940,14 @@ function M.startDeferredBoot()
 	end)
 	pcall(function()
 		if M.PlayerNotify and M.PlayerNotify.start then M.PlayerNotify.start() end
+	end)
+	pcall(function()
+		M.DeepGuard.adonis = (M.settings.deepAdonis == true)
+		M.DeepGuard.core = (M.settings.deepCore == true)
+		M.DeepGuard.void = (M.settings.deepVoid == true)
+		M.DeepGuard.afk = (M.settings.deepAFK == true)
+		M.DeepGuard.shutdownGuard = (M.settings.deepShutdown == true)
+		M.DeepGuard.sync()
 	end)
 	M.bootQuiet = false
 end
