@@ -109,7 +109,7 @@ do
 end
 print("[Aiove] 载入开始（如果你的控制台看不到这行，说明执行器没跑起来）")
 local M = {}
-M.VERSION = "2.6.0"
+M.VERSION = "2.6.1"
 M.bootQuiet = true
         M.Players = game:GetService("Players")
         M.ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2066,17 +2066,14 @@ function M.AC.Refresh()
 				local pos = root.Position
 				local now = os.clock()
 				if M.AC.tpLock and now < M.AC.tpLock then
-					pcall(function()
-						root.CFrame = CFrame.new(M.AC.lastPos) * (root.CFrame - root.CFrame.Position)
-					end)
+					if M.AC.lastPos then pcall(function() M.__pullWrite(root, M.AC.lastPos, 16) end) end
 				elseif M.AC.lastPos and (pos - M.AC.lastPos).Magnitude > 25 then
-					M.AC.tpLock = now + 1.2
-					pcall(function()
-						root.CFrame = CFrame.new(M.AC.lastPos) * (root.CFrame - root.CFrame.Position)
-					end)
+					M.AC.tpLock = now + 2
+					pcall(function() M.__pullWrite(root, M.AC.lastPos, 16) end)
 				else
 					M.AC.lastPos = pos
 				end
+				if root.Anchored then pcall(function() root.Anchored = false end) end
 			end
 			if F2.keepOwner then
 				pcall(function() root:SetNetworkOwner(M.LocalPlayer) end)
@@ -2232,6 +2229,160 @@ function M.AC.Enable(on)
 	else
 		M.AC.HideGuis(false)
 	end
+end
+-- ===== 反作弊扫描：看这个服有没有 AC、怎么绕 =====
+M.ACScan = M.ACScan or { last = {}, lastTime = 0, summary = "", watch = nil }
+M.ACScan.strong = { "anticheat", "anti-cheat", "anti_cheat", "anti cheat", "antiexploit", "anti-exploit", "anti exploit", "safeguard", "exploitguard" }
+M.ACScan.medium = { "guard", "detect", "verif", "validat", "monitor", "watch", "protect", "shield", "security", "admin", "adonis", "kohl", "screenshot", "report", "kick", "ban", "telemetry", "audit", "integrity", "sanity", "speedcheck", "tpcheck", "antifly", "anti tp", "antiteleport" }
+M.ACScan.adminNames = { "Adonis", "adonis", "Kohls Admin", "HD Admin", "Basic Admin Essentials" }
+function M.ACScan.matchName(name)
+	local n = string.lower(tostring(name or ""))
+	for _, w in ipairs(M.ACScan.strong) do
+		if string.find(n, w, 1, true) then return 3, w end
+	end
+	for _, w in ipairs(M.ACScan.medium) do
+		if string.find(n, w, 1, true) then return 1, w end
+	end
+	return 0, nil
+end
+function M.ACScan.scan()
+	local list = {}
+	local seen = {}
+	local function add(score, kind, name, where)
+		local key = kind .. "|" .. tostring(name) .. "|" .. tostring(where)
+		if seen[key] then return end
+		seen[key] = true
+		list[#list + 1] = { score = score, kind = kind, name = tostring(name), where = tostring(where) }
+	end
+	local lp = M.LocalPlayer
+	local containers = {
+		{ lp and lp:FindFirstChild("PlayerScripts"), "PlayerScripts" },
+		{ lp and lp:FindFirstChild("PlayerGui"), "PlayerGui" },
+		{ game:FindFirstChild("ReplicatedFirst"), "ReplicatedFirst" },
+		{ M.ReplicatedStorage, "ReplicatedStorage" },
+		{ M.Workspace, "Workspace" },
+	}
+	for _, c in ipairs(containers) do
+		local root, label = c[1], c[2]
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("Script") then
+					local sc = M.ACScan.matchName(d.Name)
+					if sc and sc > 0 then add(sc, "脚本", d.Name, label) end
+				elseif d:IsA("RemoteEvent") or d:IsA("RemoteFunction") or d:IsA("UnreliableRemoteEvent") then
+					local sc = M.ACScan.matchName(d.Name)
+					if sc and sc > 0 then add(sc >= 3 and 2 or 1, "远程", d.Name, label) end
+				end
+			end
+		end
+	end
+	for _, root in ipairs({ M.ReplicatedStorage, M.Workspace, game:FindFirstChild("ServerScriptService") }) do
+		if root then
+			for _, an in ipairs(M.ACScan.adminNames) do
+				local f = root:FindFirstChild(an)
+				if f then add(3, "框架", f.Name, root.Name) end
+			end
+		end
+	end
+	if type(getconnections) == "function" then
+		local rs = M.RunService
+		for _, ev in ipairs({ rs.Heartbeat, rs.Stepped, rs.RenderStepped, rs.PostSimulation }) do
+			local ok, conns = pcall(getconnections, ev)
+			if ok and type(conns) == "table" then
+				for _, c in ipairs(conns) do
+					local fn = c and c.Function
+					if type(fn) == "function" then
+						local consts = ""
+						if type(debug) == "table" and type(debug.getconstants) == "function" then
+							local okc, cs = pcall(debug.getconstants, fn)
+							if okc and type(cs) == "table" then
+								for _, v in ipairs(cs) do
+									if type(v) == "string" then consts = consts .. v .. "," end
+								end
+							end
+						end
+						if consts ~= "" then
+							local lc = string.lower(consts)
+							if string.find(lc, "walkspeed", 1, true) and (string.find(lc, "magnitude", 1, true) or string.find(lc, "assemblylinearvelocity", 1, true) or string.find(lc, "cframe", 1, true)) then
+								add(3, "连接", "移动校验回调", ev.Name)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.score ~= b.score then return a.score > b.score end
+		return a.name < b.name
+	end)
+	M.ACScan.last = list
+	M.ACScan.lastTime = os.time()
+	local lines = {}
+	local strongCount = 0
+	for _, it in ipairs(list) do
+		if it.score >= 2 then strongCount = strongCount + 1 end
+	end
+	lines[#lines + 1] = ("扫描到 %d 项可疑（高置信 %d）"):format(#list, strongCount)
+	if #list == 0 then
+		lines[#lines + 1] = "没有发现明显的本地反作弊脚本 / 远程 / 校验回调。"
+		lines[#lines + 1] = "这多半是纯服务端判定：本地改不了，只能靠低检测行为（速度不超、不瞬移、被拉回就停）。"
+	else
+		local shown = 0
+		for _, it in ipairs(list) do
+			if shown >= 16 then
+				lines[#lines + 1] = ("... 还有 %d 项"):format(#list - shown)
+				break
+			end
+			shown = shown + 1
+			lines[#lines + 1] = ("· [%s·%s] %s（%s）"):format(it.kind, it.score >= 2 and "高" or "低", it.name, it.where)
+		end
+		lines[#lines + 1] = "绕过：点「一键绕过」= 禁用本地反作弊脚本 + 屏蔽上报 + 防踢 + 回拉纠正 + 速度保护"
+	end
+	M.ACScan.summary = table.concat(lines, "\n")
+	return list
+end
+function M.ACScan.autoBypass()
+	local keys = { "loopDisable", "muteTelemetry", "antiKick", "speedFix", "speedProtect", "keepOwner", "stripMarks", "hideCharacter", "hideGuis" }
+	if not (M.saeGuard and M.saeGuard()) then
+		table.insert(keys, "teleportFix")
+	end
+	for _, k in ipairs(keys) do
+		M.AC.flags[k] = true
+	end
+	M.AC.extra = true
+	pcall(function() M.AC.Enable(true) end)
+	pcall(function() M.AC.DisableLocalChecks() end)
+	pcall(function() M.AC.Refresh() end)
+end
+function M.ACScan.stopWatch()
+	if M.ACScan.watch then
+		M.ACScan.watch.dead = true
+		M.ACScan.watch = nil
+	end
+end
+function M.ACScan.startWatch()
+	M.ACScan.stopWatch()
+	local token = { dead = false }
+	M.ACScan.watch = token
+	task.spawn(function()
+		while not token.dead do
+			task.wait(5)
+			if token.dead then break end
+			local ok, list = pcall(M.ACScan.scan)
+			if ok and type(list) == "table" and #list > 0 then
+				M.ACScan.autoBypass()
+				pcall(function()
+					if M.WindUI and M.WindUI.Notify then
+						M.WindUI:Notify({Title = "反作弊扫描", Content = "发现 " .. #list .. " 项可疑，已自动绕过", Duration = 3})
+					end
+				end)
+			end
+		end
+	end)
+end
+function M.ACScan.setWatch(on)
+	if on then M.ACScan.startWatch() else M.ACScan.stopWatch() end
 end
 M.AntiRagdoll = { enabled = false, conns = {}, charConn = nil }
 function M.AntiRagdoll.apply()
@@ -12736,7 +12887,7 @@ end
             totalUses = true, fullBright = true, radar = true, skipCutscene = true,
             itemSearch = true, itemSearchOn = true,
             promptEsp = true, promptEspRange = true, promptClick = true,
-            saeSafe = true, saeCap = true,
+            saeSafe = true, saeCap = true, acScanWatch = true,
         }
         function M.filterUiSettings(src)
             local out = {}
@@ -17180,29 +17331,20 @@ function M.startAntiFlyPro()
 				r.AssemblyAngularVelocity = Vector3.zero
 			end)
 			local base = M.AntiFlyPro.expected or r.Position
-			if (r.Position - base).Magnitude > 60 then
-				M.AntiFlyPro.expected = r.Position
+			local pullDist = (r.Position - base).Magnitude
+			if pullDist > 60 then
 				M.AntiFlyPro.teleported = (M.AntiFlyPro.teleported or 0) + 1
-				if M.AntiFlyPro.teleported >= 4 then
-					M.AntiFlyPro.teleported = 0
-					pcall(M.askTeleportStop, "进阶防回拉")
-				end
-				return
-			end
-			if (r.Position - base).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
 				M.AntiFlyPro.repull = (M.AntiFlyPro.repull or 0) + 1
-				pcall(function()
-					r.CFrame = CFrame.new(base) * (r.CFrame - r.CFrame.Position)
-				end)
+				M.__pullWrite(r, base, 14)
+				M.__pullKillVel(r, base)
+			elseif pullDist > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
+				M.AntiFlyPro.repull = (M.AntiFlyPro.repull or 0) + 1
+				M.__pullWrite(r, base, 12)
+				M.__pullKillVel(r, base)
 			end
 			local want = base + target * dt
 			if (r.Position - base).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
-				M.AntiFlyPro.repull = M.AntiFlyPro.repull + 1
-				pcall(function()
-					local rot2 = r.CFrame - r.CFrame.Position
-					r.CFrame = CFrame.new(want) * rot2
-					r.AssemblyLinearVelocity = target
-				end)
+				pcall(function() r.AssemblyLinearVelocity = target end)
 			end
 			M.AntiFlyPro.expected = want
 		end)
@@ -17213,7 +17355,7 @@ function M.startAntiFlyPro()
 			pcall(function() r:SetNetworkOwner(M.LocalPlayer) end)
 			local exp = M.AntiFlyPro.expected
 			if exp and (r.Position - exp).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
-				r.CFrame = CFrame.new(exp) * (r.CFrame - r.CFrame.Position)
+				M.__pullWrite(r, exp, 14)
 			end
 		end)
 		M.AntiFlyPro.conns[#M.AntiFlyPro.conns + 1] = M.RunService.Heartbeat:Connect(function()
@@ -17224,8 +17366,7 @@ function M.startAntiFlyPro()
 				r:SetNetworkOwner(M.LocalPlayer)
 				local exp = M.AntiFlyPro.expected
 				if exp and (r.Position - exp).Magnitude > (M.ANTIFLY_REPULL_THRESHOLD or 8) then
-					local rot3 = r.CFrame - r.CFrame.Position
-					r.CFrame = CFrame.new(exp) * rot3
+					M.__pullWrite(r, exp, 14)
 				end
 				if h then
 					h.PlatformStand = false
@@ -17369,10 +17510,9 @@ function M.startAntiFlyUltra()
 			local _, _, r = M.GetCharacter(M.LocalPlayer)
 			local exp = M.AntiFlyUltra.expected
 			if not r or not exp then return end
+			pcall(function() r:SetNetworkOwner(M.LocalPlayer) end)
 			if (r.Position - exp).Magnitude > 0.5 then
-				pcall(function()
-					r.CFrame = CFrame.new(exp) * (r.CFrame - r.CFrame.Position)
-				end)
+				M.__pullWrite(r, exp, 14)
 			end
 		end)
 		M.AntiFlyUltra.conns[#M.AntiFlyUltra.conns + 1] = M.RunService.Heartbeat:Connect(function()
@@ -17383,7 +17523,7 @@ function M.startAntiFlyUltra()
 			pcall(function()
 				r:SetNetworkOwner(M.LocalPlayer)
 				if (r.Position - exp).Magnitude > 0.5 then
-					r.CFrame = CFrame.new(exp) * (r.CFrame - r.CFrame.Position)
+					M.__pullWrite(r, exp, 14)
 				end
 				if h then
 					h.PlatformStand = false
@@ -17459,9 +17599,7 @@ function M.WalkGuard.start(mode)
 		local inGuard = false
 		local function snapTo(r, pos)
 			writing = true
-			pcall(function()
-				r.CFrame = CFrame.new(pos) * (r.CFrame - r.CFrame.Position)
-			end)
+			pcall(function() M.__pullWrite(r, pos, 12) end)
 			writing = false
 		end
 		local function guardStep()
@@ -17575,6 +17713,34 @@ function M.WalkGuard.start(mode)
 		M.AntiFlyPro.conns = {}
 		M.PlayerConfig.flyProEnabled = false
 	end
+-- 抗拉回分步回写：每次最多写 maxStep 格（避免一次性大跳被位置差分检查抓到）
+function M.__pullWrite(root, target, maxStep)
+	if not root or not target then return end
+	pcall(function()
+		if root.Anchored then root.Anchored = false end
+	end)
+	local pos = root.Position
+	local d = target - pos
+	local dist = d.Magnitude
+	if dist < 0.02 then return end
+	local step = tonumber(maxStep) or 12
+	if step < 0.5 then step = 0.5 end
+	local np = pos + d.Unit * math.min(dist, step)
+	pcall(function()
+		root.CFrame = CFrame.new(np) * (root.CFrame - root.CFrame.Position)
+	end)
+end
+function M.__pullKillVel(root, target)
+	pcall(function()
+		local v = root.AssemblyLinearVelocity
+		if v.Magnitude > 1 then
+			local dir = target - root.Position
+			if dir.Magnitude > 0.1 and v:Dot(dir.Unit) < 0 then
+				root.AssemblyLinearVelocity = Vector3.zero
+			end
+		end
+	end)
+end
 	-- ===== 普通防回拉：速度驱动 + 小偏差纠正 =====
 function M.antiFlyMove(_, dt)
 	if not M.AntiFly.active then return end
@@ -17613,9 +17779,18 @@ function M.antiFlyMove(_, dt)
 		local drift = (root.Position - M.AntiFly.expected).Magnitude
 		if drift > M.ANTIFLY_REPULL_THRESHOLD then
 			M.AntiFly.repull = M.AntiFly.repull + 1
+			M.AntiFly.recoverTarget = M.AntiFly.expected
+			M.AntiFly.recoverUntil = os.clock() + 2.5
+			M.__pullWrite(root, M.AntiFly.recoverTarget, 12)
 		end
 	end
-	M.AntiFly.expected = root.Position
+	if M.AntiFly.recoverTarget and os.clock() < (M.AntiFly.recoverUntil or 0) then
+		M.__pullWrite(root, M.AntiFly.recoverTarget, 12)
+		M.AntiFly.expected = M.AntiFly.recoverTarget
+	else
+		M.AntiFly.recoverTarget = nil
+		M.AntiFly.expected = root.Position
+	end
 	hum.PlatformStand = false
 	hum.Sit = false
 	hum.AutoRotate = false
@@ -17670,34 +17845,27 @@ function M.antiFlyPostPhysics()
 	local drift = (root.Position - exp).Magnitude
 	if drift > 60 then
 		M.AntiFly.tp = (M.AntiFly.tp or 0) + 1
-		M.AntiFly.expected = root.Position
+		M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
+		-- 大跳变不放弃：锁住拉回前的坐标，按 14 格/帧追回去
+		M.AntiFly.recoverTarget = exp
+		M.AntiFly.recoverUntil = os.clock() + 3
+		M.AntiFly.expected = exp
+		M.__pullWrite(root, exp, 14)
+		M.__pullKillVel(root, exp)
 		M.AntiFly.lastPos = root.Position
-		M.AntiFly.guardUntil = nil
-		if (M.AntiFly.tp or 0) >= 3 then
-			M.AntiFly.tp = 0
-			pcall(M.askTeleportStop, "普通防回拉")
-		end
 		return
 	end
 	if drift > M.ANTIFLY_REPULL_THRESHOLD then
 		M.AntiFly.repull = (M.AntiFly.repull or 0) + 1
-		M.AntiFly.guardUntil = os.clock() + 1
-		pcall(function()
-			local ratio = math.clamp(drift / 40, 0.3, 0.85)
-			local back = exp - (root.Position - exp) * (1 - ratio)
-			root.CFrame = CFrame.new(back) * (root.CFrame - root.CFrame.Position)
-			local v = root.AssemblyLinearVelocity
-			if v.Magnitude > 1 then
-				local dir = (exp - root.Position)
-				if dir.Magnitude > 0.1 and v:Dot(dir.Unit) < 0 then
-					root.AssemblyLinearVelocity = Vector3.zero
-				end
-			end
-		end)
+		M.AntiFly.guardUntil = os.clock() + 1.5
+		M.AntiFly.recoverTarget = exp
+		M.AntiFly.recoverUntil = os.clock() + 2
+		M.__pullWrite(root, exp, 12)
+		M.__pullKillVel(root, exp)
+	elseif M.AntiFly.recoverTarget and os.clock() < (M.AntiFly.recoverUntil or 0) then
+		M.__pullWrite(root, M.AntiFly.recoverTarget, 12)
 	elseif M.AntiFly.guardUntil and os.clock() < M.AntiFly.guardUntil then
-		pcall(function()
-			root.CFrame = CFrame.new(exp) * (root.CFrame - root.CFrame.Position)
-		end)
+		M.__pullWrite(root, exp, 10)
 	end
 	M.AntiFly.lastPos = root.Position
 end
@@ -19968,6 +20136,8 @@ end
 	})
 	InfoTopSection:Paragraph({Title = "Aiove HUB公告", Desc = "实时信息中心 · 每秒自动更新"})
 local announcements = {
+    { Time = "01-02 12:17", Title = "防回拉强化 + 反作弊扫描器", Desc = "防回拉改为分步回写不再放弃，新增本服反作弊扫描与一键绕过", Image = "shield", ImageSize = 24 },
+
     { Time = "01-02 10:38", Title = "偷蛋安全模式", Desc = "Steal An Egg 自动禁写位置，新增「偷蛋步进」模式，被拉回自动停", Image = "shield", ImageSize = 24 },
 
     { Time = "01-02 10:20", Title = "恢复QY原版三行", Desc = "QY 原版三行（通用功能/音乐播放/关于服务器）保持原样在侧栏最上面，不移动不改名", Image = "layout", ImageSize = 24 },
@@ -24202,6 +24372,41 @@ end
 				sweep(lp and lp.Character)
 				sweep(lp and lp:FindFirstChild("PlayerScripts"))
 				pcall(function() M.WindUI:Notify({Title="偷蛋安全模式", Content="已处理 " .. n .. " 个 PushBack 脚本", Duration=3}) end)
+			end
+		})
+		local ScanSection = BypassTab:Section({ Title = "本服反作弊检测（有没有 AC · 怎么绕）", Icon = "search", Opened = false })
+		local ScanParagraph = ScanSection:Paragraph({
+			Title = "扫描结果",
+			Desc = "点「扫描本服反作弊」：检查本地脚本 / 远程调用 / 管理员框架 / 移动校验回调，判断这个服有没有反作弊，并给出一键绕过。"
+		})
+		ScanSection:Button({
+			Title = "扫描本服反作弊",
+			Desc = "扫 PlayerScripts、PlayerGui、ReplicatedStorage、Workspace 和 Heartbeat/PostSimulation 回调",
+			Icon = "search",
+			Callback = function()
+				local list = M.ACScan.scan()
+				pcall(function() if ScanParagraph.SetDesc then ScanParagraph:SetDesc(M.ACScan.summary) end end)
+				pcall(function() if M.WindUI then M.WindUI:Notify({Title = "反作弊扫描", Content = ("发现 %d 项可疑"):format(#list), Duration = 4}) end end)
+			end
+		})
+		ScanSection:Button({
+			Title = "一键绕过（禁本地脚本+屏蔽上报+防踢+回拉纠正）",
+			Icon = "shield-off",
+			Callback = function()
+				M.ACScan.autoBypass()
+				local list = M.ACScan.scan()
+				pcall(function() if ScanParagraph.SetDesc then ScanParagraph:SetDesc(M.ACScan.summary) end end)
+				pcall(function() if M.WindUI then M.WindUI:Notify({Title = "一键绕过", Content = "已应用全部绕过项（发现 " .. #list .. " 项可疑）", Duration = 4}) end end)
+			end
+		})
+		ScanSection:Toggle({
+			Title = "每 5 秒自动扫描并绕过",
+			Desc = "持续监控新出现的反作弊脚本/远程，发现就自动套用绕过",
+			Default = M.settings.acScanWatch == true,
+			Callback = function(v)
+				M.settings.acScanWatch = v and true or false
+				M.ACScan.setWatch(M.settings.acScanWatch)
+				M.saveProfile()
 			end
 		})
 		task.wait()
